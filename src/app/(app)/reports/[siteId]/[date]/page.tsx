@@ -25,7 +25,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
   const { site, date, report } = view;
   const base = `/reports/${site.id}` as const;
   const beforeStart = view.openingDate !== null && date < view.openingDate;
-  const editable = site.active && !beforeStart && mayChange(scope, date, report?.status ?? null);
+  const editable = site.active && !beforeStart && mayChange(scope, view.locked, report?.status ?? null);
   const history = report ? await reportHistory(db(), scope, site.id, report.id) : [];
   const can = scope.permissions;
 

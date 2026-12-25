@@ -5,7 +5,8 @@ import { customFor, listFields } from "@/features/fields/application/fields";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import { STATUSES, VEHICLE_TYPES } from "@/features/operations/domain/lists";
 import { addDays, isDate, today } from "@/features/operations/domain/report";
-import { DOCUMENT_KEYS, type DocumentKey, dueDocuments, WARNING_DAYS } from "../domain/expiry";
+import { DOCUMENT_KEYS, type DocumentKey, dueDocuments } from "../domain/expiry";
+import { getSettings } from "@/features/settings/application/settings";
 
 export const toDate = (date: string | null) => (date ? new Date(`${date}T00:00:00Z`) : null);
 export const fromDate = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
@@ -182,7 +183,7 @@ export async function disposeAsset(db: PrismaClient, actor: AccessScope, id: num
 
 export async function expiringDocuments(db: PrismaClient, actor: AccessScope) {
   const assets = await listAssets(db, actor);
-  const warnBy = addDays(today(), WARNING_DAYS);
+  const warnBy = addDays(today(), (await getSettings(db)).warningDays);
   return assets
     .flatMap((a) => dueDocuments({ ...a, taxOn: a.taxLifetime ? null : a.taxOn }, today(), warnBy).map((due) => ({ ...due, asset: a })))
     .sort((a, b) => a.date.localeCompare(b.date));

@@ -1,11 +1,28 @@
-# Development image. The production image arrives at M5.
-FROM node:24-slim
+# Stages: dev (local work, compose.yaml), tools (migrations and scripts), web (production).
+FROM node:24-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+RUN chown node:node /app
+ENV NEXT_TELEMETRY_DISABLED=1
+
+FROM base AS dev
 RUN mkdir -p .next src/generated && chown -R node:node /app
 USER node
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci
 COPY --chown=node:node . .
 RUN npx prisma generate
-ENV NEXT_TELEMETRY_DISABLED=1
+
+FROM dev AS tools
+
+FROM dev AS build
+RUN npm run build
+
+FROM base AS web
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
+RUN mkdir -p .next/cache && chown node:node .next/cache
+USER node
+CMD ["node", "server.js"]

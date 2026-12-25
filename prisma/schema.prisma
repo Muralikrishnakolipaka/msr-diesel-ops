@@ -24,6 +24,8 @@ model User {
   allSites            Boolean  @default(false)
   active              Boolean  @default(true)
   mustChangePassword  Boolean  @default(true)
+  /// When the second step stops being optional; null until first skipped or set up.
+  twoStepDueAt        DateTime?
 
   sessions  Session[]
   accounts  Account[]
@@ -396,4 +398,18 @@ model DashboardRole {
 
   @@id([dashboardId, roleId])
   @@map("dashboard_role")
+}
+
+/// One row (id 1). Absent means the defaults in code.
+model AppSetting {
+  id             Int      @id
+  companyName    String   @db.VarChar(80)
+  lockDays       Int
+  warningDays    Int
+  leadDays       Int
+  unusualPercent Int
+  logo           Bytes?   @db.MediumBlob
+  updatedAt      DateTime @updatedAt
+
+  @@map("app_setting")
 }

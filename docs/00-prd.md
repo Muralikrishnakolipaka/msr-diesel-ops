@@ -51,7 +51,7 @@ One page: company name and logo, what the system is for, sign-in. No sign-up, no
 ### 5.2 Sign-in and accounts
 Mobile number and password, then a second step. No public sign-up, no email, no SMS.
 - An administrator creates the user with a mobile number (10-digit Indian numbers, stored as `+91XXXXXXXXXX`) and a temporary password that must be changed at first sign-in.
-- **Two-step sign-in:** a 6-digit code from an authenticator app, set up by scanning a QR code at first sign-in, with printable backup codes. Required for everyone. "Trust this phone for 30 days" keeps daily use quick.
+- **Two-step sign-in:** a 6-digit code from an authenticator app, set up by scanning a QR code at first sign-in, with printable backup codes. Required for everyone, but at first sign-in a person may skip it once for 15 days (owner, 25 December 2026; ADR-0008). "Trust this phone for 30 days" keeps daily use quick.
 - A forgotten password or a lost phone is handled by an administrator, who resets the password or the second step. Administrators can deactivate users and end their sessions.
 - The mobile number is a sign-in name only; the system does not verify that the person holds it.
 
@@ -191,4 +191,4 @@ v1 is done when: an administrator creates a site and a site manager; the manager
 **Suggested, not in scope until you say so:** attach a photo of the signed paper report to its daily report, as evidence for the office check.
 
 ## 11. Defaults chosen for you (change before freeze if wrong)
-Lock period 3 days; expiry warning 30 days; backup 02:00 IST with 30 daily and 12 monthly kept; two-step sign-in required, trusted device 30 days; delivery lead time 2 days; unusual-use threshold 30%; time zone Asia/Kolkata; units litres and tonnes; English only; repository and product name `msr-diesel-ops` / "MSR Diesel Operations".
+Lock period 3 days; expiry warning 30 days; backup 02:00 IST with 30 daily and 12 monthly kept; two-step sign-in required (one 15-day skip at first sign-in), trusted device 30 days; delivery lead time 2 days; unusual-use threshold 30%; time zone Asia/Kolkata; units litres and tonnes; English only; repository and product name `msr-diesel-ops` / "MSR Diesel Operations".

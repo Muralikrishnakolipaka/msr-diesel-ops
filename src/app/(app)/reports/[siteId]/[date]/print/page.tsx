@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getSettings } from "@/features/settings/application/settings";
+import { db } from "@/infrastructure/db";
 import { load } from "../load";
 import { Sheet } from "../sheet";
 import { PrintButton } from "./print-button";
@@ -12,7 +14,7 @@ export default async function PrintPage({ params }: PageProps<"/reports/[siteId]
   return (
     <>
       <h1>Daily working report</h1>
-      <p>M.S.R. Projects &amp; Minerals · {view.site.name} · {view.date} · {view.report.status}</p>
+      <p>{(await getSettings(db())).companyName} · {view.site.name} · {view.date} · {view.report.status}</p>
       <Sheet report={view.report} fields={view.fields} />
       <div className="panel__actions no-print">
         <PrintButton />

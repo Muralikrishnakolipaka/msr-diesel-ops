@@ -46,3 +46,11 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 
 ## Migrations
 Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old app, the first migration creates the whole schema, so an empty server can be set up from the repository alone.
+
+
+## Added at M5
+| Table | Holds |
+|---|---|
+| `app_setting` | One row: company name, logo, lock period, expiry warning days, delivery lead time, unusual-use threshold |
+
+`user.twoStepDueAt`: when the second step stops being optional (ADR-0008).

@@ -1,12 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
+import { getSettings } from "@/features/settings/application/settings";
+import { db } from "@/infrastructure/db";
 
-export default function AuthLayout({ children }: LayoutProps<"/">) {
+export default async function AuthLayout({ children }: LayoutProps<"/">) {
+  await connection();
+  const { companyName } = await getSettings(db());
   return (
     <main id="main" className="gate">
       <Link href="/" className="brand">
-        <Image src="/images/msr-logo.png" alt="" width={40} height={40} />
-        <span>M.S.R. Projects &amp; Minerals</span>
+        <Image src="/logo" alt="" width={40} height={40} unoptimized />
+        <span>{companyName}</span>
       </Link>
       <div className="gate__card">{children}</div>
     </main>

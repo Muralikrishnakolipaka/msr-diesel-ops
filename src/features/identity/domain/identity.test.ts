@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canSkipTwoStep, twoStepRequiredNow } from "./two-step";
 import { coversPermissions, coversSites, type AccessScope } from "./access";
 import { normalizeMobile, temporaryPassword } from "./credentials";
 
@@ -27,4 +28,17 @@ describe("limits on what can be handed out", () => {
 
 it("builds a temporary password long enough to accept", () => {
   expect(temporaryPassword((n) => new Uint8Array(n))).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+});
+
+describe("two-step grace", () => {
+  const now = new Date("2026-01-01T00:00:00Z");
+  const later = new Date("2026-01-16T00:00:00Z");
+  it("offers one skip and requires set-up once it has run out", () => {
+    expect(canSkipTwoStep({ twoStepEnabled: false, twoStepDueAt: null })).toBe(true);
+    expect(twoStepRequiredNow({ twoStepEnabled: false, twoStepDueAt: null }, now)).toBe(true);
+    expect(twoStepRequiredNow({ twoStepEnabled: false, twoStepDueAt: later }, now)).toBe(false);
+    expect(twoStepRequiredNow({ twoStepEnabled: false, twoStepDueAt: later }, later)).toBe(true);
+    expect(canSkipTwoStep({ twoStepEnabled: false, twoStepDueAt: later })).toBe(false);
+    expect(twoStepRequiredNow({ twoStepEnabled: true, twoStepDueAt: now }, later)).toBe(false);
+  });
 });

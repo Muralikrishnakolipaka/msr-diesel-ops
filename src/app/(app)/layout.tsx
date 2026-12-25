@@ -1,10 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { getSettings } from "@/features/settings/application/settings";
+import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
 
-const LINKS: { href: "/home" | "/analytics" | "/charts" | "/check" | "/ledger" | "/assets" | "/expiry" | "/fields" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
+const LINKS: { href: "/home" | "/activity" | "/settings" | "/analytics" | "/charts" | "/check" | "/ledger" | "/assets" | "/expiry" | "/fields" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
   { href: "/home", label: "Home" },
   { href: "/analytics", label: "Analytics", needs: "dashboard.view" },
   { href: "/check", label: "Office check", needs: "report.verify" },
@@ -17,15 +19,18 @@ const LINKS: { href: "/home" | "/analytics" | "/charts" | "/check" | "/ledger" |
   { href: "/sites", label: "Sites", needs: "site.manage" },
   { href: "/lists", label: "Lists", needs: "list.manage" },
   { href: "/fields", label: "Fields", needs: "field.manage" },
+  { href: "/activity", label: "Activity", needs: "audit.view" },
+  { href: "/settings", label: "Settings", needs: "setting.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { scope, roleName } = await requireUser();
+  const { scope, roleName, twoStepEnabled, twoStepDueAt } = await requireUser();
+  const { companyName } = await getSettings(db());
   return (
     <>
       <header className="bar wrap">
         <Link href="/home" className="brand">
-          <Image src="/images/msr-logo.png" alt="M.S.R. Projects & Minerals" width={40} height={40} />
+          <Image src="/logo" alt={companyName} width={40} height={40} unoptimized />
           <span>{scope.userName}<small>{roleName}</small></span>
         </Link>
         <form action={signOut}>
@@ -37,7 +42,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link key={l.href} href={l.href}>{l.label}</Link>
         ))}
       </nav>
-      <main id="main" className="wrap page">{children}</main>
+      <main id="main" className="wrap page">
+        {!twoStepEnabled && twoStepDueAt && (
+          <p className="flags">
+            <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
+          </p>
+        )}
+        {children}
+      </main>
     </>
   );
 }

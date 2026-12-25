@@ -1,0 +1,15 @@
+import { z } from "zod";
+
+export const DEFAULTS = { companyName: "M.S.R. Projects & Minerals", lockDays: 3, warningDays: 30, leadDays: 2, unusualPercent: 30 };
+export type Settings = typeof DEFAULTS;
+
+const whole = (label: string, min: number, max: number) =>
+  z.coerce.number().int(`${label}: use a whole number.`).min(min, `${label}: at least ${min}.`).max(max, `${label}: at most ${max}.`);
+
+export const settingsInput = z.object({
+  companyName: z.string().trim().min(1, "Enter the company name.").max(80),
+  lockDays: whole("Lock period", 0, 60),
+  warningDays: whole("Expiry warning", 1, 180),
+  leadDays: whole("Delivery lead time", 0, 30),
+  unusualPercent: whole("Unusual-use threshold", 5, 200),
+});
