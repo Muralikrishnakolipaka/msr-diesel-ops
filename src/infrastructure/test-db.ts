@@ -2,7 +2,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 
 const TABLES = [
-  "auditLog", "stockAdjustment", "issueLine", "dailyReport", "assetAssignment", "asset", "fieldDefinition", "listItem",
+  "auditLog", "dashboardChart", "dashboardRole", "dashboard", "chart", "stockAdjustment", "issueLine", "dailyReport", "assetAssignment", "asset", "fieldDefinition", "listItem",
   "session", "account", "twoFactor", "verification", "userSite", "user", "rolePermission", "role", "site",
 ] as const;
 

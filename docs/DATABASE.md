@@ -20,8 +20,8 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `asset_assignment` | asset_id; site_id NULL; from_date; to_date NULL (NULL while it is there; closed on move, sale or retirement); moved_by |
 | `list_item` | (list_key, label) UQ; position; active. Lists: vehicle_type (shown as machine types, shared with the daily report), machine_status, breakdown_reason |
 | `field_definition` | entity (report, line, asset); label; type; required; options JSON; archived_at. Values are stored in `custom` as field id to text |
-| `chart` | name; definition JSON (validated against a schema); created_by; archived_at |
-| `dashboard`, `dashboard_chart`, `dashboard_role` | layout position and size; which roles see it |
+| `chart` | name UQ; definition JSON (validated against a schema); archived; created_by |
+| `dashboard`, `dashboard_chart`, `dashboard_role` | name; charts in order; which roles see it (no rows = everyone with `dashboard.view`) |
 | `setting` | setting_key PK; value JSON |
 | `backup_destination` | kind (s3, gdrive); config JSON (not secret); secret_ciphertext; key_version; enabled |
 | `backup_run` | trigger (schedule, manual); requested_by; status; started_at; finished_at; bytes; sha256; error |

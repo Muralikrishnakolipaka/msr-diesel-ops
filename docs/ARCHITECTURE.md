@@ -51,7 +51,7 @@ Features: `identity`, `sites`, `operations` (reports, ledger), `assets`, `fields
 Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design tokens from the theme; Zod; Prisma with MySQL; Better Auth (mobile number sign-in and TOTP two-factor); CSS for motion; Vitest and Playwright; Pino logs; Docker Compose. Exact versions are pinned by the lockfile at M0, using current stable releases.
 
 ## Performance
-Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; chart queries aggregate in the database, capped at 366 days of daily points and 1,000 rows, with a query timeout; static assets cached by hash; fonts self-hosted.
+Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; analytics reads are limited to the viewer's sites and at most 366 days, then summed in the domain layer (to be measured at M5); static assets cached by hash; fonts self-hosted.
 
 ## Operations
 Health endpoint (app and database); structured logs with a request id; backup age shown in the admin panel; deploy by tagged release; database migrations run as a separate step with a backup taken first.
