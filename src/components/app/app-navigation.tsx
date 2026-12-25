@@ -7,7 +7,7 @@ import { useEffect } from "react";
 export type AppLink = {
   href: string;
   label: string;
-  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "settings";
+  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings";
 };
 
 const mainHrefs = new Set(["/home", "/analytics", "/check", "/ledger", "/assets"]);
@@ -27,6 +27,7 @@ const paths: Record<AppLink["icon"], string> = {
   lists: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   fields: "M4 7h16M4 17h16M9 7v10m6-10v10",
   activity: "M3 12h4l3-8 4 16 3-8h4",
+  backups: "M12 16V5m0 0-4 4m4-4 4 4M5 19h14",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1",
 };
 

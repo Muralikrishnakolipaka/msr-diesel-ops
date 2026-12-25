@@ -9,13 +9,13 @@ Phone / tablet / desktop
         |
    web: Next.js (pages, sign-in, server actions, exports) ----+
                                                               |
-   worker: Node (scheduled and on-demand backups, alerts) ----+--> MySQL 8.4
+   worker: Node (scheduled and on-demand backups)       ----+--> MySQL 8.4
         |
         +--> S3-compatible storage
         +--> Google Drive
 ```
 
-One repository, one server, Docker Compose: `caddy`, `web`, `worker`, `mysql`. Only Caddy publishes ports. Sizing assumption: a 2 vCPU, 4 GB VM (see `runbooks/load-check.md`). The worker and storage arrive at M6.
+One repository, one server, Docker Compose: `caddy`, `web`, `worker`, `mysql`. Only Caddy publishes ports. Sizing assumption: a 2 vCPU, 4 GB VM (see `runbooks/load-check.md`). The worker has no published port; it takes queued runs from the database.
 
 ## Local development
 `compose.yaml`: `mysql`, a one-off `setup` (migrations, grants, first administrator), `web` with live reload, and `test` on a separate schema. Nothing runs on the host.
@@ -54,4 +54,4 @@ Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design toke
 Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; analytics reads are limited to the viewer's sites and at most 366 days, then summed in the domain layer (measured in `runbooks/load-check.md`); static assets cached by hash; fonts self-hosted.
 
 ## Operations
-`/health` (app and database); Caddy JSON access logs with a request id, and one JSON line per server error; database migrations run as a separate step before the app starts. Backups and their age in the admin panel arrive at M6. See `runbooks/`.
+`/health` (app and database); Caddy JSON access logs with a request id, and one JSON line per server error; database migrations run as a separate step before the app starts. Backup history, age and failures show in the admin panel. See `runbooks/`.

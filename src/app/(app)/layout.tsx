@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { backupWarning } from "@/features/backup/application/runs";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
@@ -21,12 +22,15 @@ const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/lists", label: "Lists", icon: "lists", needs: "list.manage" },
   { href: "/fields", label: "Fields", icon: "fields", needs: "field.manage" },
   { href: "/activity", label: "Activity", icon: "activity", needs: "audit.view" },
+  { href: "/backups", label: "Backups", icon: "backups", needs: "backup.run" },
   { href: "/settings", label: "Settings", icon: "settings", needs: "setting.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { scope, roleName, twoStepEnabled, twoStepDueAt } = await requireUser();
   const { companyName } = await getSettings(db());
+  const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
+  const warning = looksAfterBackups ? await backupWarning(db()) : null;
   const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs));
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
@@ -67,6 +71,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
           </p>
         )}
+        {warning && <p className="flags"><Link href="/backups">{warning}</Link></p>}
         {children}
       </main>
     </>
