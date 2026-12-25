@@ -3,6 +3,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { record } from "../src/features/audit/application/record";
+import { VEHICLE_TYPES } from "../src/features/operations/domain/lists";
 import { normalizeMobile, PASSWORD_MIN_LENGTH, placeholderEmail } from "../src/features/identity/domain/credentials";
 import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
 import { connect } from "../src/infrastructure/connect";
@@ -16,6 +17,12 @@ try {
     if (existing && name !== ADMINISTRATOR) continue;
     const role = existing ?? (await db.role.create({ data: { name, isSystem: true } }));
     await db.rolePermission.createMany({ data: permissions.map((permission) => ({ roleId: role.id, permission })), skipDuplicates: true });
+  }
+
+  // Offered until an administrator changes the list; never re-added once the list has entries.
+  if ((await db.listItem.count({ where: { listKey: VEHICLE_TYPES } })) === 0) {
+    const labels = ["Mobile crusher", "Compressor", "Excavator", "Tipper", "Camper", "Tractor", "Water tanker", "Generator", "Drill"];
+    await db.listItem.createMany({ data: labels.map((label) => ({ listKey: VEHICLE_TYPES, label })) });
   }
 
   const administrators = await db.user.count({ where: { role: { name: ADMINISTRATOR } } });

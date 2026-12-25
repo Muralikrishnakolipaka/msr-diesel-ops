@@ -4,11 +4,14 @@ import type { Permission } from "@/features/identity/domain/permissions";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
 
-const LINKS: { href: "/home" | "/users" | "/roles" | "/sites"; label: string; needs?: Permission }[] = [
+const LINKS: { href: "/home" | "/check" | "/ledger" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
   { href: "/home", label: "Home" },
+  { href: "/check", label: "Office check", needs: "report.verify" },
+  { href: "/ledger", label: "Ledger", needs: "report.view" },
   { href: "/users", label: "Users", needs: "user.manage" },
   { href: "/roles", label: "Roles", needs: "role.manage" },
   { href: "/sites", label: "Sites", needs: "site.manage" },
+  { href: "/lists", label: "Vehicle types", needs: "list.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {

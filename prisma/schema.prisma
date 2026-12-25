@@ -121,6 +121,10 @@ model Site {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   users     UserSite[]
+  /// Set once, by the site's first report. Every later opening is calculated.
+  openingLitres Decimal?      @db.Decimal(14, 3)
+  openingDate   DateTime?     @db.Date
+  reports       DailyReport[]
 
   @@map("site")
 }
@@ -151,4 +155,111 @@ model AuditLog {
   @@index([subjectType, subjectId])
   @@index([action, subjectId, at])
   @@map("audit_log")
+}
+
+/// Drop-down lists an administrator can change.
+model ListItem {
+  id      Int     @id @default(autoincrement())
+  listKey String  @db.VarChar(30)
+  label   String  @db.VarChar(60)
+  active  Boolean @default(true)
+
+  lines IssueLine[]
+
+  @@unique([listKey, label])
+  @@map("list_item")
+}
+
+enum ReportStatus {
+  draft
+  submitted
+  verified
+}
+
+model DailyReport {
+  id            Int          @id @default(autoincrement())
+  siteId        Int
+  site          Site         @relation(fields: [siteId], references: [id])
+  reportDate    DateTime     @db.Date
+  received      Decimal      @db.Decimal(14, 3)
+  pricePerLitre Decimal?     @db.Decimal(14, 3)
+  used          Decimal      @db.Decimal(14, 3)
+  adjustment    Decimal      @db.Decimal(14, 3)
+  opening       Decimal      @db.Decimal(14, 3)
+  closing       Decimal      @db.Decimal(14, 3)
+  status        ReportStatus @default(draft)
+  tripsDay      Int?
+  tripsNight    Int?
+  tonnageDay    Decimal?     @db.Decimal(14, 3)
+  tonnageNight  Decimal?     @db.Decimal(14, 3)
+  remarks       String       @db.VarChar(2000)
+  version       Int          @default(1)
+  createdBy     String       @db.VarChar(36)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  submittedBy   String?      @db.VarChar(80)
+  submittedAt   DateTime?
+  verifiedBy    String?      @db.VarChar(80)
+  verifiedAt    DateTime?
+  deletedAt     DateTime?
+  deletedBy     String?      @db.VarChar(36)
+  deleteReason  String?      @db.VarChar(300)
+
+  lines       IssueLine[]
+  adjustments StockAdjustment[]
+
+  @@unique([siteId, reportDate])
+  @@index([status, reportDate])
+  @@map("daily_report")
+}
+
+enum MeterUnit {
+  hours
+  km
+}
+
+model IssueLine {
+  id            Int         @id @default(autoincrement())
+  reportId      Int
+  report        DailyReport @relation(fields: [reportId], references: [id])
+  position      Int
+  vehicleTypeId Int?
+  vehicleType   ListItem?   @relation(fields: [vehicleTypeId], references: [id], onDelete: Restrict)
+  purpose       String?     @db.VarChar(80)
+  registration  String      @db.VarChar(40)
+  /// Registration without spaces or punctuation, to find a machine's last reading.
+  meterKey      String      @db.VarChar(40)
+  litres        Decimal     @db.Decimal(14, 3)
+  startMeter    Decimal?    @db.Decimal(14, 3)
+  closeMeter    Decimal?    @db.Decimal(14, 3)
+  run           Decimal?    @db.Decimal(14, 3)
+  meterUnit     MeterUnit
+  runTyped      Boolean     @default(false)
+  holes         Int?
+  holeDepthFt   Decimal?    @db.Decimal(14, 3)
+  trips         Int?
+  tonnage       Decimal?    @db.Decimal(14, 3)
+  breakdown     Boolean     @default(false)
+  remarks       String      @db.VarChar(500)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  @@index([reportId])
+  @@index([meterKey])
+  @@map("issue_line")
+}
+
+model StockAdjustment {
+  id        Int         @id @default(autoincrement())
+  reportId  Int
+  report    DailyReport @relation(fields: [reportId], references: [id])
+  /// Positive adds to the tank, negative takes away.
+  litres    Decimal     @db.Decimal(14, 3)
+  reason    String      @db.VarChar(300)
+  createdBy String      @db.VarChar(36)
+  createdAt DateTime    @default(now())
+
+  @@index([reportId])
+  @@map("stock_adjustment")
 }

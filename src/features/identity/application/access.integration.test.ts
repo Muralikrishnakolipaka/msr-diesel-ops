@@ -23,7 +23,7 @@ describe.skipIf(!url)("access rules", () => {
     createUser(db, await scopeOf(actorId), { name: `Person ${mobile}`, mobile, roleId: ids.role[role], siteIds, allSites });
 
   beforeEach(async () => {
-    for (const table of ["auditLog", "session", "account", "twoFactor", "verification", "userSite", "user", "rolePermission", "role", "site"] as const) {
+    for (const table of ["auditLog", "stockAdjustment", "issueLine", "dailyReport", "listItem", "session", "account", "twoFactor", "verification", "userSite", "user", "rolePermission", "role", "site"] as const) {
       await (owner[table] as { deleteMany(): Promise<unknown> }).deleteMany();
     }
     const role: Record<string, number> = {};

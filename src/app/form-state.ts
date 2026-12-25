@@ -14,7 +14,11 @@ export async function attempt(work: () => Promise<FormState>): Promise<FormState
     return await work();
   } catch (error) {
     if (error instanceof Refused) return { error: error.message };
-    if (error instanceof z.ZodError) return { error: error.issues[0]?.message ?? "Check the form." };
+    if (error instanceof z.ZodError) {
+      const issue = error.issues[0];
+      const line = issue?.path[0] === "lines" && typeof issue.path[1] === "number" ? `Line ${issue.path[1] + 1}: ` : "";
+      return { error: line + (issue?.message ?? "Check the form.") };
+    }
     if ((error as { code?: string }).code === "P2002") return { error: "That name or code is already in use." };
     throw error;
   }

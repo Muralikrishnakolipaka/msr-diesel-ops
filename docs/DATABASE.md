@@ -1,6 +1,6 @@
 # Database
 
-**Status:** The sign-in, role, site and activity-log tables exist (`prisma/migrations`); the rest is design. MySQL 8.4 LTS, InnoDB, `utf8mb4`, strict SQL mode. The Prisma schema becomes the source of truth at M1 and this file is updated in the same pull request as any migration.
+**Status:** The sign-in, role, site, activity-log, list, daily report, issue line and stock adjustment tables exist (`prisma/migrations`); the rest is design. In these, column names are camelCase (the Prisma schema is exact). MySQL 8.4 LTS, InnoDB, `utf8mb4`, strict SQL mode. The Prisma schema becomes the source of truth at M1 and this file is updated in the same pull request as any migration.
 
 ## Conventions
 Auto-increment integer keys (`user` and the sign-in tables use the text ids Better Auth issues; `audit_log` is `BIGINT`); litres and tonnes as `DECIMAL(14,3)`, never floating point; business dates as `DATE` (Asia/Kolkata); instants as `DATETIME(3)` in UTC; `created_at`, `updated_at` on every mutable table; soft delete (`deleted_at`, `deleted_by`, `delete_reason`) on business data; foreign keys always, `ON DELETE RESTRICT`.
@@ -8,7 +8,7 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 ## Tables
 | Table | Key columns and constraints |
 |---|---|
-| `site` | name UQ, code UQ, active, opening_litres, opening_date |
+| `site` | name UQ, code UQ, active, opening_litres NULL, opening_date NULL (both set by the first report) |
 | `user` | mobile UQ (`+91…`), full_name, role_id, all_sites, active, must_change_password (plus Better Auth `session`, `account`, `verification`, `two_factor`) |
 | `role` | name UQ, is_system |
 | `role_permission` | (role_id, permission) PK |
