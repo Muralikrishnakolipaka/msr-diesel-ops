@@ -9,12 +9,12 @@
 | Table | Key columns and constraints |
 |---|---|
 | `site` | name UQ, code UQ, active, opening_litres, opening_date |
-| `user` | username UQ, full_name, role_id, all_sites, active, must_change_password (plus Better Auth `session`, `account`, `verification`, `two_factor`) |
+| `user` | mobile UQ (`+91…`), full_name, role_id, all_sites, active, must_change_password (plus Better Auth `session`, `account`, `verification`, `two_factor`) |
 | `role` | name UQ, is_system |
 | `role_permission` | (role_id, permission) PK |
 | `user_site` | (user_id, site_id) PK |
-| `daily_report` | UQ (site_id, report_date); received, used, adjustment, opening, closing; remarks; custom JSON; version; created_by |
-| `issue_line` | report_id; vehicle_type_id; asset_id NULL; registration; litres; smr, cmr, hours_km; trips; tonnage; breakdown; remarks; custom JSON; position |
+| `daily_report` | UQ (site_id, report_date); received, price_per_litre NULL, used, adjustment, opening, closing; remarks; custom JSON; version; created_by |
+| `issue_line` | report_id; vehicle_type_id; asset_id NULL; registration; litres; start_meter, close_meter, run NULL; meter_unit (hours, km); trips; tonnage; breakdown; remarks; custom JSON; position |
 | `stock_adjustment` | report_id; litres (signed); reason NOT NULL; created_by |
 | `asset` | code UQ; type_id; make; model; registration; chassis; engine; year; owner; site_id NULL; status_id; status_reason; insurance_on, fitness_on, tax_on, permit_on, pollution_on (DATE NULL); custom JSON; retired_at |
 | `list_item` | (list_key, label) UQ; position; active. Lists: vehicle_type, machine_type, status, breakdown_reason |

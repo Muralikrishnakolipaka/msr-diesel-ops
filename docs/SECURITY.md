@@ -20,7 +20,9 @@ A user can never grant a permission they do not hold.
 | Threat | Control |
 |---|---|
 | Seeing another site's data | One `AccessScope` value, required by every repository query; a test suite that tries every use case as the wrong user. MySQL has no row-level security, so this is application-enforced and the tests are the guard |
-| Password guessing | Minimum 12 characters, hashed by Better Auth; limits per IP and per username; no account enumeration |
+| Password guessing | Minimum 10 characters, hashed by Better Auth; limits per IP and per mobile number; no account enumeration |
+| Stolen password | Authenticator code (TOTP) required for every user; 10 one-time backup codes; code attempts limited |
+| Misuse of admin reset | Password and second-step resets are written to the activity log; a reset forces a new password and ends sessions |
 | Stolen session | `HttpOnly`, `Secure`, `SameSite=Lax`; 12 hour lifetime; ended on deactivation, password reset or role change |
 | Forged requests | Origin check on every state-changing request |
 | Injection | Parameterised queries only; chart definitions are data validated against an allow-list, never SQL from the user |
@@ -40,4 +42,4 @@ Response headers: CSP, HSTS, `nosniff`, `frame-ancestors 'none'`, Referrer-Polic
 Sign-ins and failures, every change to business data and settings, exports, backup actions. Append-only at the database grant level. Never stores passwords, tokens or storage secrets.
 
 ## Personal data
-Names, usernames and activity of employees. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.
+Names, mobile numbers and activity of employees. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.

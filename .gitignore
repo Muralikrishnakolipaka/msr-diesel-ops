@@ -9,3 +9,7 @@ backups/
 *.age
 *.zip
 .DS_Store
+next-env.d.ts
+*.tsbuildinfo
+.taste-skill/
+.omc/
