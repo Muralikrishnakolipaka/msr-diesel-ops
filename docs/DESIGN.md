@@ -8,6 +8,9 @@ Warm off-white paper (never pure white) under a faint mesh; frosted cards with a
 ## Tokens (light)
 `--bg #efefec`, `--surface #f8f8f6`, `--raised #fcfcfb`, `--text #111111`, `--muted #5c5c5a`, `--ink #111111`, `--accent #bcd4f2`, `--on-accent #0f1f33`, `--iris #2563a8`, `--good #237a48`, `--warn #8f6000`, `--bad #bf3644`, card radius 24px, tile 16px, controls fully round, gap 16px. Dark values follow the theme's dark set. Contrast is checked in CI for text tokens.
 
+## Landing page
+The public page (`/`) has its own dark telematics look in `src/app/landing.css`, chosen by the owner from a reference. It redefines the tokens for that page only. Anything not yet built (GPS, IoT) is labelled Planned, and example figures are labelled as examples.
+
 ## Layout by width
 | Width | Navigation | Entry form | Tables |
 |---|---|---|---|
