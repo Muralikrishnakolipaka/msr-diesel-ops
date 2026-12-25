@@ -224,6 +224,7 @@ dc() { docker compose --env-file .env.production -f compose.prod.yaml "$@"; }
 | [docs/SECURITY.md](docs/SECURITY.md) | Permissions and controls |
 | [docs/DESIGN.md](docs/DESIGN.md) | Theme, responsive layout, wording |
 | [docs/05-roadmap.md](docs/05-roadmap.md) | Build order |
+| [docs/06-pending.md](docs/06-pending.md) | What is left to do, and what is needed from you |
 | [docs/runbooks/](docs/runbooks/) | Deploy, backups, day-to-day, load check |
 | [docs/adr/](docs/adr/) | Decisions |
 | [CLAUDE.md](CLAUDE.md) and [.claude/skills/](.claude/skills/) | Rules and skills for changing this repo with Claude |
