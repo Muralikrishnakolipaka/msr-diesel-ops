@@ -3,6 +3,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { record } from "../src/features/audit/application/record";
+import { STARTER_CHARTS, STARTER_DASHBOARD } from "../src/features/analytics/domain/starter";
 import { REASONS, STATUSES, VEHICLE_TYPES } from "../src/features/operations/domain/lists";
 import { normalizeMobile, PASSWORD_MIN_LENGTH, placeholderEmail } from "../src/features/identity/domain/credentials";
 import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
@@ -27,6 +28,14 @@ try {
   };
   for (const [listKey, labels] of Object.entries(starters)) {
     if ((await db.listItem.count({ where: { listKey } })) === 0) await db.listItem.createMany({ data: labels.map((label) => ({ listKey, label })) });
+  }
+
+  if ((await db.dashboard.count()) === 0 && (await db.chart.count()) === 0) {
+    const dashboard = await db.dashboard.create({ data: { name: STARTER_DASHBOARD } });
+    for (const [position, starter] of STARTER_CHARTS.entries()) {
+      const chart = await db.chart.create({ data: { ...starter, createdBy: "Setup" } });
+      await db.dashboardChart.create({ data: { dashboardId: dashboard.id, chartId: chart.id, position } });
+    }
   }
 
   const administrators = await db.user.count({ where: { role: { name: ADMINISTRATOR } } });

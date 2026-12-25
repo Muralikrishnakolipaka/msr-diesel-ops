@@ -100,6 +100,7 @@ model Role {
   isSystem    Boolean          @default(false)
   permissions RolePermission[]
   users       User[]
+  dashboards  DashboardRole[]
 
   @@map("role")
 }
@@ -351,4 +352,48 @@ model FieldDefinition {
 
   @@unique([entity, label])
   @@map("field_definition")
+}
+
+/// A saved chart. The definition is validated data, never SQL.
+model Chart {
+  id         Int              @id @default(autoincrement())
+  name       String           @unique @db.VarChar(80)
+  definition Json
+  archived   Boolean          @default(false)
+  createdBy  String           @db.VarChar(80)
+  createdAt  DateTime         @default(now())
+  dashboards DashboardChart[]
+
+  @@map("chart")
+}
+
+model Dashboard {
+  id     Int              @id @default(autoincrement())
+  name   String           @unique @db.VarChar(80)
+  charts DashboardChart[]
+  roles  DashboardRole[]
+
+  @@map("dashboard")
+}
+
+model DashboardChart {
+  dashboardId Int
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Restrict)
+  chartId     Int
+  chart       Chart     @relation(fields: [chartId], references: [id], onDelete: Restrict)
+  position    Int
+
+  @@id([dashboardId, chartId])
+  @@map("dashboard_chart")
+}
+
+/// No rows for a dashboard means everyone who may see dashboards.
+model DashboardRole {
+  dashboardId Int
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Restrict)
+  roleId      Int
+  role        Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([dashboardId, roleId])
+  @@map("dashboard_role")
 }
