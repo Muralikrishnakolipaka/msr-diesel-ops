@@ -27,3 +27,5 @@ jobs:
       - run: docker compose build
       - run: docker compose run --rm test
       - run: docker compose run --rm --no-deps web sh -c "npm run lint && npm run typecheck && npm run build && npm audit --omit=dev --audit-level=high"
+      - if: failure()
+        run: docker compose logs setup mysql --tail 60
