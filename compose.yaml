@@ -1,0 +1,68 @@
+# Local development. Start with: ./scripts/dev.sh
+# The production compose file (caddy, web, worker, mysql) arrives at M5.
+x-app: &app
+  build: .
+  image: msr-diesel-ops-dev
+  volumes:
+    - .:/app
+    - /app/node_modules
+    - /app/.next
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?run ./scripts/dev.sh}
+      MYSQL_MIGRATE_PASSWORD: ${MYSQL_MIGRATE_PASSWORD:?}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      retries: 60
+
+  # Runs once: schema, table grants, first roles and administrator.
+  setup:
+    <<: *app
+    command: sh scripts/db-setup.sh
+    environment:
+      MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr
+      TEST_MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr_test
+      ADMIN_MOBILE: ${ADMIN_MOBILE}
+      ADMIN_NAME: ${ADMIN_NAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  web:
+    <<: *app
+    command: npx next dev -H 0.0.0.0
+    environment:
+      DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: http://localhost:3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sign-in').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      retries: 40
+
+  # docker compose run --rm test
+  test:
+    <<: *app
+    profiles: [test]
+    command: npm test
+    environment:
+      TEST_DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr_test
+      TEST_MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr_test
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+volumes:
+  mysql-data:

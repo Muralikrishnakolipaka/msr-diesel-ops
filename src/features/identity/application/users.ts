@@ -1,0 +1,145 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { z } from "zod";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { record } from "@/features/audit/application/record";
+import { type AccessScope, coversPermissions, coversSites, Refused, requirePermission } from "../domain/access";
+import { normalizeMobile, placeholderEmail, temporaryPassword } from "../domain/credentials";
+import { ADMINISTRATOR } from "../domain/permissions";
+
+const assignment = z.object({
+  name: z.string().trim().min(2, "Enter the person's name.").max(80),
+  roleId: z.coerce.number().int().positive("Choose a role."),
+  allSites: z.boolean(),
+  siteIds: z.array(z.coerce.number().int().positive()),
+});
+export const newUserInput = assignment.extend({
+  mobile: z.string().transform((value, ctx) => {
+    const mobile = normalizeMobile(value);
+    if (!mobile) ctx.addIssue({ code: "custom", message: "Enter a 10-digit mobile number." });
+    return mobile ?? "";
+  }),
+});
+export type Assignment = z.input<typeof assignment>;
+
+const withAccess = { role: { include: { permissions: true } }, sites: true } satisfies Prisma.UserInclude;
+type UserWithAccess = Prisma.UserGetPayload<{ include: typeof withAccess }>;
+
+const sitesOf = (user: UserWithAccess) => (user.allSites ? "all" : user.sites.map((s) => s.siteId));
+
+/** A person can be managed only by someone who holds at least what they hold. */
+const canManage = (actor: AccessScope, user: UserWithAccess) =>
+  coversPermissions(actor, user.role.permissions.map((p) => p.permission)) && coversSites(actor, sitesOf(user));
+
+export async function listUsers(db: PrismaClient, actor: AccessScope) {
+  requirePermission(actor, "user.manage");
+  const users = await db.user.findMany({ include: withAccess, orderBy: { name: "asc" } });
+  return users.filter((user) => canManage(actor, user));
+}
+
+async function manageable(db: PrismaClient | Prisma.TransactionClient, actor: AccessScope, userId: string) {
+  requirePermission(actor, "user.manage");
+  const user = await db.user.findUnique({ where: { id: userId }, include: withAccess });
+  if (!user || !canManage(actor, user)) throw new Refused();
+  return user;
+}
+
+async function checkAssignment(tx: Prisma.TransactionClient, actor: AccessScope, input: Pick<Assignment, "allSites"> & { roleId: number; siteIds: number[] }) {
+  const role = await tx.role.findUnique({ where: { id: input.roleId }, include: { permissions: true } });
+  if (!role) throw new Refused("That role no longer exists.");
+  if (!coversPermissions(actor, role.permissions.map((p) => p.permission))) {
+    throw new Refused("You cannot give a role with more access than your own.");
+  }
+  if (!coversSites(actor, input.allSites ? "all" : input.siteIds)) throw new Refused("You can only give access to your own sites.");
+  if (!input.allSites && input.siteIds.length === 0) throw new Refused("Choose at least one site, or all sites.");
+  return role;
+}
+
+/** Losing the last active administrator would lock everyone out of administration. */
+async function keepAnAdministrator(tx: Prisma.TransactionClient, leaving: UserWithAccess) {
+  if (leaving.role.name !== ADMINISTRATOR || !leaving.active) return;
+  // Lock the role row so two administrators cannot remove each other at the same moment.
+  await tx.$queryRaw`SELECT id FROM role WHERE name = ${ADMINISTRATOR} FOR UPDATE`;
+  const others = await tx.user.count({ where: { role: { name: ADMINISTRATOR }, active: true, id: { not: leaving.id } } });
+  if (others === 0) throw new Refused("This is the only active administrator. Add another one first.");
+}
+
+/** Ends every session and forgets every trusted phone. */
+async function signOutEverywhere(tx: Prisma.TransactionClient, userId: string) {
+  await tx.session.deleteMany({ where: { userId } });
+  await tx.verification.deleteMany({ where: { value: userId } });
+}
+
+const newPassword = () => temporaryPassword((length) => randomBytes(length));
+
+export async function createUser(db: PrismaClient, actor: AccessScope, input: z.input<typeof newUserInput>) {
+  requirePermission(actor, "user.manage");
+  const { mobile, siteIds, ...data } = newUserInput.parse(input);
+  const password = newPassword();
+  const hash = await hashPassword(password);
+  const id = randomUUID();
+
+  await db.$transaction(async (tx) => {
+    const role = await checkAssignment(tx, actor, { ...data, siteIds });
+    if (await tx.user.findUnique({ where: { phoneNumber: mobile } })) throw new Refused("That mobile number already has an account.");
+    await tx.user.create({
+      data: { id, ...data, phoneNumber: mobile, email: placeholderEmail(mobile), sites: { create: data.allSites ? [] : siteIds.map((siteId) => ({ siteId })) } },
+    });
+    await tx.account.create({ data: { id: randomUUID(), userId: id, accountId: id, providerId: "credential", password: hash } });
+    await record(tx, { actor, action: "user.created", subjectType: "user", subjectId: id, after: { name: data.name, mobile, role: role.name } });
+  });
+  return { id, password };
+}
+
+export async function updateUser(db: PrismaClient, actor: AccessScope, userId: string, input: Assignment) {
+  const { siteIds, ...data } = assignment.parse(input);
+  await db.$transaction(async (tx) => {
+    const user = await manageable(tx, actor, userId);
+    const role = await checkAssignment(tx, actor, { ...data, siteIds });
+    if (role.name !== ADMINISTRATOR) await keepAnAdministrator(tx, user);
+    await tx.userSite.deleteMany({ where: { userId } });
+    await tx.user.update({ where: { id: userId }, data: { ...data, sites: { create: data.allSites ? [] : siteIds.map((siteId) => ({ siteId })) } } });
+    if (role.id !== user.roleId) await signOutEverywhere(tx, userId);
+    await record(tx, {
+      actor, action: "user.updated", subjectType: "user", subjectId: userId,
+      before: { name: user.name, role: user.role.name, sites: sitesOf(user) },
+      after: { name: data.name, role: role.name, sites: data.allSites ? "all" : siteIds },
+    });
+  });
+}
+
+export async function resetPassword(db: PrismaClient, actor: AccessScope, userId: string) {
+  const password = newPassword();
+  const hash = await hashPassword(password);
+  await db.$transaction(async (tx) => {
+    await manageable(tx, actor, userId);
+    await tx.account.updateMany({ where: { userId, providerId: "credential" }, data: { password: hash } });
+    await tx.user.update({ where: { id: userId }, data: { mustChangePassword: true } });
+    await signOutEverywhere(tx, userId);
+    await record(tx, { actor, action: "user.password_reset", subjectType: "user", subjectId: userId });
+  });
+  return { password };
+}
+
+export async function resetTwoStep(db: PrismaClient, actor: AccessScope, userId: string) {
+  await db.$transaction(async (tx) => {
+    await manageable(tx, actor, userId);
+    await tx.twoFactor.deleteMany({ where: { userId } });
+    await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } });
+    await signOutEverywhere(tx, userId);
+    await record(tx, { actor, action: "user.two_step_reset", subjectType: "user", subjectId: userId });
+  });
+}
+
+export async function setUserActive(db: PrismaClient, actor: AccessScope, userId: string, active: boolean) {
+  await db.$transaction(async (tx) => {
+    const user = await manageable(tx, actor, userId);
+    if (!active) {
+      if (userId === actor.userId) throw new Refused("You cannot deactivate yourself.");
+      await keepAnAdministrator(tx, user);
+      await signOutEverywhere(tx, userId);
+    }
+    await tx.user.update({ where: { id: userId }, data: { active } });
+    await record(tx, { actor, action: active ? "user.activated" : "user.deactivated", subjectType: "user", subjectId: userId });
+  });
+}

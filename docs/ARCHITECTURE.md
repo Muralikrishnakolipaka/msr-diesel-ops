@@ -17,6 +17,12 @@ Phone / tablet / desktop
 
 One repository, one server, Docker Compose: `caddy`, `web`, `worker`, `mysql`. Only Caddy publishes ports. Sizing assumption: a 2 vCPU, 4 GB VM (not load-tested yet).
 
+## Local development
+`compose.yaml`: `mysql`, a one-off `setup` (migrations, grants, first administrator), `web` with live reload, and `test` on a separate schema. Nothing runs on the host.
+
+## Sign-in
+No `/api/auth` route is mounted. Better Auth is called only from server actions, so every entry point is ours (ADR-0007).
+
 ## Layers
 Dependencies point inwards only, enforced by lint.
 

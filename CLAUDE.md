@@ -12,6 +12,7 @@ Breaking one is a bug even if tests pass.
 8. No secrets in code, fixtures or logs. No test calls a real cloud account.
 9. Litres and tonnes are decimals, never floats.
 10. The repository stays private and Cadra notices stay (ADR-0004).
+11. Everything runs in Docker: app, database, migrations and tests. No host-installed setup.
 
 Scope: `docs/00-prd.md`. Process: `docs/04-delivery-process.md`. Do not build what section 6 of the PRD cuts.
 

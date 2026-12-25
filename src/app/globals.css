@@ -431,6 +431,155 @@
   }
 }
 
+/* Signed-in screens */
+.gate {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  align-content: start;
+  min-height: 100svh;
+  padding: 32px var(--edge);
+}
+.gate__card {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 420px);
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: var(--raised);
+}
+.gate h1,
+.page h1 {
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 700;
+}
+.gate h2 {
+  font-size: 22px;
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.form label,
+.form fieldset {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.form input:not([type="checkbox"]),
+.form select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+}
+.form .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--iris);
+}
+.form__error {
+  color: var(--bad);
+  font-weight: 700;
+}
+.form__secret {
+  display: block;
+  font-size: 24px;
+  user-select: all;
+}
+.button:disabled {
+  opacity: 0.6;
+}
+.button--quiet {
+  background: var(--bg);
+  color: var(--text);
+}
+.hint {
+  color: var(--muted);
+  font-size: 15px;
+}
+.qr {
+  justify-self: center;
+  border-radius: 12px;
+}
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+}
+code {
+  overflow-wrap: anywhere;
+}
+.brand small {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+}
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 900px;
+  padding-block: 32px 64px;
+}
+.panel,
+.rows li {
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--raised);
+}
+.panel summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.panel summary span {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+}
+.panel[open] summary {
+  margin-bottom: 16px;
+}
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.rows {
+  display: grid;
+  gap: 8px;
+}
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 @keyframes rise {
   from {
     transform: translateY(105%);

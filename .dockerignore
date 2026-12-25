@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+node_modules
+.next
+src/generated
+backups
+*.sql.gz
+*.xlsx
+*.zip
+.omc
+.taste-skill
+.claude
