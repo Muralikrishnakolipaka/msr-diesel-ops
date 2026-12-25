@@ -4,7 +4,7 @@ description: Use when building or changing any screen, component or style in thi
 ---
 # Screen standards
 
-Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Colours only through the CSS tokens in `src/app/globals.css`; light and dark both. Urbanist, tabular figures.
+Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Colours only through the CSS tokens in `src/app/globals.css`; light and dark both. Inter, tabular figures. Alerts are bright orange (`--bad`), not red.
 
 **Usability**
 - Show the result before saving (balance updates as you type).
@@ -14,7 +14,7 @@ Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Co
 - Plain words: "Diesel in", "Used", "Left in tank".
 - Every control has a visible label, a 44px touch target, keyboard access and visible focus.
 
-**Layout**: check 360, 768 and 1280px. Entry screens are designed for a phone first.
+**Layout**: check 360, 768, 1280×720, 1366×768 and 1536×864. Entry screens are designed for a phone first.
 
 **Motion**: only to show a change of state or bring content in once. Transform and opacity, under 400ms in the app. Honour `prefers-reduced-motion`; nothing may be hidden if script fails.
 

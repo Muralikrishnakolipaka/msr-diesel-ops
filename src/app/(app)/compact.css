@@ -1,0 +1,108 @@
+/* Working density for signed-in screens, in Cadra's sizes: 14px text and one header row,
+   so a 1366×768 laptop, or 1920×1080 at 150%, shows data without scrolling first. */
+html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
+
+.app-header { gap: 16px; min-height: 60px; padding-block: 8px; }
+.app-header .app-brand img { width: 36px; height: 36px; border-radius: 12px; }
+.app-header .app-nav--desktop { flex: 0 1 auto; width: auto; min-height: 0; margin: 0 auto; padding: 4px; gap: 4px; }
+.app-header .app-nav__item, .app-header .app-nav__more > summary { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.app-header__right { gap: 10px; }
+.app-header .theme-toggle { width: 40px; height: 40px; }
+
+.page { gap: 12px; padding-block: 12px 56px; }
+.page > h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+.page h2 { margin: 6px 0 0; font-size: 17px; letter-spacing: -0.01em; }
+.page h3 { font-size: 15px; }
+.page > .hint { margin-top: -6px; }
+
+.notices { display: flex; flex-wrap: wrap; gap: 8px; }
+.page .notices p { margin: 0; padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+
+.page .tabs { gap: 4px; }
+.page .tabs a { min-height: 34px; padding: 0 14px; font-size: 13px; }
+
+.page .card { padding: 14px 16px; border-radius: 18px; }
+.page .panel, .page .rows li { padding: 10px 14px; }
+.page .rows li { font-size: 13.5px; }
+.page .rows { gap: 6px; }
+
+.page .form label { gap: 4px; font-size: 12px; }
+.page .form input:not([type="checkbox"]), .page .form select, .page .card input:not([type="checkbox"]), .page .card select { min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 13.5px; }
+.page .form textarea { padding: 8px 10px; font-size: 13.5px; }
+.page .button { min-height: 36px; padding: 0 16px; font-size: 13.5px; }
+.page .form.filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 10px; }
+.page .chips a { min-height: 30px; padding: 0 12px; }
+
+.page .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
+.page .tile { gap: 4px; padding: 12px 14px; border-radius: 18px; }
+.page .tile__label { gap: 8px; font-size: 12.5px; line-height: 1.25; }
+.page .tile__icon { width: 30px; height: 30px; }
+.page .tile__icon svg { width: 15px; height: 15px; }
+.page .tile__value { font-size: 26px; }
+.page .tile__none { font-size: 15px; }
+.page .tile__delta, .page .tile__delta span, .page .tile__note { font-size: 12px; }
+
+.page .board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.page .chartcard { gap: 10px; }
+.page .chartcard figcaption strong { font-size: 15px; }
+.page .chartcard figcaption span { font-size: 12.5px; }
+.page .rank { gap: 0; }
+.page .rank li { gap: 3px 8px; padding: 4px 6px; }
+.page .rank__name, .page .rank__value { font-size: 13px; }
+.page .rank__track { height: 6px; }
+.page .columns { height: 170px; }
+.page .area { height: 180px; }
+.page .pie { gap: 14px; }
+.page .pie__chart { width: 132px; }
+.page .pie__chart strong { font-size: 24px; }
+.page .pie li { padding: 2px 0; font-size: 13px; }
+.page .stacks { gap: 10px; }
+.page .stacks__bar { height: 10px; }
+.page .matrix td { padding: 5px 8px; }
+
+.page .datatable { gap: 8px; }
+.page .datatable__tools input { min-height: 36px; font-size: 13.5px; }
+.page .datatable th button { min-height: 32px; font-size: 11.5px; }
+.page .table th { padding: 4px 10px; }
+.page .table td { padding: 8px 10px; font-size: 13px; }
+.page .button--small { min-height: 32px; }
+
+/* Wide laptops fit all eight register figures on one row. */
+@media (min-width: 1200px) {
+  .page .tiles--eight { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .page .tiles--eight .tile__icon { display: none; }
+  .page .tiles--eight .tile__label { min-height: 2.5em; align-items: flex-start; }
+}
+
+/* Between phone and laptop the tabs take their own row. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .app-header { flex-wrap: wrap; }
+  .app-header .app-nav--desktop { order: 3; flex: 1 0 100%; }
+}
+
+/* Fingers need bigger targets than a mouse does. */
+@media (pointer: coarse) {
+  .app-header .app-nav__item, .app-header .app-nav__more > summary, .page .tabs a, .page .button, .page .button--small,
+  .page .chips a, .page .datatable th button, .page .datatable__tools input,
+  .page .form input:not([type="checkbox"]), .page .form select, .page .card input:not([type="checkbox"]), .page .card select { min-height: 44px; }
+  .page .form input:not([type="checkbox"]), .page .form select, .page .form textarea, .page .card input:not([type="checkbox"]), .page .card select, .page .datatable__tools input { font-size: 16px; }
+}
+
+/* Home: a short heading, slim status tiles, and sites side by side. */
+.page .page-heading { align-items: center; margin: 0; }
+.page .page-heading h1 { margin: 2px 0; font-size: 24px; letter-spacing: -0.02em; }
+.page .page-heading .eyebrow { margin: 0; font-size: 11px; }
+.page .page-heading .hint { margin: 0; font-size: 13px; }
+.page .home-summary { gap: 12px; margin: 0; }
+.page .home-summary > div { min-height: 0; gap: 2px; padding: 12px 14px; border-radius: 18px; }
+.page .home-summary strong { margin: 0; font-size: 26px; }
+.page .home-summary span, .page .home-summary small { font-size: 12.5px; }
+.page .section-heading { margin: 6px 0 0; padding-bottom: 8px; }
+.page .section-heading h2 { margin: 0; font-size: 17px; }
+.page .site-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 10px; }
+.page .site-card { margin: 0; border-radius: 16px; }
+.page .site-card__main { min-height: 56px; padding: 8px 12px; }
+.page .site-card__glyph { width: 36px; height: 36px; border-radius: 12px; }
+
+/* Stock: the site name needs room above its figures. */
+.page .outlook h2 { margin: 0 0 10px; font-size: 17px; }
