@@ -3,10 +3,10 @@
 **Source:** the Cadra theme the owner licensed (OVERSHOOT `177-cadra` v1.0.1). We carry over its tokens, layout and motion into our own React components. See `adr/0004-theme-and-licence.md`.
 
 ## Look
-Warm off-white paper (never pure white) under a faint mesh; frosted cards with a lit top edge; one solid tile for the key figure on a page; a dark floating dock on desktop; an ink pill marks the current tab. Accent "Ocean". Light and dark themes. Urbanist only (self-hosted), tabular figures. Colour on data carries meaning and is always paired with text.
+Warm off-white paper (never pure white) under a faint mesh; frosted cards with a lit top edge; one solid tile for the key figure on a page; a dark floating dock on desktop; an ink pill marks the current tab. Accent "Ocean". Light and dark themes. Inter only (self-hosted; the owner chose to move off the theme's Urbanist), tabular figures. Colour on data carries meaning and is always paired with text.
 
 ## Tokens (light)
-`--bg #efefec`, `--surface #f8f8f6`, `--raised #fcfcfb`, `--text #111111`, `--muted #5c5c5a`, `--ink #111111`, `--accent #bcd4f2`, `--on-accent #0f1f33`, `--iris #2563a8`, `--good #237a48`, `--warn #8f6000`, `--bad #bf3644`, card radius 24px, tile 16px, controls fully round, gap 16px. Dark values follow the theme's dark set. Contrast is checked in CI for text tokens.
+`--bg #efefec`, `--surface #f8f8f6`, `--raised #fcfcfb`, `--text #111111`, `--muted #5c5c5a`, `--ink #111111`, `--accent #bcd4f2`, `--on-accent #0f1f33`, `--iris #2563a8`, `--good #237a48`, `--warn #8f6000`, `--bad #e8590c` (bright orange, the owner's choice over red), card radius 24px, tile 16px, controls fully round, gap 16px. Dark values follow the theme's dark set. Contrast is checked in CI for text tokens.
 
 ## Landing page
 The public page (`/`) has its own dark telematics look in `src/app/landing.css`, chosen by the owner from a reference. It redefines the tokens for that page only. Anything not yet built (GPS, IoT) is labelled Planned, and example figures are labelled as examples.
@@ -25,3 +25,8 @@ Purposeful and short (150 to 300 ms): tab pill slides, totals count to the new v
 
 ## Words
 "Diesel in", "Used", "Left in tank", "Site", "Vehicle", "Machine", "Daily report". Errors say what happened and what to do, next to the field. Destructive actions say what is removed and how to get it back.
+
+## Density and theme
+Signed-in screens use Cadra's working sizes (`src/app/(app)/compact.css`): 14px text, one header row, 36px controls with a mouse and 44px with touch. Check at 1366×768, 1536×864 and 1280×720 (common Windows laptop sizes, the last two being 1920×1080 at 125% and 150%), at 768px and at 375px.
+
+Light is the default. The header switch stores the choice in a `theme` cookie, and the server sets `data-theme` on the page, so nothing flashes.

@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Urbanist } from "next/font/google";
+import { Inter } from "next/font/google";
+import { cookies } from "next/headers";
 import "./globals.css";
 
-const urbanist = Urbanist({ variable: "--font-urbanist", subsets: ["latin"] });
+const appFont = Inter({ variable: "--font-app", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "MSR Diesel Operations", template: "%s | MSR Diesel Operations" },
@@ -16,9 +17,11 @@ export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Light unless the person chose dark with the switch.
+  const theme = (await cookies()).get("theme")?.value === "dark" ? "dark" : "light";
   return (
-    <html lang="en" className={urbanist.variable}>
+    <html lang="en" className={appFont.variable} data-theme={theme} suppressHydrationWarning>
       <body>
         <a className="skip" href="#main">
           Skip to content

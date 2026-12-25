@@ -5,9 +5,11 @@ import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
 import "./insights.css";
+import "./compact.css";
 
 const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
@@ -38,11 +40,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <>
       <header className="app-header wrap">
         <Link href="/home" className="app-brand">
-          <Image src="/logo" alt="" width={42} height={42} unoptimized />
+          <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
           <span className="app-brand__copy"><strong>{companyName}</strong><small>Diesel operations</small></span>
         </Link>
+        <AppNavigation links={links} />
         <div className="app-header__right">
-          <span className="app-header__status"><i aria-hidden="true" /> Operations portal</span>
+          <ThemeToggle />
           <details className="profile-menu" data-menu>
             <summary aria-label={`Account menu for ${scope.userName}`}>
               <span className="profile-avatar" aria-hidden="true">{initials}</span>
@@ -65,14 +68,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </details>
         </div>
       </header>
-      <AppNavigation links={links} />
       <main id="main" className="wrap page">
-        {!twoStepEnabled && twoStepDueAt && (
-          <p className="flags">
-            <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
-          </p>
+        {((!twoStepEnabled && twoStepDueAt) || warning) && (
+          <div className="notices">
+            {!twoStepEnabled && twoStepDueAt && (
+              <p className="flags">
+                <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
+              </p>
+            )}
+            {warning && <p className="flags"><Link href="/backups">{warning}</Link></p>}
+          </div>
         )}
-        {warning && <p className="flags"><Link href="/backups">{warning}</Link></p>}
         {children}
       </main>
     </>

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 
@@ -14,6 +15,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         <span>{companyName}</span>
       </Link>
       <div className="gate__card">{children}</div>
+      <ThemeToggle />
     </main>
   );
 }

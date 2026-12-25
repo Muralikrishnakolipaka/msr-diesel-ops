@@ -82,7 +82,7 @@ export default async function Register({ searchParams }: PageProps<"/analytics/r
         </p>
       )}
 
-      <div className="tiles">
+      <div className="tiles tiles--eight">
         <Tile label="Machines" value={stats.machines} icon="machine" note={chosen.length ? `of ${all.length} in the register` : "in use"} />
         <Tile label="Documents expired" value={stats.expired} icon="alert" note="machines with at least one" href={href({ papers: "expired" })} />
         <Tile label="Due soon" value={stats.due} icon="paper" note={`within ${warningDays} days`} href={href({ papers: "due" })} />
