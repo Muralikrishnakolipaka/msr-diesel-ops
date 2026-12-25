@@ -6,7 +6,7 @@ const urbanist = Urbanist({ variable: "--font-urbanist", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "MSR Diesel Operations", template: "%s | MSR Diesel Operations" },
-  description: "Daily diesel and machine records for M.S.R Project and Minerals sites.",
+  description: "Daily diesel and machine records for M.S.R. Projects & Minerals sites.",
   icons: { icon: "/images/msr-logo.png" },
   robots: { index: false, follow: false },
 };

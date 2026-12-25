@@ -8,7 +8,7 @@
 Once frozen, anything not listed in section 5 is out of scope for v1: not built, not designed for.
 
 ## 1. Business
-M.S.R Project and Minerals runs vehicles and plant across several project sites. Diesel (HSD) is received at a site, issued to vehicles and machines, and reconciled daily. The company needs to know, per site and per day, what came in, where it went and what is left, and which machines and documents need attention.
+M.S.R. Projects & Minerals runs vehicles and plant across several project sites. Diesel (HSD) is received at a site, issued to vehicles and machines, and reconciled daily. The company needs to know, per site and per day, what came in, where it went and what is left, and which machines and documents need attention.
 
 ### How it works today
 Each supervisor fills a paper daily working report (day and night shifts together) and sends it by hand. One person retypes every site's figures into Excel, and the plant register is another Excel workbook. Nothing records who changed a figure or when. v1 replaces the retyping with entry at the site and an office check, with a history behind every number. The paper layout and a worked example are in `specs/daily-report-sheet.md`.

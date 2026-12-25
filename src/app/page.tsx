@@ -48,7 +48,7 @@ export default function Home() {
       <header className="bar wrap">
         <Link href="/" className="brand">
           <Image src="/images/msr-logo.png" alt="" width={40} height={40} priority />
-          <span>M.S.R Project and Minerals</span>
+          <span>M.S.R. Projects & Minerals</span>
         </Link>
         <nav aria-label="Page">
           <a href="#records">What it records</a>
@@ -170,7 +170,7 @@ export default function Home() {
       </main>
 
       <footer className="footer wrap">
-        <p className="footer__name">M.S.R Project and Minerals</p>
+        <p className="footer__name">M.S.R. Projects &amp; Minerals (P) Ltd</p>
         <p>Diesel Operations. Accounts are created by your administrator.</p>
         <p className="small">
           Pictures:{" "}

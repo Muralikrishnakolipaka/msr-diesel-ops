@@ -1,6 +1,6 @@
 # MSR Diesel Operations
 
-Daily diesel and plant records for M.S.R Project and Minerals. **M0 built: landing page. Sign-in and data entry are not built yet.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
+Daily diesel and plant records for M.S.R. Projects & Minerals. **M0 built: landing page. Sign-in and data entry are not built yet.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
 
 | Read | For |
 |---|---|
