@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # New advisories appear without any change here.
+  schedule:
+    - cron: "30 1 * * 1"
 
 permissions:
   contents: read
@@ -29,3 +32,23 @@ jobs:
       - run: docker compose run --rm --no-deps web sh -c "npm run lint && npm run typecheck && npm run build && npm audit --omit=dev --audit-level=high"
       - if: failure()
         run: docker compose logs setup mysql --tail 60
+
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Fails on any secret anywhere in the history.
+      - run: docker run --rm -v "$PWD":/repo ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact --no-banner
+      - run: docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app node:24-slim node scripts/setup-env.mjs production
+      - run: sed -i 's/^DOMAIN=.*/DOMAIN=localhost/' .env.production
+      # Build and start exactly what a server runs, then ask it whether it is healthy.
+      - run: docker compose --env-file .env.production -f compose.prod.yaml up -d --build --wait
+      - run: curl --fail --insecure --retry 10 --retry-delay 3 --retry-all-errors https://localhost/health
+      # The image must not carry settings files or run as root.
+      - run: docker compose --env-file .env.production -f compose.prod.yaml exec -T web sh -c 'test "$(id -u)" != 0 && ! ls /app/.env* 2>/dev/null'
+      - if: failure()
+        run: docker compose --env-file .env.production -f compose.prod.yaml logs --tail 60

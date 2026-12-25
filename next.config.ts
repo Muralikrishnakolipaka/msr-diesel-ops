@@ -10,6 +10,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  output: "standalone",
   // Room for the register import; every other form is far smaller.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   turbopack: {

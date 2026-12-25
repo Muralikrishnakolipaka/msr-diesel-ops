@@ -1,0 +1,16 @@
+# Certificates are automatic for a public DOMAIN; "localhost" gets a self-signed one.
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 7MB
+	}
+	header -Server
+	log {
+		output stdout
+		format json
+	}
+	reverse_proxy web:3000 {
+		# Caddy replaces any X-Forwarded-For sent by the browser.
+		header_up X-Request-Id {http.request.uuid}
+	}
+}

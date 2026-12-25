@@ -1,6 +1,6 @@
 # MSR Diesel Operations
 
-Daily diesel and plant records for M.S.R. Projects & Minerals. **Built: landing page, sign-in with a second step, users, roles and sites, daily diesel report with submit and verify, ledger, print and Excel, plant register with import and document dates, custom fields, analytics with forecasts, chart builder and dashboards. Hardening and deployment are next.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
+Daily diesel and plant records for M.S.R. Projects & Minerals. **Built: landing page, sign-in with a second step, users, roles and sites, daily diesel report with submit and verify, ledger, print and Excel, plant register with import and document dates, custom fields, analytics with forecasts, chart builder and dashboards. activity log, settings and production setup. Backups are next; do not enter real data before then. Deploying: `docs/runbooks/deploy.md`.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
 
 | Read | For |
 |---|---|

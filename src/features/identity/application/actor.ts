@@ -12,5 +12,5 @@ export async function loadActor(db: PrismaClient, userId: string) {
     permissions: new Set(user.role.permissions.map((p) => p.permission).filter(isPermission)),
     sites: user.allSites ? "all" : user.sites.map((s) => s.siteId),
   };
-  return { scope, roleName: user.role.name, mustChangePassword: user.mustChangePassword, twoStepEnabled: user.twoFactorEnabled };
+  return { scope, roleName: user.role.name, mustChangePassword: user.mustChangePassword, twoStepEnabled: user.twoFactorEnabled, twoStepDueAt: user.twoStepDueAt };
 }

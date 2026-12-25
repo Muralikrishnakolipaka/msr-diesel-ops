@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { getSettings } from "@/features/settings/application/settings";
+import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { signOut } from "../(auth)/actions";
@@ -18,22 +20,25 @@ const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/sites", label: "Sites", icon: "sites", needs: "site.manage" },
   { href: "/lists", label: "Lists", icon: "lists", needs: "list.manage" },
   { href: "/fields", label: "Fields", icon: "fields", needs: "field.manage" },
+  { href: "/activity", label: "Activity", icon: "activity", needs: "audit.view" },
+  { href: "/settings", label: "Settings", icon: "settings", needs: "setting.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { scope, roleName } = await requireUser();
+  const { scope, roleName, twoStepEnabled, twoStepDueAt } = await requireUser();
+  const { companyName } = await getSettings(db());
   const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs));
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
     <>
       <header className="app-header wrap">
         <Link href="/home" className="app-brand">
-          <Image src="/images/msr-logo.png" alt="" width={42} height={42} priority />
-          <span className="app-brand__copy"><strong>M.S.R. Projects &amp; Minerals</strong><small>Diesel operations</small></span>
+          <Image src="/logo" alt="" width={42} height={42} unoptimized />
+          <span className="app-brand__copy"><strong>{companyName}</strong><small>Diesel operations</small></span>
         </Link>
         <div className="app-header__right">
           <span className="app-header__status"><i aria-hidden="true" /> Operations portal</span>
-          <details className="profile-menu">
+          <details className="profile-menu" data-menu>
             <summary aria-label={`Account menu for ${scope.userName}`}>
               <span className="profile-avatar" aria-hidden="true">{initials}</span>
               <span className="profile-menu__summary"><strong>{scope.userName}</strong><small>{roleName}</small></span>
@@ -56,7 +61,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <AppNavigation links={links} />
-      <main id="main" className="wrap page">{children}</main>
+      <main id="main" className="wrap page">
+        {!twoStepEnabled && twoStepDueAt && (
+          <p className="flags">
+            <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
+          </p>
+        )}
+        {children}
+      </main>
     </>
   );
 }

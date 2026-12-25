@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { MouseEvent } from "react";
+import { useEffect } from "react";
 
 export type AppLink = {
   href: string;
   label: string;
-  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields";
+  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "settings";
 };
 
 const mainHrefs = new Set(["/home", "/analytics", "/check", "/ledger", "/assets"]);
@@ -26,6 +26,8 @@ const paths: Record<AppLink["icon"], string> = {
   sites: "M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM12 10h.01",
   lists: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   fields: "M4 7h16M4 17h16M9 7v10m6-10v10",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1",
 };
 
 function NavIcon({ name }: { name: AppLink["icon"] }) {
@@ -36,9 +38,33 @@ function NavIcon({ name }: { name: AppLink["icon"] }) {
   );
 }
 
-function Item({ item, active, onNavigate, compact = false }: { item: AppLink; active: boolean; onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void; compact?: boolean }) {
+/** Closes every open menu when a link in it is chosen, the page outside is pressed, or Escape is pressed. */
+function useClosingMenus() {
+  useEffect(() => {
+    const openMenus = () => document.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]");
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element;
+      for (const menu of openMenus()) if (!menu.contains(target) || target.closest("a")) menu.open = false;
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      for (const menu of openMenus()) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    };
+    document.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+}
+
+function Item({ item, active, compact = false }: { item: AppLink; active: boolean; compact?: boolean }) {
   return (
-    <Link href={item.href} className={active ? "app-nav__item is-active" : "app-nav__item"} aria-current={active ? "page" : undefined} onClick={onNavigate}>
+    <Link href={item.href} className={active ? "app-nav__item is-active" : "app-nav__item"} aria-current={active ? "page" : undefined}>
       <NavIcon name={item.icon} />
       <span>{compact && item.label === "Office check" ? "Check" : item.label}</span>
     </Link>
@@ -52,22 +78,21 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
   const secondary = links.filter((item) => !mainHrefs.has(item.href));
   const mobile = links.filter((item) => mobileHrefs.has(item.href));
   const overflow = links.filter((item) => !mobileHrefs.has(item.href));
-  const closeOnNavigate = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-  };
+  useClosingMenus();
+  const holdsCurrent = (items: AppLink[]) => (items.some((item) => active(item.href)) ? "app-nav__summary is-current" : "app-nav__summary");
 
   return (
     <>
       <nav className="app-nav app-nav--desktop wrap" aria-label="Main navigation">
         <div className="app-nav__primary">
-          {primary.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+          {primary.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
         </div>
         {secondary.length > 0 && (
-          <details className="app-nav__more" open={secondary.some((item) => active(item.href))}>
-            <summary><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>Manage</span><span className="app-nav__chevron" aria-hidden="true" /></summary>
+          <details className="app-nav__more" data-menu>
+            <summary className={holdsCurrent(secondary)}><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>Manage</span><span className="app-nav__chevron" aria-hidden="true" /></summary>
             <div className="app-nav__menu">
               <p className="app-nav__menu-label">Administration</p>
-              {secondary.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+              {secondary.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
             </div>
           </details>
         )}
@@ -75,13 +100,13 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
 
       <nav className="app-nav app-nav--mobile" aria-label="Main navigation">
         <div className="app-nav__mobile-items">
-          {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} compact />)}
+          {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} compact />)}
         </div>
-        <details className="app-nav__more app-nav__more--mobile" open={overflow.some((item) => active(item.href))}>
-          <summary><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>More</span></summary>
+        <details className="app-nav__more app-nav__more--mobile" data-menu>
+          <summary className={holdsCurrent(overflow)}><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>More</span></summary>
           <div className="app-nav__menu">
             <p className="app-nav__menu-label">More</p>
-            {overflow.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+            {overflow.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
           </div>
         </details>
       </nav>

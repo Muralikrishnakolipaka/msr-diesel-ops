@@ -57,7 +57,7 @@ export default async function Stock({ searchParams }: PageProps<"/analytics/stoc
           ))}
           <details className="more">
             <summary>How these are worked out</summary>
-            <p>Days of cover: left in tank divided by average use over the last 14 reported days. Order by: two days before it runs out. Needed: the average of the same weekday over the last 8 weeks, with a low and high of one standard deviation; needs 28 reported days. Warnings are prompts to check, not findings of fault.</p>
+            <p>Days of cover: left in tank divided by average use over the last 14 reported days. Order by: the delivery lead time (in Settings) before it runs out. Needed: the average of the same weekday over the last 8 weeks, with a low and high of one standard deviation; needs 28 reported days. Warnings are prompts to check, not findings of fault.</p>
           </details>
         </>
       )}

@@ -790,21 +790,21 @@ code {
 }
 /* Analytics. Series colours are the validated categorical order; blue alone for single series. */
 :root {
-  --series-1: #2563a8;
-  --series-2: #c9542b;
-  --series-3: #2a7f4d;
-  --series-4: #a87406;
-  --series-5: #c43f4c;
-  --series-6: #6f8f1c;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --series-1: #6aa6e8;
-    --series-2: #f08a5d;
-    --series-3: #5cc58b;
-    --series-4: #e2ad45;
-    --series-5: #ef7b87;
-    --series-6: #a8c75a;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
   }
 }
 .tabs a[aria-current="page"] {
@@ -1001,7 +1001,7 @@ code {
 }
 .bar--landing .brand small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 .bar--landing nav {
@@ -1037,7 +1037,7 @@ code {
   gap: 9px;
   margin-bottom: 18px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -1114,7 +1114,7 @@ code {
   border-radius: 50%;
   background: color-mix(in srgb, var(--good) 13%, transparent);
   color: var(--good);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
 }
 .hero-preview {
@@ -1156,7 +1156,7 @@ code {
 }
 .hero-preview__brand small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .hero-preview__mark {
   display: grid;
@@ -1172,7 +1172,7 @@ code {
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
@@ -1261,12 +1261,12 @@ code {
 }
 .hero-preview__key > small {
   color: color-mix(in srgb, var(--on-ink) 62%, transparent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .hero-preview__bottom {
   margin-top: 14px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .hero-preview__bottom > span:first-child {
   display: inline-flex;
@@ -1331,7 +1331,7 @@ code {
 }
 .records__index {
   color: var(--iris);
-  font-size: 10px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
 }
@@ -1379,7 +1379,7 @@ code {
   font-size: 12px;
 }
 .tank__note {
-  font-size: 11px;
+  font-size: 12px;
 }
 .day {
   margin-top: clamp(72px, 9vw, 128px);
@@ -1418,7 +1418,7 @@ code {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
@@ -1497,7 +1497,7 @@ code {
   bottom: 18px;
   left: 18px;
   color: white;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
 }
@@ -1601,7 +1601,7 @@ code {
 }
 .app-brand__copy small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .app-header__right {
   display: flex;
@@ -1617,7 +1617,7 @@ code {
   border-radius: var(--r-control);
   background: var(--glass);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .app-header__status i {
@@ -1676,7 +1676,7 @@ code {
 .profile-menu__identity strong {
   max-width: 150px;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1684,7 +1684,7 @@ code {
 .profile-menu__summary small,
 .profile-menu__identity small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .profile-menu__chevron {
   width: 14px;
@@ -1723,7 +1723,7 @@ code {
   font-size: 13px;
 }
 .profile-menu__identity small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .profile-menu__links {
   display: grid;
@@ -1735,7 +1735,7 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 42px;
+  min-height: 44px;
   padding-inline: 11px;
   border-radius: 11px;
   color: var(--text);
@@ -1861,7 +1861,7 @@ code {
 .app-nav__menu-label {
   padding: 7px 10px 5px;
   color: var(--faint);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1908,7 +1908,7 @@ code {
 .form label {
   gap: 7px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 650;
 }
 .form input:not([type="checkbox"]),
@@ -1929,11 +1929,11 @@ code {
   border-color: var(--iris);
   background: var(--surface);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--iris) 20%, transparent);
-  outline: 0;
+  outline: 2px solid transparent;
 }
 .hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .card {
   padding: clamp(16px, 2vw, 24px);
@@ -1949,13 +1949,13 @@ code {
   gap: 10px;
 }
 .rows li {
-  font-size: 13px;
+  font-size: 15px;
 }
 .badge {
   padding: 5px 10px;
   background: var(--well);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.02em;
 }
 .badge--verified {
@@ -1979,7 +1979,7 @@ code {
 }
 .stock dt {
   color: color-mix(in srgb, var(--on-ink) 68%, transparent);
-  font-size: 11px;
+  font-size: 12px;
 }
 .stock dd {
   font-size: clamp(24px, 3vw, 36px);
@@ -1989,13 +1989,13 @@ code {
 }
 .table th {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .table td {
-  font-size: 12px;
+  font-size: 14px;
 }
 .scroll.card {
   padding: 4px 14px;
@@ -2087,7 +2087,7 @@ code {
   }
   .app-brand__copy strong {
     max-width: 180px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .app-nav--desktop {
     display: none;
@@ -2126,7 +2126,7 @@ code {
     padding: 4px 6px;
     border-radius: 15px;
     color: color-mix(in srgb, var(--on-dock) 68%, transparent);
-    font-size: 9px;
+    font-size: 12px;
   }
   .app-nav--mobile .app-nav__item.is-active {
     background: color-mix(in srgb, var(--on-dock, #f7f7f5) 13%, transparent);
@@ -2147,6 +2147,7 @@ code {
   }
   .app-nav--mobile .app-nav__menu {
     position: fixed;
+    top: auto;
     right: 12px;
     bottom: calc(78px + env(safe-area-inset-bottom));
     left: 12px;
@@ -2165,7 +2166,7 @@ code {
 @media (max-width: 480px) {
   .bar--landing .brand {
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .bar--landing .brand img {
     width: 34px;
@@ -2276,7 +2277,7 @@ code {
 }
 .home-summary span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .home-summary strong {
@@ -2287,7 +2288,7 @@ code {
 }
 .home-summary small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .home-summary .home-summary__key {
   border-color: var(--ink);
@@ -2317,14 +2318,14 @@ code {
 .section-heading p {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .section-heading__count {
   padding: 6px 10px;
   border-radius: var(--r-control);
   background: var(--well);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
 }
 .site-list {
@@ -2365,7 +2366,7 @@ code {
   border-radius: 14px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .site-card__name {
@@ -2382,7 +2383,7 @@ code {
 }
 .site-card__name small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .site-card__arrow {
   color: var(--muted);
@@ -2464,5 +2465,45 @@ code {
     grid-column: 2 / -1;
     justify-self: start;
     margin-left: 0;
+  }
+}
+
+/* Fields stay at 16px: iPhones zoom the page when a smaller one is tapped. */
+.form input:not([type="checkbox"]),
+.form select,
+.form textarea,
+.card input:not([type="checkbox"]),
+.card select {
+  font-size: 16px;
+}
+.app-nav__more > summary.is-current {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.app-nav__more > summary.is-current .app-nav__more-dots {
+  color: inherit;
+}
+.app-nav--mobile .app-nav__more > summary.is-current {
+  background: color-mix(in srgb, var(--on-dock) 13%, transparent);
+  color: var(--on-dock);
+}
+/* Items in the phone menu sit on a light panel, not on the dark bar. */
+.app-nav--mobile .app-nav__menu .app-nav__item {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--text);
+  font-size: 15px;
+}
+.app-nav--mobile .app-nav__menu .app-nav__item.is-active {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+@media (max-width: 760px) {
+  .app-brand__copy strong {
+    max-width: none;
+    white-space: normal;
   }
 }

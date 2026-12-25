@@ -1,7 +1,7 @@
 # Local development. Start with: ./scripts/dev.sh
-# The production compose file (caddy, web, worker, mysql) arrives at M5.
+# Production uses compose.prod.yaml.
 x-app: &app
-  build: .
+  build: { context: ., target: dev }
   image: msr-diesel-ops-dev
   volumes:
     - .:/app
