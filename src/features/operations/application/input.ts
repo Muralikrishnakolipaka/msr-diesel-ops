@@ -1,0 +1,43 @@
+import { z } from "zod";
+import { round3 } from "../domain/report";
+
+const amount = z.number().finite().min(0, "Numbers cannot be negative.").max(1_000_000_000).transform(round3);
+const count = z.number().int("Trips and holes are whole numbers.").min(0).max(1_000_000);
+const text = (max: number) => z.string().trim().max(max);
+
+const lineInput = z
+  .object({
+    id: z.number().int().nullable(),
+    vehicleTypeId: z.number().int().nullable(),
+    purpose: text(80).nullable(),
+    registration: text(40),
+    litres: amount,
+    startMeter: amount.nullable(),
+    closeMeter: amount.nullable(),
+    run: amount.nullable(),
+    meterUnit: z.enum(["hours", "km"]),
+    holes: count.nullable(),
+    holeDepthFt: amount.nullable(),
+    trips: count.nullable(),
+    tonnage: amount.nullable(),
+    breakdown: z.boolean(),
+    remarks: text(500),
+  })
+  .refine((l) => l.vehicleTypeId !== null || Boolean(l.purpose), "Every line needs a machine, or a purpose if there is none.");
+
+export const reportInput = z.object({
+  /** The version the form was opened with; null for a report that does not exist yet. */
+  version: z.number().int().nullable(),
+  openingLitres: amount.nullable(),
+  received: amount,
+  pricePerLitre: amount.nullable(),
+  tripsDay: count.nullable(),
+  tripsNight: count.nullable(),
+  tonnageDay: amount.nullable(),
+  tonnageNight: amount.nullable(),
+  remarks: text(2000),
+  reason: text(300),
+  lines: z.array(lineInput).max(200),
+});
+
+export type ReportInput = z.input<typeof reportInput>;

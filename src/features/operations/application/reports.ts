@@ -1,0 +1,374 @@
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { record } from "@/features/audit/application/record";
+import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
+import { flags, isDate, isLocked, type Line, LOCK_DAYS, meterRun, registrationKey, type ReportStatus, type Snapshot, today } from "../domain/report";
+import { reportInput, type ReportInput } from "./input";
+import { lockSite, recalculate, type Tx } from "./stock-ledger";
+
+const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
+const num = (value: Prisma.Decimal | null) => (value === null ? null : Number(value));
+
+function requireSite(actor: AccessScope, siteId: number) {
+  if (!coversSites(actor, [siteId])) throw new Refused("That site is not one of yours.");
+}
+
+function requireDate(date: string) {
+  if (!isDate(date)) throw new Refused("That is not a date.");
+  if (date > today()) throw new Refused("A report cannot be dated in the future.");
+}
+
+function requireUnlocked(actor: AccessScope, date: string) {
+  if (isLocked(date, today()) && !actor.permissions.has("report.edit_locked")) {
+    throw new Refused(`Reports older than ${LOCK_DAYS} days are locked. Ask an administrator.`);
+  }
+}
+
+const withDetail = {
+  lines: { where: { deletedAt: null }, orderBy: { position: "asc" }, include: { vehicleType: true } },
+  adjustments: { orderBy: { id: "asc" } },
+} satisfies Prisma.DailyReportInclude;
+
+type StoredReport = Prisma.DailyReportGetPayload<{ include: typeof withDetail }>;
+
+function present(report: StoredReport) {
+  return {
+    id: report.id,
+    version: report.version,
+    status: report.status as ReportStatus,
+    received: Number(report.received),
+    pricePerLitre: num(report.pricePerLitre),
+    used: Number(report.used),
+    adjustment: Number(report.adjustment),
+    opening: Number(report.opening),
+    closing: Number(report.closing),
+    tripsDay: report.tripsDay,
+    tripsNight: report.tripsNight,
+    tonnageDay: num(report.tonnageDay),
+    tonnageNight: num(report.tonnageNight),
+    remarks: report.remarks,
+    submittedBy: report.submittedBy,
+    verifiedBy: report.verifiedBy,
+    adjustments: report.adjustments.map((a) => ({ id: a.id, litres: Number(a.litres), reason: a.reason })),
+    lines: report.lines.map(
+      (l): Line & { vehicle: string; typed: boolean; worked: number | null } => ({
+        id: l.id,
+        vehicleTypeId: l.vehicleTypeId,
+        purpose: l.purpose,
+        registration: l.registration,
+        litres: Number(l.litres),
+        startMeter: num(l.startMeter),
+        closeMeter: num(l.closeMeter),
+        run: l.runTyped ? num(l.run) : null,
+        worked: num(l.run),
+        typed: l.runTyped,
+        meterUnit: l.meterUnit,
+        holes: l.holes,
+        holeDepthFt: num(l.holeDepthFt),
+        trips: l.trips,
+        tonnage: num(l.tonnage),
+        breakdown: l.breakdown,
+        remarks: l.remarks,
+        vehicle: l.vehicleType?.label ?? l.purpose ?? "",
+      }),
+    ),
+  };
+}
+
+export type ReportView = ReturnType<typeof present>;
+
+/** Each registration's last closing reading at this site before the date. */
+async function lastReadings(db: PrismaClient | Tx, siteId: number, date: string) {
+  const lines = await db.issueLine.findMany({
+    where: {
+      deletedAt: null,
+      meterKey: { not: "" },
+      closeMeter: { not: null },
+      report: { siteId, deletedAt: null, reportDate: { lt: asDate(date) } },
+    },
+    orderBy: [{ report: { reportDate: "asc" } }, { position: "asc" }],
+    select: { meterKey: true, closeMeter: true },
+  });
+  return new Map(lines.map((l) => [l.meterKey, Number(l.closeMeter)]));
+}
+
+/** Everything the report screen needs, including what it would start from if not yet written. */
+export async function getReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string) {
+  requirePermission(actor, "report.view");
+  requireSite(actor, siteId);
+  requireDate(date);
+
+  const site = await db.site.findUniqueOrThrow({ where: { id: siteId } });
+  const found = await db.dailyReport.findFirst({ where: { siteId, reportDate: asDate(date), deletedAt: null }, include: withDetail });
+  const previous = await db.dailyReport.findFirst({
+    where: { siteId, deletedAt: null, reportDate: { lt: asDate(date) } },
+    orderBy: { reportDate: "desc" },
+  });
+  const lastClose = await lastReadings(db, siteId, date);
+  const report = found ? present(found) : null;
+
+  return {
+    site: { id: site.id, name: site.name, code: site.code, active: site.active },
+    date,
+    report,
+    openingDate: site.openingDate?.toISOString().slice(0, 10) ?? null,
+    /** Null when this would be the site's first report and the opening must be given. */
+    opening: report?.opening ?? (previous ? Number(previous.closing) : num(site.openingLitres)),
+    lastClose: Object.fromEntries(lastClose),
+    flags: report ? flags(report.lines, report, lastClose) : [],
+    locked: isLocked(date, today()) && !actor.permissions.has("report.edit_locked"),
+  };
+}
+
+/** A report as label and value, so history can say what changed in words. */
+function snapshot(report: ReportView | null): Snapshot | undefined {
+  if (!report) return undefined;
+  const entries: [string, string | number | null][] = [
+    ["Status", report.status],
+    ["Opening", report.opening],
+    ["Diesel received", report.received],
+    ["Price per litre", report.pricePerLitre],
+    ["Day trips", report.tripsDay],
+    ["Night trips", report.tripsNight],
+    ["Day tonnage", report.tonnageDay],
+    ["Night tonnage", report.tonnageNight],
+    ["Remarks", report.remarks || null],
+    ...report.adjustments.map((a): [string, string] => [`Adjustment ${a.id}`, `${a.litres} L: ${a.reason}`]),
+    ...report.lines.map((l): [string, string] => [
+      `Line ${l.id}`,
+      [
+        l.vehicle, l.registration, `${l.litres} L`,
+        l.startMeter !== null && `start ${l.startMeter}`,
+        l.closeMeter !== null && `close ${l.closeMeter}`,
+        l.worked !== null && `${l.worked} ${l.meterUnit}`,
+        l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft`,
+        l.trips !== null && `${l.trips} trips`,
+        l.tonnage !== null && `${l.tonnage} t`,
+        l.breakdown && "breakdown",
+        l.remarks,
+      ].filter(Boolean).join(", "),
+    ]),
+  ];
+  return Object.fromEntries(entries.filter((entry): entry is [string, string | number] => entry[1] !== null));
+}
+
+async function loadSnapshot(tx: Tx, reportId: number) {
+  return snapshot(present(await tx.dailyReport.findUniqueOrThrow({ where: { id: reportId }, include: withDetail })));
+}
+
+function audit(tx: Tx, actor: AccessScope, action: string, reportId: number, siteId: number, before?: Snapshot, after?: Snapshot, reason?: string) {
+  return record(tx, {
+    actor, action, subjectType: "daily_report", subjectId: String(reportId), siteId,
+    before, after: after ? { ...after, ...(reason ? { Reason: reason } : {}) } : reason ? { Reason: reason } : undefined,
+  });
+}
+
+/** What the actor needs to change a report in its present state. */
+function requireChange(actor: AccessScope, status: ReportStatus, reason: string) {
+  if (status === "draft") {
+    if (!actor.permissions.has("report.create")) requirePermission(actor, "report.edit");
+    return;
+  }
+  requirePermission(actor, "report.edit");
+  if (status === "verified") requirePermission(actor, "report.edit_verified");
+  if (!reason) throw new Refused("Say why you are changing a submitted report.");
+}
+
+export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput) {
+  requireSite(actor, siteId);
+  requireDate(date);
+  requireUnlocked(actor, date);
+  const input = reportInput.parse(raw);
+
+  return db.$transaction(async (tx) => {
+    await lockSite(tx, siteId);
+    const site = await tx.site.findUniqueOrThrow({ where: { id: siteId } });
+    if (!site.active) throw new Refused("This site is closed.");
+
+    const stored = await tx.dailyReport.findUnique({ where: { siteId_reportDate: { siteId, reportDate: asDate(date) } }, include: withDetail });
+    const live = stored && !stored.deletedAt ? stored : null;
+
+    if ((live?.version ?? null) !== input.version) {
+      throw new Refused("Someone else saved this report after you opened it. Reload the page and enter your change again.");
+    }
+    if (live) requireChange(actor, live.status, input.reason);
+    else requirePermission(actor, "report.create");
+
+    const openingDate = site.openingDate?.toISOString().slice(0, 10);
+    if (openingDate && date < openingDate) throw new Refused(`This site's stock starts on ${openingDate}. Earlier reports cannot be added.`);
+    // The first report gives the opening, and may correct it. No other report can.
+    if (!openingDate || date === openingDate) {
+      const openingLitres = input.openingLitres ?? num(site.openingLitres);
+      if (openingLitres === null) throw new Refused("Enter the diesel in the tank at the start of this site's first day.");
+      await tx.site.update({ where: { id: siteId }, data: { openingLitres, openingDate: asDate(date) } });
+    }
+
+    const types = await tx.listItem.findMany({ select: { id: true } });
+    const knownIds = new Set(live?.lines.map((l) => l.id) ?? []);
+    for (const line of input.lines) {
+      if (line.id !== null && !knownIds.has(line.id)) throw new Refused("A line does not belong to this report. Reload the page.");
+      if (line.vehicleTypeId !== null && !types.some((t) => t.id === line.vehicleTypeId)) throw new Refused("Unknown vehicle type.");
+    }
+
+    const fields = {
+      received: input.received,
+      pricePerLitre: input.pricePerLitre,
+      tripsDay: input.tripsDay,
+      tripsNight: input.tripsNight,
+      tonnageDay: input.tonnageDay,
+      tonnageNight: input.tonnageNight,
+      remarks: input.remarks,
+    };
+    const before = live ? snapshot(present(live)) : undefined;
+    // A placeholder that satisfies the database check; recalculate() writes the real figures before the transaction ends.
+    const pending = { opening: 0, used: 0, adjustment: 0, closing: input.received };
+    const revived = { status: "draft" as const, submittedBy: null, submittedAt: null, verifiedBy: null, verifiedAt: null, deletedAt: null, deletedBy: null, deleteReason: null };
+    const report = stored
+      ? await tx.dailyReport.update({
+          where: { id: stored.id },
+          data: {
+            ...fields,
+            ...pending,
+            version: { increment: 1 },
+            ...(stored.deletedAt ? revived : {}),
+            ...(live?.status === "verified" ? { status: "submitted", verifiedBy: null, verifiedAt: null } : {}),
+          },
+        })
+      : await tx.dailyReport.create({ data: { ...fields, ...pending, siteId, reportDate: asDate(date), createdBy: actor.userId } });
+
+    // Lines keep their ids. One that is gone from the form is marked removed, never deleted.
+    const kept = new Set(input.lines.map((l) => l.id));
+    await tx.issueLine.updateMany({
+      where: { reportId: report.id, deletedAt: null, id: { notIn: [...kept].filter((id): id is number => id !== null) } },
+      data: { deletedAt: new Date() },
+    });
+    for (const [position, { id, ...line }] of input.lines.entries()) {
+      const { run, typed } = meterRun(line);
+      const data = {
+        ...line,
+        purpose: line.vehicleTypeId === null ? line.purpose : null,
+        meterKey: registrationKey(line.registration),
+        run,
+        runTyped: typed,
+        position,
+      };
+      if (id === null) await tx.issueLine.create({ data: { ...data, reportId: report.id } });
+      else await tx.issueLine.update({ where: { id }, data });
+    }
+
+    await recalculate(tx, siteId);
+    await audit(tx, actor, live ? "report.changed" : "report.created", report.id, siteId, before, await loadSnapshot(tx, report.id), input.reason);
+    return { id: report.id, version: report.version };
+  });
+}
+
+/** Runs a change to one existing report while its site is locked. */
+async function withReport<T>(db: PrismaClient, actor: AccessScope, siteId: number, date: string, work: (tx: Tx, report: StoredReport) => Promise<T>) {
+  requireSite(actor, siteId);
+  requireDate(date);
+  return db.$transaction(async (tx) => {
+    await lockSite(tx, siteId);
+    const report = await tx.dailyReport.findFirst({ where: { siteId, reportDate: asDate(date), deletedAt: null }, include: withDetail });
+    if (!report) throw new Refused("Save the report first.");
+    return work(tx, report);
+  });
+}
+
+/** `version` is what the person was looking at, so nobody submits or verifies figures they have not seen. */
+function requireSameVersion(report: StoredReport, version: number) {
+  if (report.version !== version) throw new Refused("This report changed after you opened it. Reload and check it again.");
+}
+
+export async function submitReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number) {
+  requirePermission(actor, "report.create");
+  await withReport(db, actor, siteId, date, async (tx, report) => {
+    requireSameVersion(report, version);
+    if (report.status !== "draft") throw new Refused("This report has already been submitted.");
+    await tx.dailyReport.update({
+      where: { id: report.id },
+      data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), version: { increment: 1 } },
+    });
+    await audit(tx, actor, "report.submitted", report.id, siteId);
+  });
+}
+
+export async function verifyReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number) {
+  requirePermission(actor, "report.verify");
+  await withReport(db, actor, siteId, date, async (tx, report) => {
+    requireSameVersion(report, version);
+    if (report.status !== "submitted") throw new Refused("Only a submitted report can be verified.");
+    await tx.dailyReport.update({
+      where: { id: report.id },
+      data: { status: "verified", verifiedBy: actor.userName, verifiedAt: new Date(), version: { increment: 1 } },
+    });
+    await audit(tx, actor, "report.verified", report.id, siteId);
+  });
+}
+
+export async function adjustStock(db: PrismaClient, actor: AccessScope, siteId: number, date: string, input: { litres: number; reason: string }) {
+  requirePermission(actor, "stock.adjust");
+  requireDate(date);
+  requireUnlocked(actor, date);
+  const litres = Math.round(input.litres * 1000) / 1000;
+  const reason = input.reason.trim().slice(0, 300);
+  if (!Number.isFinite(litres) || litres === 0 || Math.abs(litres) > 1_000_000_000) throw new Refused("Enter the litres to add, or a minus figure to take away.");
+  if (reason.length < 3) throw new Refused("Give the reason for the adjustment.");
+
+  await withReport(db, actor, siteId, date, async (tx, report) => {
+    // An adjustment changes a verified report like any other correction: the office checks it again.
+    const verified = report.status === "verified";
+    if (verified) requirePermission(actor, "report.edit_verified");
+    const before = snapshot(present(report));
+    await tx.stockAdjustment.create({ data: { reportId: report.id, litres, reason, createdBy: actor.userId } });
+    await tx.dailyReport.update({
+      where: { id: report.id },
+      data: { version: { increment: 1 }, ...(verified ? { status: "submitted", verifiedBy: null, verifiedAt: null } : {}) },
+    });
+    await recalculate(tx, siteId);
+    await audit(tx, actor, "stock.adjusted", report.id, siteId, before, await loadSnapshot(tx, report.id), reason);
+  });
+}
+
+export async function removeReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, reasonInput: string) {
+  requirePermission(actor, "report.delete");
+  requireDate(date);
+  requireUnlocked(actor, date);
+  const reason = reasonInput.trim().slice(0, 300);
+  if (reason.length < 3) throw new Refused("Give the reason for removing this report.");
+
+  await withReport(db, actor, siteId, date, async (tx, report) => {
+    if (report.status === "verified") requirePermission(actor, "report.edit_verified");
+    const site = await tx.site.findUniqueOrThrow({ where: { id: siteId } });
+    const later = await tx.dailyReport.count({ where: { siteId, deletedAt: null, reportDate: { gt: report.reportDate } } });
+    const isFirst = site.openingDate?.getTime() === report.reportDate.getTime();
+    if (isFirst && later > 0) throw new Refused("This is the site's first report and later ones are built on it. Correct it instead.");
+    if (report.adjustments.length > 0) throw new Refused("This report has a stock adjustment. Correct the report instead.");
+
+    const before = snapshot(present(report));
+    await tx.issueLine.updateMany({ where: { reportId: report.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    await tx.dailyReport.update({
+      where: { id: report.id },
+      data: { deletedAt: new Date(), deletedBy: actor.userId, deleteReason: reason, version: { increment: 1 } },
+    });
+    if (isFirst) await tx.site.update({ where: { id: siteId }, data: { openingLitres: null, openingDate: null } });
+    await recalculate(tx, siteId);
+    await audit(tx, actor, "report.removed", report.id, siteId, before, undefined, reason);
+  });
+}
+
+export async function reportHistory(db: PrismaClient, actor: AccessScope, siteId: number, reportId: number) {
+  requirePermission(actor, "report.view");
+  requireSite(actor, siteId);
+  return db.auditLog.findMany({
+    where: { subjectType: "daily_report", subjectId: String(reportId), siteId },
+    orderBy: { id: "desc" },
+    take: 100,
+  });
+}
+
+/** Whether to offer the form at all. saveReport() checks again. */
+export function mayChange(actor: AccessScope, date: string, status: ReportStatus | null): boolean {
+  if (isLocked(date, today()) && !actor.permissions.has("report.edit_locked")) return false;
+  if (status === null) return actor.permissions.has("report.create");
+  if (status === "draft") return actor.permissions.has("report.create") || actor.permissions.has("report.edit");
+  return actor.permissions.has("report.edit") && (status !== "verified" || actor.permissions.has("report.edit_verified"));
+}
