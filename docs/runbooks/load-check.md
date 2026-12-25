@@ -23,4 +23,4 @@ One user alone: entry 68 ms and ledger 19 ms (median).
 
 **Reading:** at a human pace the ledger target is met and entry is just over. Fifty people clicking every second or two is not met; requests queue on the single web process. Not measured on a real server, and report saving was not load-tested.
 
-**If it matters in use:** run two web containers behind Caddy, then keep analytics figures per day instead of summing lines on each visit.
+**If it matters in use:** run two web containers behind nginx, then keep analytics figures per day instead of summing lines on each visit.

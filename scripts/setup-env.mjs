@@ -23,7 +23,7 @@ writeFileSync(
     "ADMIN_MOBILE=9000000001",
     "ADMIN_NAME=Administrator",
     `ADMIN_PASSWORD=${secret(12)}`,
-    ...(production ? ["# The name people type, for example diesel.example.com", "DOMAIN="] : []),
+    ...(production ? ["# The name people type, for example diesel.example.com", "DOMAIN=", "# Where Let's Encrypt sends certificate warnings.", "LETSENCRYPT_EMAIL="] : []),
     "",
   ].join("\n"),
   { mode: 0o600, flag: "wx" },
