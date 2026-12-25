@@ -25,11 +25,11 @@ export default async function Fleet({ searchParams }: PageProps<"/analytics/flee
       {data && (
         <>
           <div className="tiles">
-            <Tile label="Breakdown rate (%)" value={data.breakdownRate} before={data.previousRate} />
-            {data.machines && <Tile label="Documents expired" value={data.machines.expired} />}
-            {data.machines && <Tile label={`Documents due in ${data.warningDays} days`} value={data.machines.due} />}
-            <Tile label="Late entries" value={data.discipline.late.length} />
-            <Tile label="Changes after the lock period" value={data.discipline.afterLock} />
+            <Tile icon="alert" label="Breakdown rate (%)" value={data.breakdownRate} before={data.previousRate} />
+            {data.machines && <Tile icon="paper" label="Documents expired" value={data.machines.expired} />}
+            {data.machines && <Tile icon="paper" label={`Documents due in ${data.warningDays} days`} value={data.machines.due} />}
+            <Tile icon="trend" label="Late entries" value={data.discipline.late.length} />
+            <Tile icon="alert" label="Changes after the lock period" value={data.discipline.afterLock} />
           </div>
           {data.machines && <p><Link href="/expiry">See the documents</Link></p>}
 

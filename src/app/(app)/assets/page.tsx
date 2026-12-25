@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DataTable } from "@/components/charts/data-table";
 import { listAssets } from "@/features/plant/application/assets";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
@@ -36,23 +37,24 @@ export default async function Assets({ searchParams }: PageProps<"/assets">) {
           {scope.sites === "all" && <Link className="button button--quiet" href="/assets/import">Import from Excel</Link>}
         </div>
       )}
-      <form className="form card grid2" method="get">
+      <form className="form card filters" method="get">
         {select("site", "Site", sites.map((s) => ({ id: s.id, text: s.name })), filter.siteId)}
         {select("type", "Type", types.map((t) => ({ id: t.id, text: t.label })), filter.typeId)}
         {select("status", "Status", statuses.map((s) => ({ id: s.id, text: s.label })), filter.statusId)}
         <label>Search number, make or model<input name="q" defaultValue={filter.search} maxLength={40} /></label>
         <label className="check"><input type="checkbox" name="gone" value="1" defaultChecked={filter.gone} />Sold and retired only</label>
-        <button className="button button--quiet">Show</button>
+        <div className="filters__actions"><button className="button button--small">Show</button></div>
       </form>
-      <p className="hint">{assets.length} machines</p>
-      <ul className="rows">
-        {assets.map((a) => (
-          <li key={a.id}>
-            <Link href={`/assets/${a.id}`}><strong>{a.type || "No type"}</strong> · {a.registration || a.model || "no number"}</Link>
-            <span>{[a.site || "No site", a.status, a.soldOn && `sold ${a.soldOn}`].filter(Boolean).join(" · ")}</span>
-          </li>
-        ))}
-      </ul>
+      <p><Link href="/analytics/register">See charts for the whole register</Link></p>
+      <DataTable
+        noun="machine"
+        columns={[{ label: "Number" }, { label: "Type" }, { label: "Site" }, { label: "Make" }, { label: "Model" }, { label: "Year", numeric: true, plain: true }, { label: "Status" }, { label: "Owner" }]}
+        rows={assets.map((a) => ({
+          id: String(a.id),
+          href: `/assets/${a.id}`,
+          cells: [a.registration || a.chassis || "No number", a.type, a.site, a.make, a.model, a.year, a.soldOn ? `Sold ${a.soldOn}` : a.status, a.owner],
+        }))}
+      />
     </>
   );
 }
