@@ -6,6 +6,7 @@ import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
 import { one } from "../analytics/filters";
 import { backUpNow, saveDrive, savePlan, saveS3 } from "./actions";
+import { redirectUri } from "./drive/redirect-uri";
 
 export const metadata: Metadata = { title: "Backups" };
 
@@ -30,7 +31,7 @@ export default async function Backups({ searchParams }: PageProps<"/backups">) {
       <h1>Backups</h1>
       {/* A warning shows in the banner above, on every screen. */}
       {!warning && <p role="status">The latest backup is good.</p>}
-      {!process.env.BACKUP_PUBLIC_KEY && <p className="flags">No encryption key is set on the server, so backups cannot run. See the backup runbook.</p>}
+      {!process.env.BACKUP_PUBLIC_KEY && <p className="flags">No encryption key is set, so backups cannot run. On your own computer run <code>./scripts/backup-key.sh</code>; on a server see the backup runbook.</p>}
       {drive === "connected" && <p className="form__done" role="status">Google Drive is connected.</p>}
       {drive === "failed" && <p className="form__error" role="alert">Google Drive was not connected. Check the client details and try again.</p>}
       {mayRun && <ActionForm action={backUpNow} submit="Back up now">{null}</ActionForm>}
@@ -82,6 +83,12 @@ export default async function Backups({ searchParams }: PageProps<"/backups">) {
           </details>
           <details className="panel">
             <summary><strong>{KIND_NAMES.gdrive}</strong><span>{gdrive ? (!gdrive.connected ? "Not connected" : gdrive.enabled ? "On" : "Off") : "Not set up"}</span></summary>
+            <ol className="hint">
+              <li>In Google Cloud Console, create a project and switch on the Google Drive API.</li>
+              <li>Set up the consent screen. Publish the app, or Google ends the permission after 7 days.</li>
+              <li>Create an OAuth client of type Web application with this redirect address: <code>{redirectUri()}</code></li>
+              <li>Save its client id and secret here, press Connect Google Drive, then Back up now.</li>
+            </ol>
             <ActionForm action={saveDrive} submit="Save Google details">
               <label>Client id<input name="clientId" defaultValue={gdrive?.clientId} autoComplete="off" required /></label>
               <label>Client secret<input type="password" name="clientSecret" autoComplete="new-password" required={!gdrive} /><span className="hint">{gdrive ? "Saved and not shown. Leave empty to keep it." : "From your Google Cloud project."}</span></label>

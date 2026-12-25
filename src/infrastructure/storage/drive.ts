@@ -13,9 +13,16 @@ export const consentUrl = (clientId: string, redirectUri: string, state: string)
     access_type: "offline", prompt: "consent", state,
   })}`;
 
+/** Google's own words say what to put right, such as an API that is not switched on. */
+async function refusal(response: Response) {
+  const body = (await response.json().catch(() => null)) as { error?: string | { message?: string }; error_description?: string } | null;
+  const words = typeof body?.error === "string" ? [body.error, body.error_description].filter(Boolean).join(": ") : body?.error?.message;
+  return words ? ` ${words.slice(0, 200)}` : "";
+}
+
 async function token(fetcher: typeof fetch, fields: Record<string, string>) {
   const response = await fetcher(TOKEN, { method: "POST", body: new URLSearchParams(fields) });
-  if (!response.ok) throw new Error(`Google refused the sign-in (${response.status}). Connect Google Drive again.`);
+  if (!response.ok) throw new Error(`Google refused the sign-in (${response.status}). Connect Google Drive again.${await refusal(response)}`);
   return (await response.json()) as { access_token: string; refresh_token?: string };
 }
 
@@ -33,7 +40,7 @@ export function driveStorage(secrets: { clientId: string; clientSecret: string; 
       grant_type: "refresh_token", refresh_token: secrets.refreshToken, client_id: secrets.clientId, client_secret: secrets.clientSecret,
     });
     const response = await fetcher(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${access_token}` } });
-    if (!response.ok) throw new Error(`Google Drive answered ${response.status}.`);
+    if (!response.ok) throw new Error(`Google Drive answered ${response.status}.${await refusal(response)}`);
     return response;
   }
 
