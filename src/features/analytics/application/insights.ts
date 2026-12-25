@@ -1,9 +1,10 @@
 /** The figures on the stock, usage and fleet screens. */
 import type { PrismaClient } from "@/generated/prisma/client";
 import { type AccessScope, requirePermission } from "@/features/identity/domain/access";
-import { addDays, LOCK_DAYS, registrationKey, round3, sum, today } from "@/features/operations/domain/report";
+import { addDays, registrationKey, round3, sum, today } from "@/features/operations/domain/report";
 import { listAssets } from "@/features/plant/application/assets";
-import { dueDocuments, WARNING_DAYS } from "@/features/plant/domain/expiry";
+import { dueDocuments } from "@/features/plant/domain/expiry";
+import { getSettings } from "@/features/settings/application/settings";
 import { dailyUse, forecastError, monthEnd, need, previousRange, ratio, runOut, unusualDay, unusualRate } from "../domain/stats";
 import { checkRange, day, issueLines, type IssueRow, lastDays, type Range, reportDays, type ReportDay, siteWhere } from "./data";
 
@@ -12,14 +13,15 @@ const HISTORY_DAYS = 150;
 
 export async function stockOutlook(db: PrismaClient, actor: AccessScope, siteId?: number, now = today()) {
   const history = await reportDays(db, actor, lastDays(HISTORY_DAYS, siteId, now));
+  const { leadDays, unusualPercent } = await getSettings(db);
   const bySite = Map.groupBy(history, (r) => r.siteId);
   return [...bySite.values()].map((days) => {
     const latest = days[days.length - 1];
     return {
       siteId: latest.siteId, site: latest.site, asOf: latest.date, left: latest.closing,
-      dailyUse: dailyUse(days), runOut: runOut(latest.closing, days, now),
+      dailyUse: dailyUse(days), runOut: runOut(latest.closing, days, now, leadDays),
       week: need(days, now, 7), month: need(days, now, 30), monthEnd: monthEnd(days, now),
-      offBy: forecastError(days), unusual: unusualDay(days),
+      offBy: forecastError(days), unusual: unusualDay(days, unusualPercent / 100),
     };
   }).sort((a, b) => a.site.localeCompare(b.site));
 }
@@ -82,8 +84,9 @@ export async function usage(db: PrismaClient, actor: AccessScope, range: Range, 
 
   const recent = await issueLines(db, actor, lastDays(60, range.siteId, now));
   const measured = recent.filter((l) => vehicleKey(l) && (l.run ?? 0) > 0 && l.litres > 0);
+  const over = (await getSettings(db)).unusualPercent / 100;
   const unusual = [...Map.groupBy(measured, (l) => `${vehicleKey(l)} ${l.meterUnit}`).values()].flatMap((members) => {
-    const found = unusualRate(members.map((l) => ({ date: l.date, rate: round3(l.litres / l.run!) })));
+    const found = unusualRate(members.map((l) => ({ date: l.date, rate: round3(l.litres / l.run!) })), over);
     const latest = members[members.length - 1];
     return found ? [{ key: `${vehicleKey(latest)} ${latest.meterUnit}`, name: vehicleName(latest), unit: latest.meterUnit === "km" ? "km" : "hour", siteId: latest.siteId, ...found }] : [];
   });
@@ -106,13 +109,14 @@ export async function fleet(db: PrismaClient, actor: AccessScope, range: Range, 
     .map(([key, members]) => ({ key, name: vehicleName(members[0]), days: new Set(members.map((l) => l.date)).size }))
     .filter((v) => v.days >= 3);
 
+  const { warningDays } = await getSettings(db);
   let machines: { idle: { id: number; name: string; site: string }[]; expired: number; due: number } | null = null;
   if (actor.permissions.has("asset.view")) {
     const assets = await listAssets(db, actor, { siteId: range.siteId });
     const fortnight = await issueLines(db, actor, lastDays(14, range.siteId, now));
     const usedIds = new Set(fortnight.map((l) => l.assetId));
     const usedKeys = new Set(fortnight.map((l) => l.meterKey));
-    const documents = assets.flatMap((a) => dueDocuments({ ...a, taxOn: a.taxLifetime ? null : a.taxOn }, now, addDays(now, WARNING_DAYS)));
+    const documents = assets.flatMap((a) => dueDocuments({ ...a, taxOn: a.taxLifetime ? null : a.taxOn }, now, addDays(now, warningDays)));
     machines = {
       idle: assets
         .filter((a) => !usedIds.has(a.id) && !(registrationKey(a.registration) && usedKeys.has(registrationKey(a.registration))))
@@ -122,7 +126,7 @@ export async function fleet(db: PrismaClient, actor: AccessScope, range: Range, 
     };
   }
 
-  return { breakdownRate: rate(lines), previousRate: rate(before), repeats, machines, discipline: await discipline(db, actor, range, now) };
+  return { breakdownRate: rate(lines), previousRate: rate(before), repeats, machines, warningDays, discipline: await discipline(db, actor, range, now) };
 }
 
 /** Missing, late and after-the-lock entries. */
@@ -150,9 +154,10 @@ async function discipline(db: PrismaClient, actor: AccessScope, range: Range, no
   });
   const dateOf = new Map(dates.map((r) => [String(r.id), day(r.reportDate)]));
 
+  const { lockDays } = await getSettings(db);
   return {
     missing: sites.filter((s) => !s.reports.length).map((s) => ({ siteId: s.id, site: s.name })),
     late: late.map((r) => ({ siteId: r.siteId, site: r.site, date: r.date })),
-    afterLock: edits.filter((e) => local(e.at) > addDays(dateOf.get(e.subjectId) ?? local(e.at), LOCK_DAYS)).length,
+    afterLock: edits.filter((e) => local(e.at) > addDays(dateOf.get(e.subjectId) ?? local(e.at), lockDays)).length,
   };
 }

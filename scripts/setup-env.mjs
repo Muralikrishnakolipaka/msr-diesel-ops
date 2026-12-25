@@ -1,11 +1,15 @@
-// Writes .env for local Docker use with fresh random secrets. Never overwrites.
+// Writes .env for Docker with fresh random secrets. Never overwrites.
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
 const secret = (bytes = 18) => randomBytes(bytes).toString("base64url");
 
+// `node scripts/setup-env.mjs production` writes .env.production instead.
+const production = process.argv[2] === "production";
+const file = production ? ".env.production" : ".env";
+
 writeFileSync(
-  ".env",
+  file,
   [
     `MYSQL_ROOT_PASSWORD=${secret()}`,
     `MYSQL_MIGRATE_PASSWORD=${secret()}`,
@@ -15,8 +19,9 @@ writeFileSync(
     "ADMIN_MOBILE=9000000001",
     "ADMIN_NAME=Administrator",
     `ADMIN_PASSWORD=${secret(12)}`,
+    ...(production ? ["# The name people type, for example diesel.example.com", "DOMAIN="] : []),
     "",
   ].join("\n"),
   { mode: 0o600, flag: "wx" },
 );
-console.log("Wrote .env.");
+console.log(`Wrote ${file}.`);

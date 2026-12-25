@@ -27,12 +27,12 @@ export function dailyUse(days: readonly UseDay[]): number | null {
   return round3(average(days.slice(-14).map((d) => d.used))!);
 }
 
-export function runOut(left: number, days: readonly UseDay[], today: string) {
+export function runOut(left: number, days: readonly UseDay[], today: string, leadDays = LEAD_DAYS) {
   const use = dailyUse(days);
   const cover = use === null ? null : daysOfCover(left, use);
   if (cover === null) return null;
   const date = addDays(today, cover);
-  const orderBy = addDays(date, -LEAD_DAYS);
+  const orderBy = addDays(date, -leadDays);
   return { cover, date, orderBy: orderBy < today ? today : orderBy };
 }
 
@@ -82,11 +82,11 @@ export function forecastError(days: readonly UseDay[]): number | null {
 }
 
 /** The latest reported day, when it is well above the median of the 30 before it. */
-export function unusualDay(days: readonly UseDay[]) {
+export function unusualDay(days: readonly UseDay[], over = UNUSUAL_OVER) {
   if (days.length < 14) return null;
   const latest = days[days.length - 1];
   const usual = median(days.slice(-31, -1).map((d) => d.used));
-  return usual && latest.used > usual * (1 + UNUSUAL_OVER) ? { ...latest, usual } : null;
+  return usual && latest.used > usual * (1 + over) ? { ...latest, usual } : null;
 }
 
 export interface Reading {
@@ -95,12 +95,12 @@ export interface Reading {
 }
 
 /** A machine's latest litres per hour or km, when well above its own recent median. Needs 10 readings. */
-export function unusualRate(readings: readonly Reading[]) {
+export function unusualRate(readings: readonly Reading[], over = UNUSUAL_OVER) {
   if (readings.length < 10) return null;
   const latest = readings[readings.length - 1];
   const since = addDays(latest.date, -30);
   const usual = median(readings.slice(0, -1).filter((r) => r.date >= since).map((r) => r.rate));
-  return usual && latest.rate > usual * (1 + UNUSUAL_OVER) ? { ...latest, usual } : null;
+  return usual && latest.rate > usual * (1 + over) ? { ...latest, usual } : null;
 }
 
 /** The same length of time immediately before. */

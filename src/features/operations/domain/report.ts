@@ -128,7 +128,7 @@ export const isDate = (value: string) =>
 
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
-export const isLocked = (date: string, now: string) => date < addDays(now, -LOCK_DAYS);
+export const isLocked = (date: string, now: string, lockDays = LOCK_DAYS) => date < addDays(now, -lockDays);
 
 /** A report flattened to label and value, so two versions can be compared and shown to a person. */
 export type Snapshot = Record<string, string | number>;

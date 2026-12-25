@@ -3,7 +3,8 @@ import { record } from "@/features/audit/application/record";
 import { customFor, listFields } from "@/features/fields/application/fields";
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, LOCK_DAYS, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today } from "../domain/report";
+import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today } from "../domain/report";
+import { getSettings } from "@/features/settings/application/settings";
 import { reportInput, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
@@ -19,9 +20,11 @@ function requireDate(date: string) {
   if (date > today()) throw new Refused("A report cannot be dated in the future.");
 }
 
-function requireUnlocked(actor: AccessScope, date: string) {
-  if (isLocked(date, today()) && !actor.permissions.has("report.edit_locked")) {
-    throw new Refused(`Reports older than ${LOCK_DAYS} days are locked. Ask an administrator.`);
+async function requireUnlocked(db: PrismaClient, actor: AccessScope, date: string) {
+  if (actor.permissions.has("report.edit_locked")) return;
+  const { lockDays } = await getSettings(db);
+  if (isLocked(date, today(), lockDays)) {
+    throw new Refused(`Reports older than ${lockDays} days are locked. Ask an administrator.`);
   }
 }
 
@@ -83,17 +86,15 @@ export type ReportView = ReturnType<typeof present>;
 
 /** Each registration's last closing reading at this site before the date. */
 async function lastReadings(db: PrismaClient | Tx, siteId: number, date: string) {
-  const lines = await db.issueLine.findMany({
-    where: {
-      deletedAt: null,
-      meterKey: { not: "" },
-      closeMeter: { not: null },
-      report: { siteId, deletedAt: null, reportDate: { lt: asDate(date) } },
-    },
-    orderBy: [{ report: { reportDate: "asc" } }, { position: "asc" }],
-    select: { meterKey: true, closeMeter: true },
-  });
-  return new Map(lines.map((l) => [l.meterKey, Number(l.closeMeter)]));
+  // The database keeps only the newest line per machine; a year of lines never leaves it. Values are bound, not joined into the text.
+  const rows = await db.$queryRaw<{ meterKey: string; closeMeter: unknown }[]>`
+    SELECT meterKey, closeMeter FROM (
+      SELECT l.meterKey, l.closeMeter, ROW_NUMBER() OVER (PARTITION BY l.meterKey ORDER BY r.reportDate DESC, l.position DESC) AS newest
+      FROM issue_line l JOIN daily_report r ON r.id = l.reportId
+      WHERE r.siteId = ${siteId} AND r.reportDate < ${asDate(date)} AND r.deletedAt IS NULL
+        AND l.deletedAt IS NULL AND l.meterKey <> '' AND l.closeMeter IS NOT NULL
+    ) AS ranked WHERE newest = 1`;
+  return new Map(rows.map((r) => [r.meterKey, Number(r.closeMeter)]));
 }
 
 /** Everything the report screen needs, including what it would start from if not yet written. */
@@ -124,7 +125,7 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration, label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
     fields: await listFields(db),
     flags: report ? flags(report.lines, report, lastClose) : [],
-    locked: isLocked(date, today()) && !actor.permissions.has("report.edit_locked"),
+    locked: isLocked(date, today(), (await getSettings(db)).lockDays) && !actor.permissions.has("report.edit_locked"),
   };
 }
 
@@ -188,7 +189,7 @@ function requireChange(actor: AccessScope, status: ReportStatus, reason: string)
 export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput) {
   requireSite(actor, siteId);
   requireDate(date);
-  requireUnlocked(actor, date);
+  await requireUnlocked(db, actor, date);
   const input = reportInput.parse(raw);
 
   return db.$transaction(async (tx) => {
@@ -333,7 +334,7 @@ export async function verifyReport(db: PrismaClient, actor: AccessScope, siteId:
 export async function adjustStock(db: PrismaClient, actor: AccessScope, siteId: number, date: string, input: { litres: number; reason: string }) {
   requirePermission(actor, "stock.adjust");
   requireDate(date);
-  requireUnlocked(actor, date);
+  await requireUnlocked(db, actor, date);
   const litres = Math.round(input.litres * 1000) / 1000;
   const reason = input.reason.trim().slice(0, 300);
   if (!Number.isFinite(litres) || litres === 0 || Math.abs(litres) > 1_000_000_000) throw new Refused("Enter the litres to add, or a minus figure to take away.");
@@ -357,7 +358,7 @@ export async function adjustStock(db: PrismaClient, actor: AccessScope, siteId: 
 export async function removeReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, reasonInput: string) {
   requirePermission(actor, "report.delete");
   requireDate(date);
-  requireUnlocked(actor, date);
+  await requireUnlocked(db, actor, date);
   const reason = reasonInput.trim().slice(0, 300);
   if (reason.length < 3) throw new Refused("Give the reason for removing this report.");
 
@@ -392,8 +393,8 @@ export async function reportHistory(db: PrismaClient, actor: AccessScope, siteId
 }
 
 /** Whether to offer the form at all. saveReport() checks again. */
-export function mayChange(actor: AccessScope, date: string, status: ReportStatus | null): boolean {
-  if (isLocked(date, today()) && !actor.permissions.has("report.edit_locked")) return false;
+export function mayChange(actor: AccessScope, locked: boolean, status: ReportStatus | null): boolean {
+  if (locked) return false;
   if (status === null) return actor.permissions.has("report.create");
   if (status === "draft") return actor.permissions.has("report.create") || actor.permissions.has("report.edit");
   return actor.permissions.has("report.edit") && (status !== "verified" || actor.permissions.has("report.edit_verified"));

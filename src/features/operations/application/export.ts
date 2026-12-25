@@ -1,5 +1,6 @@
 // Spreadsheet rows. Text is always written as text, so nothing typed into the app can run as a formula.
 import type { PrismaClient } from "@/generated/prisma/client";
+import { record } from "@/features/audit/application/record";
 import { type AccessScope, Refused, requirePermission } from "@/features/identity/domain/access";
 import { drilledFeet } from "../domain/report";
 import { ledger } from "./overview";
@@ -17,6 +18,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
   if (!report) throw new Refused("There is no report for that day.");
   const columns = ["Vehicle", "Registration", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks"];
   const lineFields = fields.filter((f) => f.entity === "line");
+  await record(db, { actor, action: "export.daily_report", subjectType: "daily_report", subjectId: String(report.id), siteId, after: { date } });
   return [
     [heading("Daily working report"), text(site.name), text(date), text(report.status)],
     [],
@@ -39,6 +41,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
 export async function ledgerSheet(db: PrismaClient, actor: AccessScope, siteId: number, from?: string, to?: string) {
   requirePermission(actor, "report.export");
   const book = await ledger(db, actor, siteId, from, to);
+  await record(db, { actor, action: "export.ledger", subjectType: "site", subjectId: String(siteId), siteId, after: { from: book.from, to: book.to } });
   const rows: Cell[][] = [
     [heading("Diesel ledger"), text(book.site.name), text(`${book.from} to ${book.to}`)],
     [],
