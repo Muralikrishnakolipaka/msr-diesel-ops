@@ -8,7 +8,10 @@ const appFont = Inter({ variable: "--font-app", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "MSR Diesel Operations", template: "%s | MSR Diesel Operations" },
   description: "Daily diesel and machine records for M.S.R. Projects & Minerals sites.",
-  icons: { icon: "/images/msr-logo.png" },
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/images/msr-logo.svg", type: "image/svg+xml" }],
+    apple: "/images/apple-touch-icon.png",
+  },
   robots: { index: false, follow: false },
 };
 

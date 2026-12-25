@@ -7,13 +7,14 @@ import { useEffect } from "react";
 export type AppLink = {
   href: string;
   label: string;
-  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings";
+  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings" | "guide";
 };
 
 const mainHrefs = new Set(["/home", "/analytics", "/check", "/ledger", "/assets"]);
 const mobileHrefs = new Set(["/home", "/analytics", "/check", "/assets"]);
 
 const paths: Record<AppLink["icon"], string> = {
+  guide: "M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Zm0 0v13",
   home: "M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6",
   analytics: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-7",
   check: "m5 12 4 4L19 6",
