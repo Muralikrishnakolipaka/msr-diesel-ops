@@ -1,0 +1,90 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { MouseEvent } from "react";
+
+export type AppLink = {
+  href: string;
+  label: string;
+  icon: "home" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields";
+};
+
+const mainHrefs = new Set(["/home", "/analytics", "/check", "/ledger", "/assets"]);
+const mobileHrefs = new Set(["/home", "/analytics", "/check", "/assets"]);
+
+const paths: Record<AppLink["icon"], string> = {
+  home: "M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6",
+  analytics: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-7",
+  check: "m5 12 4 4L19 6",
+  ledger: "M5 4.5h14v15H5zM8 8h8M8 11.5h8M8 15h5",
+  machines: "M3 7h11v10H3zM14 10h4l3 3v4h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  documents: "M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 12h6M9 15.5h6",
+  charts: "M4 19V5m0 14h16M7 15l4-4 3 2 5-6",
+  users: "M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20m6-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-6a4 4 0 0 1 0 7m3 8v-1.5a4 4 0 0 0-3-3.87",
+  roles: "M12 3 4.5 6v5.5c0 4.4 3.2 7.8 7.5 9.5 4.3-1.7 7.5-5.1 7.5-9.5V6zM9 12l2 2 4-4",
+  sites: "M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM12 10h.01",
+  lists: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  fields: "M4 7h16M4 17h16M9 7v10m6-10v10",
+};
+
+function NavIcon({ name }: { name: AppLink["icon"] }) {
+  return (
+    <svg className="app-nav__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
+function Item({ item, active, onNavigate, compact = false }: { item: AppLink; active: boolean; onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void; compact?: boolean }) {
+  return (
+    <Link href={item.href} className={active ? "app-nav__item is-active" : "app-nav__item"} aria-current={active ? "page" : undefined} onClick={onNavigate}>
+      <NavIcon name={item.icon} />
+      <span>{compact && item.label === "Office check" ? "Check" : item.label}</span>
+    </Link>
+  );
+}
+
+export function AppNavigation({ links }: { links: AppLink[] }) {
+  const pathname = usePathname();
+  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === "/home" && pathname.startsWith("/reports/"));
+  const primary = links.filter((item) => mainHrefs.has(item.href));
+  const secondary = links.filter((item) => !mainHrefs.has(item.href));
+  const mobile = links.filter((item) => mobileHrefs.has(item.href));
+  const overflow = links.filter((item) => !mobileHrefs.has(item.href));
+  const closeOnNavigate = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+  };
+
+  return (
+    <>
+      <nav className="app-nav app-nav--desktop wrap" aria-label="Main navigation">
+        <div className="app-nav__primary">
+          {primary.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+        </div>
+        {secondary.length > 0 && (
+          <details className="app-nav__more" open={secondary.some((item) => active(item.href))}>
+            <summary><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>Manage</span><span className="app-nav__chevron" aria-hidden="true" /></summary>
+            <div className="app-nav__menu">
+              <p className="app-nav__menu-label">Administration</p>
+              {secondary.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+            </div>
+          </details>
+        )}
+      </nav>
+
+      <nav className="app-nav app-nav--mobile" aria-label="Main navigation">
+        <div className="app-nav__mobile-items">
+          {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} compact />)}
+        </div>
+        <details className="app-nav__more app-nav__more--mobile" open={overflow.some((item) => active(item.href))}>
+          <summary><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>More</span></summary>
+          <div className="app-nav__menu">
+            <p className="app-nav__menu-label">More</p>
+            {overflow.map((item) => <Item key={item.href} item={item} active={active(item.href)} onNavigate={closeOnNavigate} />)}
+          </div>
+        </details>
+      </nav>
+    </>
+  );
+}
