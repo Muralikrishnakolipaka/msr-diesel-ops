@@ -23,17 +23,17 @@ Dependencies point inwards only, enforced by lint.
 ```
 app/ (Next routes, components)  ->  src/features/*/application  ->  src/features/*/domain
 worker/                         ->          |
-                                    src/infrastructure (Prisma, S3, Drive, mail, clock)
+                                    src/infrastructure (Prisma, S3, Drive, clock)
 ```
 
 | Layer | Holds | May import |
 |---|---|---|
 | `domain` | Pure rules: stock arithmetic, permissions, field validation, chart definitions | nothing outside domain |
 | `application` | Use cases (`saveDailyReport`, `runBackup`): authorise, validate, transact, log | domain, ports |
-| `infrastructure` | Prisma repositories, storage adapters, mail | application ports |
+| `infrastructure` | Prisma repositories, storage adapters | application ports |
 | `app/` | Rendering and input only; no database access | application |
 
-Features: `identity`, `sites`, `operations` (reports, ledger), `assets`, `fields`, `analytics`, `backup`, `audit`. A feature never reads another feature's tables; it calls its exported functions.
+Features: `identity`, `sites`, `operations` (reports, ledger), `assets`, `fields`, `analytics` (KPIs, forecasts, charts), `backup`, `audit`. A feature never reads another feature's tables; it calls its exported functions.
 
 ## Request flow: save a daily report
 1. Server action reads the session and parses input with a Zod schema.
@@ -42,7 +42,7 @@ Features: `identity`, `sites`, `operations` (reports, ledger), `assets`, `fields
 4. Page re-reads and shows the saved figures.
 
 ## Stack
-Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design tokens from the theme; Zod; Prisma with MySQL; Better Auth (username and two-factor); GSAP for landing motion, CSS for app motion; Vitest and Playwright; Pino logs; Docker Compose. Exact versions are pinned by the lockfile at M0, using current stable releases.
+Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design tokens from the theme; Zod; Prisma with MySQL; Better Auth (mobile number sign-in and TOTP two-factor); CSS for motion; Vitest and Playwright; Pino logs; Docker Compose. Exact versions are pinned by the lockfile at M0, using current stable releases.
 
 ## Performance
 Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; chart queries aggregate in the database, capped at 366 days of daily points and 1,000 rows, with a query timeout; static assets cached by hash; fonts self-hosted.

@@ -1,6 +1,6 @@
 # MSR Diesel Operations
 
-Daily diesel and plant records for M.S.R Project and Minerals. **Planning stage: no application code yet.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
+Daily diesel and plant records for M.S.R. Projects & Minerals. **M0 built: landing page. Sign-in and data entry are not built yet.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
 
 | Read | For |
 |---|---|
@@ -12,3 +12,14 @@ Daily diesel and plant records for M.S.R Project and Minerals. **Planning stage:
 | [docs/05-roadmap.md](docs/05-roadmap.md) | Build order |
 | [docs/adr/](docs/adr/) | Decisions |
 | [CLAUDE.md](CLAUDE.md) | Rules that must never break |
+| [.claude/skills/](.claude/skills/) | How to change this repo with Claude |
+
+## Run it
+Node 22 or later.
+
+```bash
+npm ci
+```
+```bash
+npm run dev
+```

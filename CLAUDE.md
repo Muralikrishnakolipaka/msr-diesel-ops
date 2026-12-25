@@ -14,3 +14,6 @@ Breaking one is a bug even if tests pass.
 10. The repository stays private and Cadra notices stay (ADR-0004).
 
 Scope: `docs/00-prd.md`. Process: `docs/04-delivery-process.md`. Do not build what section 6 of the PRD cuts.
+
+## Skills
+Project skills live in `.claude/skills/`: `msr-feature`, `msr-code-standards`, `msr-ui-standards`, `msr-daily-report`, `msr-verify`. Use them.
