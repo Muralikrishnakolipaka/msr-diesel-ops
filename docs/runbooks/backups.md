@@ -4,6 +4,10 @@
 
 The worker dumps the database daily (and on "Back up now"), compresses it, encrypts it with `age`, uploads it to each destination and reads it back to check it.
 
+## Try it on your own computer
+1. `./scripts/backup-key.sh` makes the key, saves it in `~/msr-backup-key.txt` and restarts the app.
+2. Open **Backups** at `http://localhost:3000`, then follow the Google Drive steps below with the redirect address `http://localhost:3000/backups/drive/callback`.
+
 ## Set up
 1. **Make the key on your own computer, not the server:**
    `docker run --rm node:24-slim sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq age >/dev/null 2>&1 && age-keygen' > msr-backup-key.txt`

@@ -5,14 +5,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { gunzipSync } from "node:zlib";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import { connect } from "@/infrastructure/connect";
 import { encryptedDump } from "@/infrastructure/dump";
 import { driveStorage } from "@/infrastructure/storage/drive";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
-import { listDestinations, openDestinations, saveS3 } from "./destinations";
+import { connectDrive, listDestinations, openDestinations, saveDrive, saveS3 } from "./destinations";
 import { backupWarning, listRuns, performNext, queueIfDue, requestRun, savePlan } from "./runs";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -147,6 +148,44 @@ describe.skipIf(!url)("backups", () => {
     } finally {
       process.env.BACKUP_ALLOW_LOCAL_STORAGE = allowed;
     }
+  });
+
+  it("sends a compressed, encrypted backup to Google Drive", async () => {
+    const kept = new Map<string, Uint8Array<ArrayBuffer>>();
+    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+      const at = new URL(input);
+      if (at.host === "oauth2.googleapis.com") return Response.json({ access_token: "t" });
+      if (at.pathname.startsWith("/upload")) return new Response(null, { headers: { location: "https://upload.example/1" } });
+      if (at.host === "upload.example") {
+        kept.set("1", init.body as Uint8Array<ArrayBuffer>);
+        return Response.json({ id: "1" });
+      }
+      return at.searchParams.get("alt") === "media" ? new Response(kept.get("1")) : Response.json({ files: [{ id: "1" }] });
+    });
+    try {
+      await saveDrive(db, admin, { clientId: "test.apps.example", clientSecret: "not-a-real-secret", enabled: true });
+      await connectDrive(db, admin, "not-a-real-token");
+      await db.site.create({ data: { name: "Nandi", code: "N1" } });
+      await requestRun(db, admin);
+      expect(await performNext(db, tools())).toMatchObject({ status: "succeeded" });
+
+      const file = join(folder, "drive.sql.gz.age");
+      writeFileSync(file, kept.get("1")!);
+      const sql = gunzipSync(execFileSync("age", ["--decrypt", "--identity", keyFile, file])).toString();
+      expect(sql).toContain("Nandi");
+      expect(sql).toContain("Dump completed");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows what Google said when it refuses", async () => {
+    const fake = (async (input: string) =>
+      new URL(input).host === "oauth2.googleapis.com"
+        ? Response.json({ access_token: "t" })
+        : Response.json({ error: { message: "Google Drive API is not enabled." } }, { status: 403 })) as typeof fetch;
+    const storage = driveStorage({ clientId: "c", clientSecret: "s", refreshToken: "r" }, fake);
+    await expect(storage.put("a.age", new Uint8Array([1]))).rejects.toThrow("403. Google Drive API is not enabled.");
   });
 
   it("speaks to Google Drive: upload, read back, remove", async () => {
