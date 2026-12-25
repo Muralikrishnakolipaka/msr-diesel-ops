@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+backups/
+*.sql
+*.sql.gz
+*.age
+*.zip
+.DS_Store

@@ -1,0 +1,43 @@
+# Security
+
+**Status:** Draft design. Nothing here is verified until the code and its tests exist. An independent review is still advisable before real use.
+
+## Public surface
+Landing page, sign-in, health check. Everything else needs a session. MySQL and the worker are not published.
+
+## Permissions
+`report.view`, `report.create`, `report.edit`, `report.edit_locked`, `report.delete`, `report.export`, `stock.adjust`, `asset.view`, `asset.manage`, `dashboard.view`, `chart.manage`, `user.manage`, `role.manage`, `site.manage`, `list.manage`, `field.manage`, `setting.manage`, `backup.run`, `backup.manage`, `audit.view`.
+
+| Seeded role | Permissions |
+|---|---|
+| Administrator | all; the last active administrator cannot be removed or demoted |
+| Site manager | report view, create, edit, export; asset view; dashboard view |
+| Viewer | report view, export; asset view; dashboard view |
+
+A user can never grant a permission they do not hold.
+
+## Controls
+| Threat | Control |
+|---|---|
+| Seeing another site's data | One `AccessScope` value, required by every repository query; a test suite that tries every use case as the wrong user. MySQL has no row-level security, so this is application-enforced and the tests are the guard |
+| Password guessing | Minimum 12 characters, hashed by Better Auth; limits per IP and per username; no account enumeration |
+| Stolen session | `HttpOnly`, `Secure`, `SameSite=Lax`; 12 hour lifetime; ended on deactivation, password reset or role change |
+| Forged requests | Origin check on every state-changing request |
+| Injection | Parameterised queries only; chart definitions are data validated against an allow-list, never SQL from the user |
+| Cross-site scripting | React escaping; no raw HTML from data; nonce-based Content-Security-Policy |
+| Spreadsheet formula injection | Exported text starting `= + - @`, tab or carriage return is written as text |
+| Hostile uploads (logo, CSV) | Type checked from content, size caps, images re-encoded, no SVG uploads, CSV previewed before import |
+| Secrets | Environment only; start-up fails if missing or weak; secret scan in CI; redacted in logs |
+| Storage credentials in the database | AES-256-GCM with a key held in the environment; write-only in the admin panel |
+| Admin-entered storage address reaching internal services | HTTPS only; private and link-local addresses refused after DNS resolution |
+| Stolen backup file | Encrypted with a public key; the private key is never on the server |
+| Vulnerable dependencies | Lockfile, `npm audit` in CI and weekly |
+| Container compromise | Non-root, minimal image, `.dockerignore` checked in CI |
+
+Response headers: CSP, HSTS, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy; `no-store` on signed-in pages.
+
+## Activity log
+Sign-ins and failures, every change to business data and settings, exports, backup actions. Append-only at the database grant level. Never stores passwords, tokens or storage secrets.
+
+## Personal data
+Names, usernames and activity of employees. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.

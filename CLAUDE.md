@@ -1,0 +1,16 @@
+# MSR Diesel Operations: invariants
+
+Breaking one is a bug even if tests pass.
+
+1. Every data query takes an `AccessScope`. Site ids never come from the client without being checked against it.
+2. Opening and closing stock are calculated, never accepted as input (except a site's first opening).
+3. Stock writes for a site happen in one transaction with that site row locked.
+4. Saving a report changes lines by id. Never delete-and-reinsert.
+5. Business data is soft-deleted. `audit_log` is append-only.
+6. Permissions are checked in the use case, not only in the UI.
+7. No SQL built from user input; chart definitions go through the allow-list.
+8. No secrets in code, fixtures or logs. No test calls a real cloud account.
+9. Litres and tonnes are decimals, never floats.
+10. The repository stays private and Cadra notices stay (ADR-0004).
+
+Scope: `docs/00-prd.md`. Process: `docs/04-delivery-process.md`. Do not build what section 6 of the PRD cuts.

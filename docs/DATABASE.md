@@ -1,0 +1,47 @@
+# Database
+
+**Status:** Draft design. MySQL 8.4 LTS, InnoDB, `utf8mb4`, strict SQL mode. The Prisma schema becomes the source of truth at M1 and this file is updated in the same pull request as any migration.
+
+## Conventions
+`BIGINT UNSIGNED` auto-increment keys; litres and tonnes as `DECIMAL(14,3)`, never floating point; business dates as `DATE` (Asia/Kolkata); instants as `DATETIME(3)` in UTC; `created_at`, `updated_at` on every mutable table; soft delete (`deleted_at`, `deleted_by`, `delete_reason`) on business data; foreign keys always, `ON DELETE RESTRICT`.
+
+## Tables
+| Table | Key columns and constraints |
+|---|---|
+| `site` | name UQ, code UQ, active, opening_litres, opening_date |
+| `user` | username UQ, full_name, role_id, all_sites, active, must_change_password (plus Better Auth `session`, `account`, `verification`, `two_factor`) |
+| `role` | name UQ, is_system |
+| `role_permission` | (role_id, permission) PK |
+| `user_site` | (user_id, site_id) PK |
+| `daily_report` | UQ (site_id, report_date); received, used, adjustment, opening, closing; remarks; custom JSON; version; created_by |
+| `issue_line` | report_id; vehicle_type_id; asset_id NULL; registration; litres; smr, cmr, hours_km; trips; tonnage; breakdown; remarks; custom JSON; position |
+| `stock_adjustment` | report_id; litres (signed); reason NOT NULL; created_by |
+| `asset` | code UQ; type_id; make; model; registration; chassis; engine; year; owner; site_id NULL; status_id; status_reason; insurance_on, fitness_on, tax_on, permit_on, pollution_on (DATE NULL); custom JSON; retired_at |
+| `list_item` | (list_key, label) UQ; position; active. Lists: vehicle_type, machine_type, status, breakdown_reason |
+| `field_definition` | (entity, field_key) UQ; label; type; required; options JSON; position; archived_at |
+| `chart` | name; definition JSON (validated against a schema); created_by; archived_at |
+| `dashboard`, `dashboard_chart`, `dashboard_role` | layout position and size; which roles see it |
+| `setting` | setting_key PK; value JSON |
+| `backup_destination` | kind (s3, gdrive); config JSON (not secret); secret_ciphertext; key_version; enabled |
+| `backup_run` | trigger (schedule, manual); requested_by; status; started_at; finished_at; bytes; sha256; error |
+| `backup_upload` | run_id; destination_id; status; object_name; verified_at |
+| `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; site_id NULL; before JSON; after JSON; request_id |
+
+## Stock integrity
+- `CHECK (received >= 0 AND used >= 0 AND closing >= 0 AND opening >= 0)` and `CHECK (closing = opening + received + adjustment - used)`.
+- `used` equals the sum of the report's live lines; `adjustment` equals the sum of its adjustments. Both are written only by the recalculation function.
+- Writes for one site are serialised with `SELECT ... FOR UPDATE` on the `site` row. Recalculation walks forward from the edited date.
+- A nightly check recomputes every chain and raises an alert on any mismatch.
+
+## Indexes
+`daily_report (site_id, report_date)`; `issue_line (report_id)`, `(vehicle_type_id)`; `asset (site_id)`, `(registration)`, each expiry date; `audit_log (at)`, `(subject_type, subject_id)`. Custom fields are not indexed in v1; a chart that needs one scans within its date range.
+
+## Database accounts
+| Account | May |
+|---|---|
+| `msr_app` (web and worker) | SELECT, INSERT, UPDATE on business tables; DELETE only on session-type, join and `dashboard_chart` rows; INSERT and SELECT only on `audit_log`; no schema changes |
+| `msr_migrate` | schema changes; used only by the migration step |
+| `msr_backup` | SELECT, SHOW VIEW, TRIGGER, LOCK TABLES |
+
+## Migrations
+Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old app, the first migration creates the whole schema, so an empty server can be set up from the repository alone.

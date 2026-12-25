@@ -1,0 +1,24 @@
+# Design
+
+**Source:** the Cadra theme the owner licensed (OVERSHOOT `177-cadra` v1.0.1). We carry over its tokens, layout and motion into our own React components. See `adr/0004-theme-and-licence.md`.
+
+## Look
+Warm off-white paper (never pure white) under a faint mesh; frosted cards with a lit top edge; one solid tile for the key figure on a page; a dark floating dock on desktop; an ink pill marks the current tab. Accent "Ocean". Light and dark themes. Urbanist only (self-hosted), tabular figures. Colour on data carries meaning and is always paired with text.
+
+## Tokens (light)
+`--bg #efefec`, `--surface #f8f8f6`, `--raised #fcfcfb`, `--text #111111`, `--muted #5c5c5a`, `--ink #111111`, `--accent #bcd4f2`, `--on-accent #0f1f33`, `--iris #2563a8`, `--good #237a48`, `--warn #8f6000`, `--bad #bf3644`, card radius 24px, tile 16px, controls fully round, gap 16px. Dark values follow the theme's dark set. Contrast is checked in CI for text tokens.
+
+## Layout by width
+| Width | Navigation | Entry form | Tables |
+|---|---|---|---|
+| under 640px | Bottom bar, 4 items + More | One card per vehicle, full-width fields, sticky "Left in tank" and Save | Cards |
+| 640 to 1023px | Top tabs | Two-column cards | Scroll with pinned first column |
+| 1024px and up | Top tabs and side dock | Editable grid | Full table |
+
+Touch targets at least 44px. Numeric fields open the numeric keypad.
+
+## Motion
+Purposeful and short (150 to 300 ms): tab pill slides, totals count to the new value, saved rows settle. Landing page may use one staged entrance. Only transform and opacity animate. `prefers-reduced-motion` sets all durations to zero. Nothing is hidden if script fails.
+
+## Words
+"Diesel in", "Used", "Left in tank", "Site", "Vehicle", "Machine", "Daily report". Errors say what happened and what to do, next to the field. Destructive actions say what is removed and how to get it back.
