@@ -1,0 +1,37 @@
+// Creates the built-in roles and, on an empty system, the first administrator. Safe to run again.
+import "dotenv/config";
+import { randomUUID } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { record } from "../src/features/audit/application/record";
+import { normalizeMobile, PASSWORD_MIN_LENGTH, placeholderEmail } from "../src/features/identity/domain/credentials";
+import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
+import { connect } from "../src/infrastructure/connect";
+import { requireEnv } from "../src/infrastructure/env";
+
+const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
+try {
+  for (const [name, permissions] of Object.entries(SEEDED_ROLES)) {
+    const existing = await db.role.findUnique({ where: { name } });
+    // Administrator always has everything; other roles keep what an administrator changed.
+    if (existing && name !== ADMINISTRATOR) continue;
+    const role = existing ?? (await db.role.create({ data: { name, isSystem: true } }));
+    await db.rolePermission.createMany({ data: permissions.map((permission) => ({ roleId: role.id, permission })), skipDuplicates: true });
+  }
+
+  const administrators = await db.user.count({ where: { role: { name: ADMINISTRATOR } } });
+  if (administrators === 0) {
+    const mobile = normalizeMobile(requireEnv("ADMIN_MOBILE"));
+    if (!mobile) throw new Error("ADMIN_MOBILE must be a 10-digit mobile number.");
+    const role = await db.role.findUniqueOrThrow({ where: { name: ADMINISTRATOR } });
+    const id = randomUUID();
+    const password = await hashPassword(requireEnv("ADMIN_PASSWORD", PASSWORD_MIN_LENGTH));
+    await db.user.create({
+      data: { id, name: process.env.ADMIN_NAME || ADMINISTRATOR, phoneNumber: mobile, email: placeholderEmail(mobile), roleId: role.id, allSites: true },
+    });
+    await db.account.create({ data: { id: randomUUID(), userId: id, accountId: id, providerId: "credential", password } });
+    await record(db, { actor: { userId: null, userName: "Setup" }, action: "user.created", subjectType: "user", subjectId: id });
+    console.log("Created the first administrator.");
+  }
+} finally {
+  await db.$disconnect();
+}

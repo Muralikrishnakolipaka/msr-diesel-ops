@@ -1,6 +1,6 @@
 # MSR Diesel Operations
 
-Daily diesel and plant records for M.S.R. Projects & Minerals. **M0 built: landing page. Sign-in and data entry are not built yet.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
+Daily diesel and plant records for M.S.R. Projects & Minerals. **Built: landing page, sign-in with a second step, users, roles and sites. Daily diesel entry is next.** Private repository (see `docs/adr/0004-theme-and-licence.md`).
 
 | Read | For |
 |---|---|
@@ -15,11 +15,22 @@ Daily diesel and plant records for M.S.R. Projects & Minerals. **M0 built: landi
 | [.claude/skills/](.claude/skills/) | How to change this repo with Claude |
 
 ## Run it
-Node 22 or later.
+Everything runs in Docker (Docker Desktop with Compose). Nothing else is installed on your machine.
 
 ```bash
-npm ci
+./scripts/dev.sh
 ```
-```bash
-npm run dev
-```
+Then open http://localhost:3000. The first sign-in is `ADMIN_MOBILE` and `ADMIN_PASSWORD` from the generated `.env`; you choose a new password and set up an authenticator app.
+
+| To | Run |
+|---|---|
+| Run the tests | `docker compose run --rm test` |
+| Lint and type check | `docker compose run --rm --no-deps web sh -c "npm run lint && npm run typecheck"` |
+| See logs | `docker compose logs -f web` |
+| Stop | `docker compose down` |
+| Start over with an empty database | `docker compose down -v` |
+
+This is a development setup. The production setup (HTTPS, server build) arrives at M5.
+
+## Skills
+Project skills for Claude are in `.claude/skills/`.

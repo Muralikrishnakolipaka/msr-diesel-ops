@@ -50,7 +50,9 @@ export function TankDemo() {
               ? "More was used than was there. Check the figures."
               : cover === null
                 ? "No use today, so no run-out estimate."
-                : `About ${cover} ${cover === 1 ? "day" : "days"} at today's use.`}
+                : cover === 0
+                  ? "Less than a day at today's use."
+                  : `About ${cover} ${cover === 1 ? "day" : "days"} at today's use.`}
           </span>
         </div>
       </div>

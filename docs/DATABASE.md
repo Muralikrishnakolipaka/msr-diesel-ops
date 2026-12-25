@@ -1,9 +1,9 @@
 # Database
 
-**Status:** Draft design. MySQL 8.4 LTS, InnoDB, `utf8mb4`, strict SQL mode. The Prisma schema becomes the source of truth at M1 and this file is updated in the same pull request as any migration.
+**Status:** The sign-in, role, site and activity-log tables exist (`prisma/migrations`); the rest is design. MySQL 8.4 LTS, InnoDB, `utf8mb4`, strict SQL mode. The Prisma schema becomes the source of truth at M1 and this file is updated in the same pull request as any migration.
 
 ## Conventions
-`BIGINT UNSIGNED` auto-increment keys; litres and tonnes as `DECIMAL(14,3)`, never floating point; business dates as `DATE` (Asia/Kolkata); instants as `DATETIME(3)` in UTC; `created_at`, `updated_at` on every mutable table; soft delete (`deleted_at`, `deleted_by`, `delete_reason`) on business data; foreign keys always, `ON DELETE RESTRICT`.
+Auto-increment integer keys (`user` and the sign-in tables use the text ids Better Auth issues; `audit_log` is `BIGINT`); litres and tonnes as `DECIMAL(14,3)`, never floating point; business dates as `DATE` (Asia/Kolkata); instants as `DATETIME(3)` in UTC; `created_at`, `updated_at` on every mutable table; soft delete (`deleted_at`, `deleted_by`, `delete_reason`) on business data; foreign keys always, `ON DELETE RESTRICT`.
 
 ## Tables
 | Table | Key columns and constraints |

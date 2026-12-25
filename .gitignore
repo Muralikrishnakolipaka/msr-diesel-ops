@@ -16,3 +16,6 @@ next-env.d.ts
 *.xlsx
 *.xls
 .claude/settings.local.json
+src/generated/
+# Schema migrations are source code, not dumps.
+!prisma/migrations/**/*.sql

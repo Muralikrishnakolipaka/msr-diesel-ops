@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id                  String   @id @db.VarChar(36)
+  name                String
+  /// Better Auth needs an email. It is derived from the mobile number and never used.
+  email               String   @unique
+  emailVerified       Boolean  @default(false)
+  image               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  phoneNumber         String   @unique @db.VarChar(16)
+  phoneNumberVerified Boolean  @default(false)
+  twoFactorEnabled    Boolean  @default(false)
+  roleId              Int
+  role                Role     @relation(fields: [roleId], references: [id])
+  allSites            Boolean  @default(false)
+  active              Boolean  @default(true)
+  mustChangePassword  Boolean  @default(true)
+
+  sessions  Session[]
+  accounts  Account[]
+  twoFactor TwoFactor[]
+  sites     UserSite[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @db.VarChar(64)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @db.VarChar(64)
+  userId                String    @db.VarChar(36)
+  user                  User      @relation(fields: [userId], references: [id])
+  accountId             String
+  providerId            String
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @db.VarChar(64)
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id @db.VarChar(64)
+  userId                  String    @db.VarChar(36)
+  user                    User      @relation(fields: [userId], references: [id])
+  secret                  String    @db.Text
+  backupCodes             String    @db.Text
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
+  @@map("two_factor")
+}
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique @db.VarChar(60)
+  isSystem    Boolean          @default(false)
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("role")
+}
+
+model RolePermission {
+  roleId     Int
+  role       Role   @relation(fields: [roleId], references: [id])
+  permission String @db.VarChar(40)
+
+  @@id([roleId, permission])
+  @@map("role_permission")
+}
+
+model Site {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique @db.VarChar(80)
+  code      String     @unique @db.VarChar(12)
+  active    Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  users     UserSite[]
+
+  @@map("site")
+}
+
+model UserSite {
+  userId String @db.VarChar(36)
+  user   User   @relation(fields: [userId], references: [id])
+  siteId Int
+  site   Site   @relation(fields: [siteId], references: [id])
+
+  @@id([userId, siteId])
+  @@map("user_site")
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  at          DateTime @default(now())
+  actorId     String?  @db.VarChar(36)
+  actorName   String
+  action      String   @db.VarChar(60)
+  subjectType String   @db.VarChar(40)
+  subjectId   String   @db.VarChar(64)
+  siteId      Int?
+  before      Json?
+  after       Json?
+
+  @@index([at])
+  @@index([subjectType, subjectId])
+  @@index([action, subjectId, at])
+  @@map("audit_log")
+}

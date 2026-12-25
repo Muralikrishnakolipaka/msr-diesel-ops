@@ -1,6 +1,6 @@
 # Security
 
-**Status:** Draft design. Nothing here is verified until the code and its tests exist. An independent review is still advisable before real use.
+**Status:** Sign-in, permissions, site scope, the script nonce and the append-only activity log are built and tested (M1). Everything else is design. An independent review is still advisable before real use.
 
 ## Public surface
 Landing page, sign-in, health check. Everything else needs a session. MySQL and the worker are not published.
@@ -21,7 +21,7 @@ A user can never grant a permission they do not hold.
 | Threat | Control |
 |---|---|
 | Seeing another site's data | One `AccessScope` value, required by every repository query; a test suite that tries every use case as the wrong user. MySQL has no row-level security, so this is application-enforced and the tests are the guard |
-| Password guessing | Minimum 10 characters, hashed by Better Auth; limits per IP and per mobile number; no account enumeration |
+| Password guessing | Minimum 10 characters, hashed by Better Auth; 5 failures per mobile number in 15 minutes (a limit per IP address is due with the proxy at M5); no account enumeration |
 | Stolen password | Authenticator code (TOTP) required for every user; 10 one-time backup codes; code attempts limited |
 | Misuse of admin reset | Password and second-step resets are written to the activity log; a reset forces a new password and ends sessions |
 | Stolen session | `HttpOnly`, `Secure`, `SameSite=Lax`; 12 hour lifetime; ended on deactivation, password reset or role change |
