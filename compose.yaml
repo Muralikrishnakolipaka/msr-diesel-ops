@@ -28,6 +28,12 @@ services:
   setup:
     <<: *app
     command: sh scripts/db-setup.sh
+    # Only the folders it reads or writes. A mount of the whole project would need unnamed volumes for
+    # node_modules and .next, and Docker leaves those behind each time `compose run` recreates this container.
+    volumes:
+      - ./src:/app/src
+      - ./prisma:/app/prisma
+      - ./scripts:/app/scripts
     environment:
       MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr
       TEST_MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr_test
