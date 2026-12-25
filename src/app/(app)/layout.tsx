@@ -4,25 +4,26 @@ import { backupWarning } from "@/features/backup/application/runs";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
+import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
 
-const LINKS: { href: "/home" | "/backups" | "/activity" | "/settings" | "/analytics" | "/charts" | "/check" | "/ledger" | "/assets" | "/expiry" | "/fields" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
-  { href: "/home", label: "Home" },
-  { href: "/analytics", label: "Analytics", needs: "dashboard.view" },
-  { href: "/check", label: "Office check", needs: "report.verify" },
-  { href: "/ledger", label: "Ledger", needs: "report.view" },
-  { href: "/assets", label: "Machines", needs: "asset.view" },
-  { href: "/expiry", label: "Documents", needs: "asset.view" },
-  { href: "/charts", label: "Charts", needs: "chart.manage" },
-  { href: "/users", label: "Users", needs: "user.manage" },
-  { href: "/roles", label: "Roles", needs: "role.manage" },
-  { href: "/sites", label: "Sites", needs: "site.manage" },
-  { href: "/lists", label: "Lists", needs: "list.manage" },
-  { href: "/fields", label: "Fields", needs: "field.manage" },
-  { href: "/activity", label: "Activity", needs: "audit.view" },
-  { href: "/backups", label: "Backups", needs: "backup.run" },
-  { href: "/settings", label: "Settings", needs: "setting.manage" },
+const LINKS: (AppLink & { needs?: Permission })[] = [
+  { href: "/home", label: "Home", icon: "home" },
+  { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view" },
+  { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
+  { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
+  { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
+  { href: "/expiry", label: "Documents", icon: "documents", needs: "asset.view" },
+  { href: "/charts", label: "Charts", icon: "charts", needs: "chart.manage" },
+  { href: "/users", label: "Users", icon: "users", needs: "user.manage" },
+  { href: "/roles", label: "Roles", icon: "roles", needs: "role.manage" },
+  { href: "/sites", label: "Sites", icon: "sites", needs: "site.manage" },
+  { href: "/lists", label: "Lists", icon: "lists", needs: "list.manage" },
+  { href: "/fields", label: "Fields", icon: "fields", needs: "field.manage" },
+  { href: "/activity", label: "Activity", icon: "activity", needs: "audit.view" },
+  { href: "/backups", label: "Backups", icon: "backups", needs: "backup.run" },
+  { href: "/settings", label: "Settings", icon: "settings", needs: "setting.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -30,22 +31,40 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { companyName } = await getSettings(db());
   const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
+  const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs));
+  const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
     <>
-      <header className="bar wrap">
-        <Link href="/home" className="brand">
-          <Image src="/logo" alt={companyName} width={40} height={40} unoptimized />
-          <span>{scope.userName}<small>{roleName}</small></span>
+      <header className="app-header wrap">
+        <Link href="/home" className="app-brand">
+          <Image src="/logo" alt="" width={42} height={42} unoptimized />
+          <span className="app-brand__copy"><strong>{companyName}</strong><small>Diesel operations</small></span>
         </Link>
-        <form action={signOut}>
-          <button className="button button--quiet button--small">Sign out</button>
-        </form>
+        <div className="app-header__right">
+          <span className="app-header__status"><i aria-hidden="true" /> Operations portal</span>
+          <details className="profile-menu" data-menu>
+            <summary aria-label={`Account menu for ${scope.userName}`}>
+              <span className="profile-avatar" aria-hidden="true">{initials}</span>
+              <span className="profile-menu__summary"><strong>{scope.userName}</strong><small>{roleName}</small></span>
+              <svg className="profile-menu__chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </summary>
+            <div className="profile-menu__panel">
+              <div className="profile-menu__identity">
+                <span className="profile-avatar profile-avatar--large" aria-hidden="true">{initials}</span>
+                <span><strong>{scope.userName}</strong><small>{roleName}</small></span>
+              </div>
+              <div className="profile-menu__links">
+                <Link href="/change-password">Change password</Link>
+                {scope.permissions.has("user.manage") && <Link href="/users">Manage people</Link>}
+              </div>
+              <form action={signOut}>
+                <button className="profile-menu__signout">Sign out <span aria-hidden="true">↗</span></button>
+              </form>
+            </div>
+          </details>
+        </div>
       </header>
-      <nav className="tabs wrap" aria-label="Main">
-        {LINKS.filter((l) => !l.needs || scope.permissions.has(l.needs)).map((l) => (
-          <Link key={l.href} href={l.href}>{l.label}</Link>
-        ))}
-      </nav>
+      <AppNavigation links={links} />
       <main id="main" className="wrap page">
         {!twoStepEnabled && twoStepDueAt && (
           <p className="flags">

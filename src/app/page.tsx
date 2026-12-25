@@ -45,55 +45,55 @@ export default function Home() {
   return (
     <>
       <Reveal />
-      <header className="bar wrap">
+      <header className="bar bar--landing wrap">
         <Link href="/" className="brand">
           <Image src="/images/msr-logo.png" alt="" width={40} height={40} priority />
-          <span>M.S.R. Projects & Minerals</span>
+          <span><strong>M.S.R. Projects &amp; Minerals</strong><small>Diesel operations</small></span>
         </Link>
         <nav aria-label="Page">
-          <a href="#records">What it records</a>
-          <a href="#day">A day on site</a>
+          <a href="#records">What it handles</a>
+          <a href="#day">How it works</a>
         </nav>
-        <Link href="/sign-in" className="button button--small">
-          Sign in
-        </Link>
+        <Link href="/sign-in" className="button button--quiet button--small">Sign in</Link>
       </header>
 
       <main id="main">
         <section className="hero wrap">
-          <h1>
-            <span className="mask">
-              <span>Every litre,</span>
-            </span>
-            <span className="mask">
-              <span>accounted for.</span>
-            </span>
-          </h1>
-          <div className="hero__foot">
-            <p>Daily diesel and machine records for every M.S.R project site.</p>
-            <Link href="/sign-in" className="button">
-              Sign in to your site
-            </Link>
+          <div className="hero__copy">
+            <p className="eyebrow"><i aria-hidden="true" /> M.S.R. DIESEL OPERATIONS</p>
+            <h1>Every litre,<br /><span>accounted for.</span></h1>
+            <p className="hero__lede">Daily diesel and machine records, clear from the site tank to the office desk.</p>
+            <div className="hero__actions">
+              <Link href="/sign-in" className="button">Sign in to your site <span aria-hidden="true">→</span></Link>
+              <a href="#records" className="hero__secondary">See what it handles <span aria-hidden="true">↓</span></a>
+            </div>
+            <div className="hero__proof">
+              <span><i aria-hidden="true">✓</i> One report per site, every day</span>
+              <span><i aria-hidden="true">✓</i> Built for phone-first entry</span>
+            </div>
+          </div>
+          <div className="hero-preview" aria-label="Illustrative daily diesel summary">
+            <div className="hero-preview__top">
+              <div className="hero-preview__brand"><span className="hero-preview__mark"><Image src="/images/msr-logo.png" alt="" width={28} height={28} /></span><span><strong>Daily report</strong><small>Project site · Today</small></span></div>
+              <span className="hero-preview__tag">ILLUSTRATIVE</span>
+            </div>
+            <div className="hero-preview__heading"><span>Fuel at a glance</span><span className="hero-preview__dot" aria-hidden="true" /></div>
+            <div className="hero-preview__metrics">
+              <div><span>Opening stock</span><strong>2,400 <small>L</small></strong><i className="hero-preview__line hero-preview__line--blue" /></div>
+              <div><span>Diesel in</span><strong>1,000 <small>L</small></strong><i className="hero-preview__line hero-preview__line--blue" /></div>
+              <div><span>Used today</span><strong>900 <small>L</small></strong><i className="hero-preview__line hero-preview__line--green" /></div>
+              <div className="hero-preview__key"><span>Left in tank</span><strong>2,500 <small>L</small></strong><small>Calculated from the daily report</small></div>
+            </div>
+            <div className="hero-preview__bottom"><span><i aria-hidden="true" /> Report ready for office check</span><span>Illustrative data</span></div>
           </div>
         </section>
 
-        <figure className="scene">
-          <Image
-            src="/images/quarry.jpg"
-            alt="A granite hill being quarried on the Deccan Plateau, with fields below"
-            width={1920}
-            height={874}
-            sizes="100vw"
-            priority
-          />
-        </figure>
-
         <section id="records" className="section wrap" data-reveal>
-          <h2>What it records</h2>
+          <div className="section__intro"><p className="eyebrow">A CLEAR DAILY PICTURE</p><h2>From the tank<br />to the full fleet.</h2><p className="lead">Keep the details that matter together, with a record behind every number.</p></div>
           <dl className="records">
-            {records.map((r) => (
+            {records.map((r, index) => (
               <div key={r.name}>
-                <dt>{r.name}</dt>
+                <dt><span className="records__index">{String(index + 1).padStart(2, "0")}</span>{r.name}</dt>
                 <dd>{r.text}</dd>
               </div>
             ))}
@@ -102,8 +102,9 @@ export default function Home() {
 
         <section className="section wrap split" data-reveal>
           <div>
-            <h2>The tank, worked out</h2>
-            <p className="lead">Move the figures and see what is left, before anything is saved.</p>
+            <p className="eyebrow">A LIVE CALCULATION</p>
+            <h2>The balance<br />is worked out.</h2>
+            <p className="lead">Change the example figures and see the closing balance before a report is saved.</p>
           </div>
           <TankDemo />
         </section>
@@ -111,8 +112,9 @@ export default function Home() {
         <section id="day" className="day" data-reveal>
           <div className="wrap split">
             <div>
-              <h2>A day on site</h2>
-              <p className="lead">Built for a phone held next to the tank. Three short visits to one screen.</p>
+              <p className="eyebrow">A SIMPLE ROUTINE</p>
+              <h2>One day.<br />One clear record.</h2>
+              <p className="lead">Built for a supervisor on site and an office team checking the figures.</p>
               <Image
                 src="/images/dump-truck.jpg"
                 alt="A green dump truck parked at a quarry"
@@ -122,6 +124,7 @@ export default function Home() {
               />
             </div>
             <div className="slip">
+              <div className="slip__top"><span>DAILY REPORT</span><span className="slip__status"><i aria-hidden="true" /> WORKFLOW</span></div>
               {day.map((part) => (
                 <div key={part.when}>
                   <h3>{part.when}</h3>
@@ -142,15 +145,10 @@ export default function Home() {
         </section>
 
         <section className="section wrap split split--picture" data-reveal>
-          <Image
-            src="/images/granite.jpg"
-            alt="Close view of dark granite with silver flecks"
-            width={1200}
-            height={1200}
-            sizes="(min-width: 900px) 40vw, 100vw"
-          />
+          <div className="insights-photo"><Image src="/images/granite.jpg" alt="Close view of dark granite with silver flecks" width={1200} height={1200} sizes="(min-width: 900px) 40vw, 100vw" /><span>M.S.R. PROJECTS &amp; MINERALS</span></div>
           <div>
-            <h2>What it tells you</h2>
+            <p className="eyebrow">A BETTER VIEW OF THE WORK</p>
+            <h2>Know where<br />to look next.</h2>
             {insights.map((i) => (
               <div key={i.title} className="insight">
                 <h3>{i.title}</h3>
