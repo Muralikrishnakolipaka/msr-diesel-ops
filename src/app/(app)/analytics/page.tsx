@@ -31,9 +31,13 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
       {shown.map((d) => (
         <section key={d.id} className="board" aria-label={d.name}>
           <h2>{d.name}</h2>
+          {/* Single numbers lead as a row of tiles; the drawn charts follow. */}
+          <div className="tiles chartcard--wide">
+            {d.results.map(({ chart, data }) => data && chart.definition.shape === "tile" && <ChartView key={chart.id} name={chart.name} definition={chart.definition} {...data} />)}
+          </div>
           {d.results.map(({ chart, data, problem }) =>
-            data ? <ChartView key={chart.id} name={chart.name} definition={chart.definition} {...data} />
-              : <p key={chart.id} className="card">{chart.name}: {problem}</p>)}
+            !data ? <p key={chart.id} className="card">{chart.name}: {problem}</p>
+              : chart.definition.shape !== "tile" && <ChartView key={chart.id} name={chart.name} definition={chart.definition} {...data} />)}
         </section>
       ))}
     </>

@@ -29,7 +29,7 @@ export default async function Stock({ searchParams }: PageProps<"/analytics/stoc
       {data && (
         <>
           <div className="tiles">
-            <Tile label="Received (L)" value={data.period.now.received} before={data.period.before.received} />
+            <Tile icon="fuel" label="Received (L)" value={data.period.now.received} before={data.period.before.received} />
             <Tile label="Used (L)" value={data.period.now.used} before={data.period.before.used} />
             <Tile label="Book to dip difference (L)" value={data.period.now.adjusted}
               note={data.period.now.adjustedShare === null ? undefined : `${data.period.now.adjustedShare}% of diesel used`} />

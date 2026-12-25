@@ -7,6 +7,7 @@ import type { Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
+import "./insights.css";
 
 const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },

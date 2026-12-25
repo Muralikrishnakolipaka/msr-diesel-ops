@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { figure, Tile } from "@/components/app/chart-view";
+import { ChartCard, RankBars } from "@/components/charts/charts";
+import { DataTable } from "@/components/charts/data-table";
 import { usage } from "@/features/analytics/application/insights";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../../session";
@@ -10,23 +12,16 @@ import { refusable } from "../refusal";
 
 export const metadata: Metadata = { title: "Usage and efficiency" };
 
-const cell = (value: number | null) => (value === null ? "—" : figure(value));
 type Consumption = { label: string; litres: number; perHour: number | null; perKm: number | null; perTrip: number | null; perTonne: number | null };
 
-function Ranking({ title, rows }: { title: string; rows: Consumption[] }) {
+const RATES = ["Litres", "L per hour", "L per km", "L per trip", "L per tonne"].map((label) => ({ label, numeric: true }));
+const rates = (r: Omit<Consumption, "label">) => [r.litres, r.perHour, r.perKm, r.perTrip, r.perTonne];
+
+function Ranking({ title, noun, rows }: { title: string; noun: string; rows: Consumption[] }) {
   return (
     <>
       <h2>{title}</h2>
-      <div className="scroll card">
-        <table className="table">
-          <thead><tr><th>Name</th><th>Litres</th><th>L per hour</th><th>L per km</th><th>L per trip</th><th>L per tonne</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label}><th scope="row">{r.label}</th><td>{figure(r.litres)}</td><td>{cell(r.perHour)}</td><td>{cell(r.perKm)}</td><td>{cell(r.perTrip)}</td><td>{cell(r.perTonne)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable noun={noun} sort={{ column: 1, down: true }} columns={[{ label: "Name" }, ...RATES]} rows={rows.map((r) => ({ id: r.label, cells: [r.label, ...rates(r)] }))} />
     </>
   );
 }
@@ -45,7 +40,7 @@ export default async function Usage({ searchParams }: PageProps<"/analytics/usag
       {data && (
         <>
           <div className="tiles">
-            <Tile label="Litres issued" value={data.entries ? data.total.litres : null} before={data.previous.litres} />
+            <Tile icon="fuel" label="Litres issued" value={data.entries ? data.total.litres : null} before={data.previous.litres} />
             <Tile label="Litres per hour" value={data.total.perHour} before={data.previous.perHour} />
             <Tile label="Litres per km" value={data.total.perKm} before={data.previous.perKm} />
             <Tile label="Litres per tonne" value={data.total.perTonne} before={data.previous.perTonne} />
@@ -57,18 +52,24 @@ export default async function Usage({ searchParams }: PageProps<"/analytics/usag
           ))}
           {data.entries === 0 ? <p>No diesel was issued in these dates.</p> : (
             <>
+              <div className="board">
+                <ChartCard title="Litres by site"><RankBars data={data.bySite.map((r) => ({ label: r.label, value: r.litres }))} /></ChartCard>
+                <ChartCard title="Litres by machine type"><RankBars data={data.byType.map((r) => ({ label: r.label, value: r.litres }))} /></ChartCard>
+                <ChartCard title="Heaviest users" sub="Litres issued"><RankBars data={data.vehicles.map((v) => ({ label: v.name, value: v.litres }))} share={false} /></ChartCard>
+              </div>
               <h2>Vehicles</h2>
-              {data.vehicles.slice(0, 50).map((v) => (
-                <details key={v.key} className="panel">
-                  <summary>
-                    <strong>{v.name}: {figure(v.litres)} L</strong>
-                    <span>{[v.perHour !== null && `${figure(v.perHour)} L per hour`, v.perKm !== null && `${figure(v.perKm)} L per km`, v.perTrip !== null && `${figure(v.perTrip)} L per trip`, v.perTonne !== null && `${figure(v.perTonne)} L per tonne`].filter(Boolean).join(" · ") || "No meter readings or trips"}</span>
-                  </summary>
-                  <ul className="history">{v.reports.map((r) => <li key={`${r.siteId}/${r.date}`}><Link href={`/reports/${r.siteId}/${r.date}`}>{r.date} · {r.site}</Link></li>)}</ul>
-                </details>
-              ))}
-              <Ranking title="By machine type" rows={data.byType} />
-              <Ranking title="By site" rows={data.bySite} />
+              <DataTable
+                noun="vehicle"
+                sort={{ column: 1, down: true }}
+                columns={[{ label: "Vehicle" }, ...RATES, { label: "Last report" }]}
+                rows={data.vehicles.map((v) => ({
+                  id: v.key,
+                  href: v.reports[0] ? `/reports/${v.reports[0].siteId}/${v.reports[0].date}` : undefined,
+                  cells: [v.name, ...rates(v), v.reports[0]?.date ?? null],
+                }))}
+              />
+              <Ranking title="By machine type" noun="type" rows={data.byType} />
+              <Ranking title="By site" noun="site" rows={data.bySite} />
             </>
           )}
         </>

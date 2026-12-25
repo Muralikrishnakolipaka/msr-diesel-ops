@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AreaLine, ChartCard, Columns } from "@/components/charts/charts";
+import { DataTable } from "@/components/charts/data-table";
+import { Tile } from "@/components/charts/tile";
 import { Refused } from "@/features/identity/domain/access";
 import { ledger } from "@/features/operations/application/overview";
 import { addDays, sum, today } from "@/features/operations/domain/report";
@@ -29,38 +31,37 @@ export default async function Ledger({ searchParams }: PageProps<"/ledger">) {
     refused = error.message;
   }
 
+  const byDate = [...(book?.rows ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+
   return (
     <>
       <h1>Diesel ledger</h1>
-      <form className="form card grid2" method="get">
+      <form className="form card filters" method="get">
         <label>Site<select name="site" defaultValue={siteId}>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>From<input type="date" name="from" defaultValue={from} /></label>
         <label>To<input type="date" name="to" defaultValue={to} /></label>
-        <button className="button">Show</button>
+        <div className="filters__actions"><button className="button">Show</button></div>
       </form>
       {refused && <p role="alert">{refused}</p>}
       {book && book.rows.length === 0 && <p>No reports between these dates.</p>}
       {book && book.rows.length > 0 && (
         <>
-          <div className="scroll">
-            <table className="table">
-              <thead><tr><th>Date</th><th>Opening</th><th>Received</th><th>Used</th><th>Adjustment</th><th>Balance</th><th>Status</th></tr></thead>
-              <tbody>
-                {book.rows.map((r) => (
-                  <tr key={r.date}>
-                    <td><Link href={`/reports/${siteId}/${r.date}`}>{r.date}</Link></td>
-                    <td>{r.opening}</td><td>{r.received}</td><td>{r.used}</td><td>{r.adjustment || ""}</td><td>{r.closing}</td><td>{r.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th>Total</th><td /><td>{sum(book.rows.map((r) => r.received))}</td><td>{sum(book.rows.map((r) => r.used))}</td>
-                  <td>{sum(book.rows.map((r) => r.adjustment)) || ""}</td><td /><td />
-                </tr>
-              </tfoot>
-            </table>
+          <div className="tiles">
+            <Tile label="Received (L)" value={sum(book.rows.map((r) => r.received))} icon="fuel" />
+            <Tile label="Used (L)" value={sum(book.rows.map((r) => r.used))} icon="trend" />
+            <Tile label="Adjustments (L)" value={sum(book.rows.map((r) => r.adjustment))} icon="alert" />
+            <Tile label="Left in tank (L)" value={Number(book.rows.reduce((last, r) => (r.date > last.date ? r : last)).closing)} icon="fuel" />
           </div>
+          <div className="board">
+            <ChartCard title="Left in tank" wide><AreaLine label="Left in tank" data={byDate.map((r) => ({ label: r.date, value: Number(r.closing) }))} /></ChartCard>
+            <ChartCard title="Used each day" wide><Columns data={byDate.slice(-31).map((r) => ({ label: r.date.slice(5), value: Number(r.used) }))} /></ChartCard>
+          </div>
+          <DataTable
+            noun="report"
+            sort={{ column: 0, down: true }}
+            columns={[{ label: "Date" }, ...["Opening", "Received", "Used", "Adjustment", "Balance"].map((label) => ({ label, numeric: true })), { label: "Status" }]}
+            rows={book.rows.map((r) => ({ id: r.date, href: `/reports/${siteId}/${r.date}`, cells: [r.date, Number(r.opening), Number(r.received), Number(r.used), Number(r.adjustment), Number(r.closing), r.status] }))}
+          />
           {scope.permissions.has("report.export") && (
             <p><a className="button button--quiet" href={`/ledger/excel?site=${siteId}&from=${from}&to=${to}`}>Download Excel</a></p>
           )}
