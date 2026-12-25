@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
-import { listVehicleTypes } from "@/features/operations/application/lists";
+import { listItems } from "@/features/operations/application/lists";
 import { mayChange, reportHistory } from "@/features/operations/application/reports";
 import { addDays, changes, today, type Snapshot } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
@@ -52,11 +52,13 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
           opening={view.opening}
           asksOpening={!view.openingDate || view.openingDate === date}
           lastClose={view.lastClose}
-          vehicleTypes={await listVehicleTypes(db(), scope)}
+          vehicleTypes={await listItems(db(), scope, "vehicle_type")}
+          machines={view.machines}
+          customFields={view.fields}
           canSubmit={can.has("report.create") && (report?.status ?? "draft") === "draft"}
         />
       ) : report ? (
-        <Sheet report={report} />
+        <Sheet report={report} fields={view.fields} />
       ) : (
         <p>
           {beforeStart

@@ -3,6 +3,7 @@
 import { verifyPassword } from "better-auth/crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "@/infrastructure/connect";
+import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { createSite, listSites, updateSite } from "@/features/sites/application/sites";
 import { Refused } from "../domain/access";
 import { SEEDED_ROLES } from "../domain/permissions";
@@ -23,9 +24,7 @@ describe.skipIf(!url)("access rules", () => {
     createUser(db, await scopeOf(actorId), { name: `Person ${mobile}`, mobile, roleId: ids.role[role], siteIds, allSites });
 
   beforeEach(async () => {
-    for (const table of ["auditLog", "stockAdjustment", "issueLine", "dailyReport", "listItem", "session", "account", "twoFactor", "verification", "userSite", "user", "rolePermission", "role", "site"] as const) {
-      await (owner[table] as { deleteMany(): Promise<unknown> }).deleteMany();
-    }
+    await emptyTestDatabase(owner);
     const role: Record<string, number> = {};
     for (const [name, permissions] of Object.entries({ ...SEEDED_ROLES, "Site lead": ["user.manage", "report.view", "asset.view", "dashboard.view", "report.export"] })) {
       const created = await db.role.create({ data: { name, isSystem: true, permissions: { create: permissions.map((permission) => ({ permission })) } } });

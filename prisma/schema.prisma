@@ -125,6 +125,8 @@ model Site {
   openingLitres Decimal?      @db.Decimal(14, 3)
   openingDate   DateTime?     @db.Date
   reports       DailyReport[]
+  assets        Asset[]
+  assignments   AssetAssignment[]
 
   @@map("site")
 }
@@ -164,7 +166,9 @@ model ListItem {
   label   String  @db.VarChar(60)
   active  Boolean @default(true)
 
-  lines IssueLine[]
+  lines    IssueLine[]
+  typed    Asset[]     @relation("AssetType")
+  statused Asset[]     @relation("AssetStatus")
 
   @@unique([listKey, label])
   @@map("list_item")
@@ -194,6 +198,7 @@ model DailyReport {
   tonnageNight  Decimal?     @db.Decimal(14, 3)
   remarks       String       @db.VarChar(2000)
   version       Int          @default(1)
+  custom        Json?
   createdBy     String       @db.VarChar(36)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -223,6 +228,9 @@ model IssueLine {
   reportId      Int
   report        DailyReport @relation(fields: [reportId], references: [id])
   position      Int
+  assetId       Int?
+  asset         Asset?      @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  custom        Json?
   vehicleTypeId Int?
   vehicleType   ListItem?   @relation(fields: [vehicleTypeId], references: [id], onDelete: Restrict)
   purpose       String?     @db.VarChar(80)
@@ -262,4 +270,85 @@ model StockAdjustment {
 
   @@index([reportId])
   @@map("stock_adjustment")
+}
+
+model Asset {
+  id           Int       @id @default(autoincrement())
+  typeId       Int?
+  type         ListItem? @relation("AssetType", fields: [typeId], references: [id], onDelete: Restrict)
+  make         String    @db.VarChar(80)
+  model        String    @db.VarChar(160)
+  registration String    @db.VarChar(40)
+  chassis      String    @db.VarChar(60)
+  engine       String    @db.VarChar(60)
+  year         Int?
+  owner        String    @db.VarChar(120)
+  siteId       Int?
+  site         Site?     @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  statusId     Int?
+  status       ListItem? @relation("AssetStatus", fields: [statusId], references: [id], onDelete: Restrict)
+  statusReason String    @db.VarChar(300)
+  remarks      String    @db.VarChar(500)
+  registeredOn DateTime? @db.Date
+  insuranceOn  DateTime? @db.Date
+  fitnessOn    DateTime? @db.Date
+  taxOn        DateTime? @db.Date
+  permitOn     DateTime? @db.Date
+  pollutionOn  DateTime? @db.Date
+  taxLifetime  Boolean   @default(false)
+  soldOn       DateTime? @db.Date
+  retiredAt    DateTime?
+  custom       Json?
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignments AssetAssignment[]
+  lines       IssueLine[]
+
+  @@index([siteId])
+  @@index([registration])
+  @@map("asset")
+}
+
+/// Where a machine has been. The open row has no end date.
+model AssetAssignment {
+  id       Int       @id @default(autoincrement())
+  assetId  Int
+  asset    Asset     @relation(fields: [assetId], references: [id])
+  siteId   Int?
+  site     Site?     @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  fromDate DateTime  @db.Date
+  toDate   DateTime? @db.Date
+  movedBy  String    @db.VarChar(80)
+
+  @@index([assetId])
+  @@map("asset_assignment")
+}
+
+enum FieldEntity {
+  report
+  line
+  asset
+}
+
+enum FieldType {
+  text
+  number
+  date
+  choice
+  yesno
+}
+
+model FieldDefinition {
+  id       Int         @id @default(autoincrement())
+  entity   FieldEntity
+  label    String      @db.VarChar(60)
+  type     FieldType
+  required Boolean     @default(false)
+  options  Json?
+  archived Boolean     @default(false)
+
+  @@unique([entity, label])
+  @@map("field_definition")
 }

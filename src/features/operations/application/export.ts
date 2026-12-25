@@ -13,16 +13,17 @@ const number = (value: number | null): Cell => (value === null ? null : { value,
 
 export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: number, date: string): Promise<Cell[][]> {
   requirePermission(actor, "report.export");
-  const { site, report } = await getReport(db, actor, siteId, date);
+  const { site, report, fields } = await getReport(db, actor, siteId, date);
   if (!report) throw new Refused("There is no report for that day.");
   const columns = ["Vehicle", "Registration", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks"];
+  const lineFields = fields.filter((f) => f.entity === "line");
   return [
     [heading("Daily working report"), text(site.name), text(date), text(report.status)],
     [],
-    columns.map(heading),
+    [...columns, ...lineFields.map((f) => f.label)].map(heading),
     ...report.lines.map((l) => [
       text(l.vehicle), text(l.registration), number(l.litres), number(l.startMeter), number(l.closeMeter), number(l.worked), text(l.meterUnit),
-      number(l.holes), number(l.holeDepthFt), number(drilledFeet(l)), number(l.trips), number(l.tonnage), text(l.breakdown ? "Yes" : ""), text(l.remarks),
+      number(l.holes), number(l.holeDepthFt), number(drilledFeet(l)), number(l.trips), number(l.tonnage), text(l.breakdown ? "Yes" : ""), text(l.remarks), ...lineFields.map((f) => text(l.custom[f.id] ?? "")),
     ]),
     [],
     [heading("Opening"), number(report.opening)],
@@ -31,6 +32,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
     [heading("Used"), number(report.used)],
     [heading("Balance"), number(report.closing)],
     [heading("Remarks"), text(report.remarks)],
+    ...fields.filter((f) => f.entity === "report" && report.custom[f.id]).map((f) => [heading(f.label), text(report.custom[f.id])]),
   ];
 }
 

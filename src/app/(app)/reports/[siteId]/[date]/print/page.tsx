@@ -13,7 +13,7 @@ export default async function PrintPage({ params }: PageProps<"/reports/[siteId]
     <>
       <h1>Daily working report</h1>
       <p>M.S.R. Projects &amp; Minerals · {view.site.name} · {view.date} · {view.report.status}</p>
-      <Sheet report={view.report} />
+      <Sheet report={view.report} fields={view.fields} />
       <div className="panel__actions no-print">
         <PrintButton />
         <Link className="button button--quiet" href={`/reports/${view.site.id}/${view.date}`}>Back to the report</Link>

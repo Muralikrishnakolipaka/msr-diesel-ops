@@ -2,26 +2,28 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 import type { FormState } from "@/app/form-state";
+import { CustomInputs } from "@/components/app/custom-inputs";
+import type { CustomValues, FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportInput } from "@/features/operations/application/input";
 import type { ReportView } from "@/features/operations/application/reports";
-import { meterRun, registrationKey, sum, totals } from "@/features/operations/domain/report";
+import { meterKeyFor, meterRun, sum, totals } from "@/features/operations/domain/report";
 import { closingStock } from "@/features/operations/domain/stock";
 import { saveReport } from "../../actions";
 
 const NUMBERS = ["litres", "startMeter", "closeMeter", "run", "holes", "holeDepthFt", "trips", "tonnage"] as const;
 type NumberField = (typeof NUMBERS)[number];
 type Row = Record<NumberField, string> & {
-  key: string; id: number | null; vehicleTypeId: string; purpose: string; registration: string;
+  key: string; id: number | null; assetId: number | null; custom: CustomValues; vehicleTypeId: string; purpose: string; registration: string;
   meterUnit: "hours" | "km"; breakdown: boolean; remarks: string;
 };
 const HEAD = ["openingLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
-type Fields = Record<(typeof HEAD)[number], string> & { remarks: string; reason: string; lines: Row[] };
+type Fields = Record<(typeof HEAD)[number], string> & { remarks: string; reason: string; custom: CustomValues; lines: Row[] };
 
 const str = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
 const num = (value: string) => (value.trim() === "" ? null : Number(value));
 
 const emptyRow = (): Row => ({
-  key: crypto.randomUUID(), id: null, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
+  key: crypto.randomUUID(), id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
   run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "",
 });
 
@@ -36,11 +38,14 @@ function fromReport(report: ReportView | null): Fields {
     tonnageNight: str(report?.tonnageNight),
     remarks: report?.remarks ?? "",
     reason: "",
+    custom: report?.custom ?? {},
     lines: (report?.lines ?? []).map((line) => ({
       ...emptyRow(),
       ...(Object.fromEntries(NUMBERS.map((name) => [name, str(line[name])])) as Record<NumberField, string>),
       key: String(line.id),
       id: line.id,
+      assetId: line.assetId ?? null,
+      custom: line.custom ?? {},
       vehicleTypeId: str(line.vehicleTypeId),
       purpose: line.purpose ?? "",
       registration: line.registration,
@@ -53,6 +58,8 @@ function fromReport(report: ReportView | null): Fields {
 
 const toLine = (row: Row): ReportInput["lines"][number] => ({
   id: row.id,
+  assetId: row.vehicleTypeId ? row.assetId : null,
+  custom: row.custom,
   vehicleTypeId: num(row.vehicleTypeId),
   purpose: row.vehicleTypeId ? null : row.purpose,
   registration: row.registration,
@@ -78,6 +85,8 @@ export interface ReportFormProps {
   lastClose: Record<string, number>;
   vehicleTypes: { id: number; label: string; active: boolean }[];
   canSubmit: boolean;
+  machines: { id: number; typeId: number | null; registration: string; label: string }[];
+  customFields: FieldDefinition[];
 }
 
 /** Keeps the "saved" message while the fields reload with the saved ids and version. */
@@ -92,7 +101,7 @@ export function ReportForm(props: ReportFormProps) {
   );
 }
 
-function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
+function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, machines, customFields, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
   const [fields, setFields] = useState<Fields>(() => fromReport(report));
   const [restored, setRestored] = useState(false);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
@@ -101,9 +110,10 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   useEffect(() => {
     const kept = localStorage.getItem(draftKey);
     if (!kept) return;
-    setFields(JSON.parse(kept) as Fields);
+    setFields({ ...fromReport(report), ...(JSON.parse(kept) as Fields) });
     setRestored(true);
-  }, [draftKey]);
+    // `report` is fixed for as long as this editor lives: a new version remounts it under a new key.
+  }, [draftKey, report]);
 
   const change = (next: Fields) => {
     setFields(next);
@@ -121,6 +131,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       openingLitres: asksOpening ? num(fields.openingLitres) : null,
       remarks: fields.remarks,
       reason: fields.reason,
+      custom: fields.custom,
       lines: fields.lines.map(toLine),
     };
     try {
@@ -132,6 +143,19 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
     }
     return null;
   }, null);
+
+  const lineFields = customFields.filter((f) => f.entity === "line");
+  const pick = (row: Row, id: number) => {
+    const machine = machines.find((m) => m.id === id);
+    if (!machine) return setRow(row.key, { assetId: null });
+    const previous = lastClose[meterKeyFor(machine.registration, machine.id)];
+    setRow(row.key, {
+      assetId: machine.id,
+      registration: machine.registration,
+      vehicleTypeId: str(machine.typeId) || row.vehicleTypeId,
+      startMeter: row.startMeter || str(previous),
+    });
+  };
 
   const lines = fields.lines.map(toLine);
   const all = totals(lines);
@@ -173,12 +197,21 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
 
       <h2>Issued to machines</h2>
       {fields.lines.map((row, index) => {
-        const previous = lastClose[registrationKey(row.registration)];
+        const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
         const worked = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
         return (
           <fieldset key={row.key} className="card grid2">
             <legend className="sr-only">Line {index + 1}</legend>
+            {machines.length > 0 && (
+              <label className="wide">
+                From the register
+                <select value={row.assetId ?? ""} onChange={(e) => pick(row, Number(e.target.value))}>
+                  <option value="">Not in the list</option>
+                  {machines.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                </select>
+              </label>
+            )}
             <label>
               Machine
               <select value={row.vehicleTypeId} onChange={(e) => setRow(row.key, { vehicleTypeId: e.target.value })}>
@@ -191,6 +224,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
               : input("Registration", row.registration, (v) => setRow(row.key, { registration: v }), {
                   ...words,
                   maxLength: 40,
+                  readOnly: row.assetId !== null,
                   onBlur: () => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); },
                 })}
             {input("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }), { required: true })}
@@ -207,7 +241,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
               ? input(`${row.meterUnit === "km" ? "Km" : "Hours"} worked, if no reading`, row.run, (v) => setRow(row.key, { run: v }))
               : <p className="hint">{worked.run === null ? "Closing is below start." : `${worked.run} ${row.meterUnit}`}</p>}
             {previous !== undefined && <p className="hint">Last closing: {previous}</p>}
-            <details className="more" open={Boolean(row.trips || row.tonnage || row.holes || row.remarks || row.breakdown)}>
+            <details className="more" open={Boolean(row.trips || row.tonnage || row.holes || row.remarks || row.breakdown) || lineFields.some((f) => f.required && !f.archived)}>
               <summary>Trips, drilling, remarks</summary>
               <div className="grid2">
                 {input("Trips", row.trips, (v) => setRow(row.key, { trips: v }), { step: 1 })}
@@ -219,6 +253,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                   <input type="checkbox" checked={row.breakdown} onChange={(e) => setRow(row.key, { breakdown: e.target.checked })} />
                   Breakdown
                 </label>
+                <CustomInputs fields={lineFields} values={row.custom} onChange={(custom) => setRow(row.key, { custom })} />
               </div>
             </details>
             <button type="button" className="link link--danger" onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
@@ -238,6 +273,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
         {input("Tonnage, day", fields.tonnageDay, (v) => set("tonnageDay", v))}
         {input("Tonnage, night", fields.tonnageNight, (v) => set("tonnageNight", v))}
       </section>
+      <CustomInputs fields={customFields.filter((f) => f.entity === "report")} values={fields.custom} onChange={(custom) => change({ ...fields, custom })} />
       <label>
         Remarks
         <textarea value={fields.remarks} maxLength={2000} rows={3} onChange={(e) => set("remarks", e.target.value)} />

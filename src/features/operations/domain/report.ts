@@ -7,6 +7,9 @@ export type ReportStatus = "draft" | "submitted" | "verified";
 
 export interface Line {
   id: number | null;
+  /** The register entry, when the machine was picked from it. */
+  assetId?: number | null;
+  custom?: Record<string, string>;
   vehicleTypeId: number | null;
   purpose: string | null;
   registration: string;
@@ -29,6 +32,14 @@ export const round3 = (value: number) => Math.round(value * 1000) / 1000;
 export const sum = (values: (number | null)[]) => values.reduce<number>((total, v) => total + Math.round((v ?? 0) * 1000), 0) / 1000;
 
 export const registrationKey = (registration: string) => registration.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// The register writes these where a machine has no serial number.
+const NOT_SERIALS = new Set(["", "NEW", "NA", "NIL", "OLD"]);
+export const hasSerial = (registration: string) => !NOT_SERIALS.has(registrationKey(registration));
+
+/** What ties a machine's readings from day to day: its registration, or its place in the register without one. */
+export const meterKeyFor = (registration: string, assetId?: number | null) =>
+  hasSerial(registration) ? registrationKey(registration) : assetId ? `#${assetId}` : "";
 
 export function meterRun(line: Pick<Line, "startMeter" | "closeMeter" | "run">): { run: number | null; typed: boolean } {
   if (line.startMeter !== null && line.closeMeter !== null) {
@@ -66,7 +77,7 @@ export function flags(lines: readonly Line[], shifts: ShiftTotals, lastClose: Re
   const last = new Map(lastClose);
   lines.forEach((line, index) => {
     const name = `Line ${index + 1}${line.registration ? ` (${line.registration})` : ""}`;
-    const key = registrationKey(line.registration);
+    const key = meterKeyFor(line.registration, line.assetId);
     const previous = key ? last.get(key) : undefined;
     if (line.startMeter !== null && line.closeMeter !== null && line.closeMeter < line.startMeter) {
       found.push(`${name}: closing reading is below the start.`);

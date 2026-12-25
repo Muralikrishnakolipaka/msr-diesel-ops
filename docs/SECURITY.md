@@ -29,7 +29,7 @@ A user can never grant a permission they do not hold.
 | Injection | Parameterised queries only; chart definitions are data validated against an allow-list, never SQL from the user |
 | Cross-site scripting | React escaping; no raw HTML from data; nonce-based Content-Security-Policy |
 | Spreadsheet formula injection | Exported text starting `= + - @`, tab or carriage return is written as text |
-| Hostile uploads (logo, CSV) | Type checked from content, size caps, images re-encoded, no SVG uploads, CSV previewed before import |
+| Hostile uploads (logo, CSV) | Type checked from content, size caps, images re-encoded, no SVG uploads, CSV previewed before import; the register import takes at most 5 MB and 5000 rows, and needs `asset.manage` with access to all sites |
 | Secrets | Environment only; start-up fails if missing or weak; secret scan in CI; redacted in logs |
 | Storage credentials in the database | AES-256-GCM with a key held in the environment; write-only in the admin panel |
 | Admin-entered storage address reaching internal services | HTTPS only; private and link-local addresses refused after DNS resolution |

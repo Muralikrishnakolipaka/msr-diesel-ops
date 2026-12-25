@@ -1,6 +1,7 @@
 // The stock and report suite, against a real MySQL. Run with `docker compose run --rm test`.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "@/infrastructure/connect";
+import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { SEEDED_ROLES, ALL_PERMISSIONS, type Permission } from "@/features/identity/domain/permissions";
 import { addDays, today } from "../domain/report";
@@ -44,9 +45,7 @@ describe.skipIf(!url)("daily reports", () => {
     read(ago).then((r) => saveReport(db, as, site, day(ago), report({ version: r.version, received: r.received, lines: r.lines, reason: "Correction", ...over })));
 
   beforeEach(async () => {
-    for (const table of ["auditLog", "stockAdjustment", "issueLine", "dailyReport", "listItem", "session", "account", "twoFactor", "verification", "userSite", "user", "rolePermission", "role", "site"] as const) {
-      await (owner[table] as { deleteMany(): Promise<unknown> }).deleteMany();
-    }
+    await emptyTestDatabase(owner);
     site = (await db.site.create({ data: { name: "Site A", code: "A1" } })).id;
     other = (await db.site.create({ data: { name: "Site B", code: "B1" } })).id;
     vehicle = (await db.listItem.create({ data: { listKey: "vehicle_type", label: "Excavator" } })).id;

@@ -1,7 +1,9 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
+import { customFor, listFields } from "@/features/fields/application/fields";
+import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, LOCK_DAYS, meterRun, registrationKey, type ReportStatus, type Snapshot, today } from "../domain/report";
+import { flags, isDate, isLocked, type Line, LOCK_DAYS, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today } from "../domain/report";
 import { reportInput, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
@@ -46,12 +48,15 @@ function present(report: StoredReport) {
     tonnageDay: num(report.tonnageDay),
     tonnageNight: num(report.tonnageNight),
     remarks: report.remarks,
+    custom: (report.custom ?? {}) as Record<string, string>,
     submittedBy: report.submittedBy,
     verifiedBy: report.verifiedBy,
     adjustments: report.adjustments.map((a) => ({ id: a.id, litres: Number(a.litres), reason: a.reason })),
     lines: report.lines.map(
-      (l): Line & { vehicle: string; typed: boolean; worked: number | null } => ({
+      (l): Line & { vehicle: string; typed: boolean; worked: number | null; custom: Record<string, string> } => ({
         id: l.id,
+        assetId: l.assetId,
+        custom: (l.custom ?? {}) as Record<string, string>,
         vehicleTypeId: l.vehicleTypeId,
         purpose: l.purpose,
         registration: l.registration,
@@ -114,14 +119,19 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     /** Null when this would be the site's first report and the opening must be given. */
     opening: report?.opening ?? (previous ? Number(previous.closing) : num(site.openingLitres)),
     lastClose: Object.fromEntries(lastClose),
+    machines: (
+      await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })
+    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration, label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
+    fields: await listFields(db),
     flags: report ? flags(report.lines, report, lastClose) : [],
     locked: isLocked(date, today()) && !actor.permissions.has("report.edit_locked"),
   };
 }
 
 /** A report as label and value, so history can say what changed in words. */
-function snapshot(report: ReportView | null): Snapshot | undefined {
+function snapshot(report: ReportView | null, fields: readonly FieldDefinition[]): Snapshot | undefined {
   if (!report) return undefined;
+  const named = (values: Record<string, string>) => fields.filter((f) => values[f.id]).map((f) => `${f.label}: ${values[f.id]}`);
   const entries: [string, string | number | null][] = [
     ["Status", report.status],
     ["Opening", report.opening],
@@ -132,6 +142,7 @@ function snapshot(report: ReportView | null): Snapshot | undefined {
     ["Day tonnage", report.tonnageDay],
     ["Night tonnage", report.tonnageNight],
     ["Remarks", report.remarks || null],
+    ...named(report.custom).map((value): [string, string] => [value.split(":")[0], value.slice(value.indexOf(":") + 2)]),
     ...report.adjustments.map((a): [string, string] => [`Adjustment ${a.id}`, `${a.litres} L: ${a.reason}`]),
     ...report.lines.map((l): [string, string] => [
       `Line ${l.id}`,
@@ -145,6 +156,7 @@ function snapshot(report: ReportView | null): Snapshot | undefined {
         l.tonnage !== null && `${l.tonnage} t`,
         l.breakdown && "breakdown",
         l.remarks,
+        ...named(l.custom),
       ].filter(Boolean).join(", "),
     ]),
   ];
@@ -152,7 +164,7 @@ function snapshot(report: ReportView | null): Snapshot | undefined {
 }
 
 async function loadSnapshot(tx: Tx, reportId: number) {
-  return snapshot(present(await tx.dailyReport.findUniqueOrThrow({ where: { id: reportId }, include: withDetail })));
+  return snapshot(present(await tx.dailyReport.findUniqueOrThrow({ where: { id: reportId }, include: withDetail })), await listFields(tx));
 }
 
 function audit(tx: Tx, actor: AccessScope, action: string, reportId: number, siteId: number, before?: Snapshot, after?: Snapshot, reason?: string) {
@@ -209,7 +221,20 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       if (line.vehicleTypeId !== null && !types.some((t) => t.id === line.vehicleTypeId)) throw new Refused("Unknown vehicle type.");
     }
 
+    // A machine can be picked only where it is now. A line that already names one keeps it after the machine moves.
+    const picked = input.lines.flatMap((l) => (l.assetId === null ? [] : [l.assetId]));
+    const here = await tx.asset.findMany({ where: { id: { in: picked }, siteId, soldOn: null, retiredAt: null }, select: { id: true } });
+    const usable = new Set([...here.map((a) => a.id), ...(live?.lines.map((l) => l.assetId) ?? [])]);
+    if (picked.some((id) => !usable.has(id))) throw new Refused("A chosen machine is not at this site. Reload the page.");
+
+    const definitions = await listFields(tx);
+    const custom = customFor(definitions, "report", input.custom, live?.custom);
+    const lineCustom = input.lines.map((line, i) =>
+      customFor(definitions, "line", line.custom, live?.lines.find((l) => l.id === line.id)?.custom, `Line ${i + 1}: `),
+    );
+
     const fields = {
+      custom,
       received: input.received,
       pricePerLitre: input.pricePerLitre,
       tripsDay: input.tripsDay,
@@ -218,7 +243,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       tonnageNight: input.tonnageNight,
       remarks: input.remarks,
     };
-    const before = live ? snapshot(present(live)) : undefined;
+    const before = live ? snapshot(present(live), definitions) : undefined;
     // A placeholder that satisfies the database check; recalculate() writes the real figures before the transaction ends.
     const pending = { opening: 0, used: 0, adjustment: 0, closing: input.received };
     const revived = { status: "draft" as const, submittedBy: null, submittedAt: null, verifiedBy: null, verifiedAt: null, deletedAt: null, deletedBy: null, deleteReason: null };
@@ -246,7 +271,8 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       const data = {
         ...line,
         purpose: line.vehicleTypeId === null ? line.purpose : null,
-        meterKey: registrationKey(line.registration),
+        custom: lineCustom[position],
+        meterKey: meterKeyFor(line.registration, line.assetId),
         run,
         runTyped: typed,
         position,
@@ -317,7 +343,7 @@ export async function adjustStock(db: PrismaClient, actor: AccessScope, siteId: 
     // An adjustment changes a verified report like any other correction: the office checks it again.
     const verified = report.status === "verified";
     if (verified) requirePermission(actor, "report.edit_verified");
-    const before = snapshot(present(report));
+    const before = snapshot(present(report), await listFields(tx));
     await tx.stockAdjustment.create({ data: { reportId: report.id, litres, reason, createdBy: actor.userId } });
     await tx.dailyReport.update({
       where: { id: report.id },
@@ -343,7 +369,7 @@ export async function removeReport(db: PrismaClient, actor: AccessScope, siteId:
     if (isFirst && later > 0) throw new Refused("This is the site's first report and later ones are built on it. Correct it instead.");
     if (report.adjustments.length > 0) throw new Refused("This report has a stock adjustment. Correct the report instead.");
 
-    const before = snapshot(present(report));
+    const before = snapshot(present(report), await listFields(tx));
     await tx.issueLine.updateMany({ where: { reportId: report.id, deletedAt: null }, data: { deletedAt: new Date() } });
     await tx.dailyReport.update({
       where: { id: report.id },
