@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import { backupWarning } from "@/features/backup/application/runs";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
 
-const LINKS: { href: "/home" | "/activity" | "/settings" | "/analytics" | "/charts" | "/check" | "/ledger" | "/assets" | "/expiry" | "/fields" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
+const LINKS: { href: "/home" | "/backups" | "/activity" | "/settings" | "/analytics" | "/charts" | "/check" | "/ledger" | "/assets" | "/expiry" | "/fields" | "/users" | "/roles" | "/sites" | "/lists"; label: string; needs?: Permission }[] = [
   { href: "/home", label: "Home" },
   { href: "/analytics", label: "Analytics", needs: "dashboard.view" },
   { href: "/check", label: "Office check", needs: "report.verify" },
@@ -20,12 +21,15 @@ const LINKS: { href: "/home" | "/activity" | "/settings" | "/analytics" | "/char
   { href: "/lists", label: "Lists", needs: "list.manage" },
   { href: "/fields", label: "Fields", needs: "field.manage" },
   { href: "/activity", label: "Activity", needs: "audit.view" },
+  { href: "/backups", label: "Backups", needs: "backup.run" },
   { href: "/settings", label: "Settings", needs: "setting.manage" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { scope, roleName, twoStepEnabled, twoStepDueAt } = await requireUser();
   const { companyName } = await getSettings(db());
+  const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
+  const warning = looksAfterBackups ? await backupWarning(db()) : null;
   return (
     <>
       <header className="bar wrap">
@@ -48,6 +52,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
           </p>
         )}
+        {warning && <p className="flags"><Link href="/backups">{warning}</Link></p>}
         {children}
       </main>
     </>

@@ -13,6 +13,7 @@
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.32",
     "next": "16.5.3",
     "qrcode": "^1.5.4",

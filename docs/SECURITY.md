@@ -1,6 +1,6 @@
 # Security
 
-**Status:** Built and tested through M5, except the backup rows (M6). Not run on a server. An independent review is still advisable before real use.
+**Status:** Built and tested through M6. Backups not yet tried against a real bucket or Google account. Not run on a server. An independent review is still advisable before real use.
 
 ## Public surface
 Landing page, sign-in, health check. Everything else needs a session. MySQL and the worker are not published.

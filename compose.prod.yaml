@@ -46,6 +46,8 @@ services:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       BETTER_AUTH_URL: ${PUBLIC_URL:-https://${DOMAIN:?}}
+      BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
     cap_drop: [ALL]
     depends_on:
       setup: { condition: service_completed_successfully }
@@ -53,6 +55,18 @@ services:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
       retries: 30
+
+  worker:
+    <<: *common
+    build: { context: ., target: tools }
+    command: npx tsx scripts/worker.ts
+    environment:
+      DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
+      BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
+      BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+    cap_drop: [ALL]
+    depends_on:
+      setup: { condition: service_completed_successfully }
 
   caddy:
     <<: *common

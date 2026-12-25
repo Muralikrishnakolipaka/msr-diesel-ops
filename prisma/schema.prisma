@@ -413,3 +413,76 @@ model AppSetting {
 
   @@map("app_setting")
 }
+
+enum BackupKind {
+  s3
+  gdrive
+}
+
+enum BackupTrigger {
+  schedule
+  manual
+}
+
+enum BackupStatus {
+  queued
+  running
+  succeeded
+  failed
+}
+
+model BackupDestination {
+  id        Int        @id @default(autoincrement())
+  kind      BackupKind @unique
+  /// Never secrets.
+  config    Json
+  /// AES-256-GCM, key in the environment.
+  secret    String     @db.Text
+  enabled   Boolean    @default(false)
+  updatedAt DateTime   @updatedAt
+
+  @@map("backup_destination")
+}
+
+/// One row (id 1). Absent means the defaults in code.
+model BackupPlan {
+  id          Int    @id
+  time        String @db.VarChar(5)
+  keepDaily   Int
+  keepMonthly Int
+
+  @@map("backup_plan")
+}
+
+model BackupRun {
+  id          Int            @id @default(autoincrement())
+  trigger     BackupTrigger
+  requestedBy String         @db.VarChar(80)
+  status      BackupStatus   @default(queued)
+  queuedAt    DateTime       @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  bytes       Int?
+  sha256      String?        @db.VarChar(64)
+  error       String?        @db.VarChar(1000)
+  uploads     BackupUpload[]
+
+  @@index([status])
+  @@map("backup_run")
+}
+
+model BackupUpload {
+  id          Int          @id @default(autoincrement())
+  runId       Int
+  run         BackupRun    @relation(fields: [runId], references: [id])
+  destination BackupKind
+  status      BackupStatus
+  objectName  String       @db.VarChar(120)
+  error       String?      @db.VarChar(300)
+  verifiedAt  DateTime?
+  removedAt   DateTime?
+
+  @@index([runId])
+  @@index([destination, status, removedAt])
+  @@map("backup_upload")
+}

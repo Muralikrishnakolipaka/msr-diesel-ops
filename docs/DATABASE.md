@@ -23,9 +23,10 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `chart` | name UQ; definition JSON (validated against a schema); archived; created_by |
 | `dashboard`, `dashboard_chart`, `dashboard_role` | name; charts in order; which roles see it (no rows = everyone with `dashboard.view`) |
 | `setting` | setting_key PK; value JSON |
-| `backup_destination` | kind (s3, gdrive); config JSON (not secret); secret_ciphertext; key_version; enabled |
-| `backup_run` | trigger (schedule, manual); requested_by; status; started_at; finished_at; bytes; sha256; error |
-| `backup_upload` | run_id; destination_id; status; object_name; verified_at |
+| `backup_destination` | kind (s3, gdrive) UQ; config JSON (not secret); secret (AES-256-GCM); enabled |
+| `backup_plan` | One row: daily time, days and months to keep |
+| `backup_run` | trigger (schedule, manual); requested_by; status; queued_at, started_at, finished_at; bytes; sha256; error |
+| `backup_upload` | run_id; destination (s3, gdrive); status; object_name; error; verified_at; removed_at |
 | `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; site_id NULL; before JSON; after JSON; request_id |
 
 ## Stock integrity
@@ -40,9 +41,8 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 ## Database accounts
 | Account | May |
 |---|---|
-| `msr_app` (web and worker) | SELECT, INSERT, UPDATE on business tables; DELETE only on session-type, join and `dashboard_chart` rows; INSERT and SELECT only on `audit_log`; no schema changes |
+| `msr_app` (web and worker; the worker's dump reads with it) | SELECT, INSERT, UPDATE on business tables; DELETE only on session-type, join and `dashboard_chart` rows; INSERT and SELECT only on `audit_log`; no schema changes |
 | `msr_migrate` | schema changes; used only by the migration step |
-| `msr_backup` | SELECT, SHOW VIEW, TRIGGER, LOCK TABLES |
 
 ## Migrations
 Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old app, the first migration creates the whole schema, so an empty server can be set up from the repository alone.
