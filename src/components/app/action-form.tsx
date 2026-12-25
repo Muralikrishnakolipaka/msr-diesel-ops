@@ -16,6 +16,8 @@ export function ActionForm({ action, submit, children, quiet }: Props) {
   return (
     <form
       className="form"
+      // Pressed before the scripts load, the browser sends the form itself: never by address.
+      method="post"
       onSubmit={(event) => {
         // Submitting by hand stops React clearing the fields after a refusal.
         event.preventDefault();

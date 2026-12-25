@@ -27,6 +27,7 @@ const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/activity", label: "Activity", icon: "activity", needs: "audit.view" },
   { href: "/backups", label: "Backups", icon: "backups", needs: "backup.run" },
   { href: "/settings", label: "Settings", icon: "settings", needs: "setting.manage" },
+  { href: "/guide", label: "How to use", icon: "guide" },
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -58,6 +59,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 <span><strong>{scope.userName}</strong><small>{roleName}</small></span>
               </div>
               <div className="profile-menu__links">
+                <Link href="/guide">How to use</Link>
                 <Link href="/change-password">Change password</Link>
                 {scope.permissions.has("user.manage") && <Link href="/users">Manage people</Link>}
               </div>
