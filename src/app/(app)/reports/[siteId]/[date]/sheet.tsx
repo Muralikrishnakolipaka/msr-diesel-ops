@@ -1,8 +1,10 @@
+import type { FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportView } from "@/features/operations/application/reports";
 import { drilledFeet } from "@/features/operations/domain/report";
 
 /** The report as the paper sheet lays it out. Used for reading and printing. */
-export function Sheet({ report }: { report: ReportView }) {
+export function Sheet({ report, fields }: { report: ReportView; fields: FieldDefinition[] }) {
+  const named = (values: Record<string, string>) => fields.filter((f) => values[f.id]).map((f) => `${f.label}: ${values[f.id]}`);
   return (
     <>
       <div className="scroll">
@@ -20,7 +22,7 @@ export function Sheet({ report }: { report: ReportView }) {
                 <td>{l.worked !== null && `${l.worked} ${l.meterUnit}`}</td>
                 <td>{l.trips}</td>
                 <td>{l.tonnage}</td>
-                <td>{[l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft = ${drilledFeet(l) ?? "?"} ft`, l.breakdown && "Breakdown", l.remarks].filter(Boolean).join("; ")}</td>
+                <td>{[l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft = ${drilledFeet(l) ?? "?"} ft`, l.breakdown && "Breakdown", l.remarks, ...named(l.custom)].filter(Boolean).join("; ")}</td>
               </tr>
             ))}
           </tbody>
@@ -35,6 +37,7 @@ export function Sheet({ report }: { report: ReportView }) {
       </dl>
       <p>Day: {report.tripsDay ?? "—"} trips, {report.tonnageDay ?? "—"} t. Night: {report.tripsNight ?? "—"} trips, {report.tonnageNight ?? "—"} t.</p>
       {report.remarks && <p>Remarks: {report.remarks}</p>}
+      {named(report.custom).map((value) => <p key={value}>{value}</p>)}
       {report.adjustments.map((a) => <p key={a.id}>Adjustment {a.litres} L: {a.reason}</p>)}
     </>
   );

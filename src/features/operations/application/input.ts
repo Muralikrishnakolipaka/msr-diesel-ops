@@ -8,6 +8,8 @@ const text = (max: number) => z.string().trim().max(max);
 const lineInput = z
   .object({
     id: z.number().int().nullable(),
+    assetId: z.number().int().nullable().default(null),
+    custom: z.record(z.string(), z.string().max(300)).default({}),
     vehicleTypeId: z.number().int().nullable(),
     purpose: text(80).nullable(),
     registration: text(40),
@@ -36,6 +38,7 @@ export const reportInput = z.object({
   tonnageDay: amount.nullable(),
   tonnageNight: amount.nullable(),
   remarks: text(2000),
+  custom: z.record(z.string(), z.string().max(300)).default({}),
   reason: text(300),
   lines: z.array(lineInput).max(200),
 });

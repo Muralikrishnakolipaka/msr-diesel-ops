@@ -3,7 +3,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { record } from "../src/features/audit/application/record";
-import { VEHICLE_TYPES } from "../src/features/operations/domain/lists";
+import { REASONS, STATUSES, VEHICLE_TYPES } from "../src/features/operations/domain/lists";
 import { normalizeMobile, PASSWORD_MIN_LENGTH, placeholderEmail } from "../src/features/identity/domain/credentials";
 import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
 import { connect } from "../src/infrastructure/connect";
@@ -19,10 +19,14 @@ try {
     await db.rolePermission.createMany({ data: permissions.map((permission) => ({ roleId: role.id, permission })), skipDuplicates: true });
   }
 
-  // Offered until an administrator changes the list; never re-added once the list has entries.
-  if ((await db.listItem.count({ where: { listKey: VEHICLE_TYPES } })) === 0) {
-    const labels = ["Mobile crusher", "Compressor", "Excavator", "Tipper", "Camper", "Tractor", "Water tanker", "Generator", "Drill"];
-    await db.listItem.createMany({ data: labels.map((label) => ({ listKey: VEHICLE_TYPES, label })) });
+  // Offered until an administrator changes a list; never re-added once the list has entries.
+  const starters = {
+    [VEHICLE_TYPES]: ["Mobile crusher", "Compressor", "Excavator", "Tipper", "Camper", "Tractor", "Water tanker", "Generator", "Drill"],
+    [STATUSES]: ["Working", "Idle", "Breakdown"],
+    [REASONS]: ["Awaiting spares", "Under repair", "No work", "No operator"],
+  };
+  for (const [listKey, labels] of Object.entries(starters)) {
+    if ((await db.listItem.count({ where: { listKey } })) === 0) await db.listItem.createMany({ data: labels.map((label) => ({ listKey, label })) });
   }
 
   const administrators = await db.user.count({ where: { role: { name: ADMINISTRATOR } } });

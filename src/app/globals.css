@@ -597,6 +597,7 @@ code {
 .form fieldset.grid2 {
   display: grid;
 }
+.grid2 > .wide,
 .grid2 > .more,
 .grid2 > .link,
 .grid2 > .button {
