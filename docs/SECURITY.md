@@ -21,7 +21,7 @@ A user can never grant a permission they do not hold.
 | Threat | Control |
 |---|---|
 | Seeing another site's data | One `AccessScope` value, required by every repository query; a test suite that tries every use case as the wrong user. MySQL has no row-level security, so this is application-enforced and the tests are the guard |
-| Password guessing | Minimum 10 characters, hashed by Better Auth; 5 failures per mobile number in 15 minutes and 20 per client address, taken from the header Caddy sets; no account enumeration |
+| Password guessing | Minimum 10 characters, hashed by Better Auth; 5 failures per mobile number in 15 minutes and 20 per client address, taken from the header nginx sets; no account enumeration |
 | Stolen password | Authenticator code (TOTP) required for every user after a one-time 15-day skip (ADR-0008); 10 one-time backup codes; code attempts limited |
 | Misuse of admin reset | Password and second-step resets are written to the activity log; a reset forces a new password and ends sessions |
 | Stolen session | `HttpOnly`, `Secure`, `SameSite=Lax`; 12 hour lifetime; ended on deactivation, password reset or role change |

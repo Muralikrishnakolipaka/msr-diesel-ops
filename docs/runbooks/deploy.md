@@ -1,29 +1,47 @@
 # Deploy
 
-**Status:** tried on a developer machine only, with a self-signed certificate. Not yet run on a server.
+**Status:** the production containers have been run on a developer machine with the temporary certificate.
+Not yet run on a server, and no Let's Encrypt certificate has been issued.
 
 **Do not enter real business data until a backup has been made and restored once** (`backups.md`).
 
-## Needed
-- A Linux server (2 vCPU, 4 GB) with Docker and the Compose plugin.
-- A domain name pointing at it. Ports 80 and 443 open; nothing else except SSH.
+First-time steps are in the [README](../../README.md#deploy-to-a-cloud-server).
 
-## First time
-1. Clone the repository on the server with a read-only deploy key.
-2. Write the settings file:
-   `docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app node:24-slim node scripts/setup-env.mjs production`
-3. In `.env.production` set `DOMAIN` and `ADMIN_MOBILE`.
-4. Start: `docker compose --env-file .env.production -f compose.prod.yaml up -d --build`
-5. Set up backups: `backups.md`.
-6. Open `https://<domain>`, sign in with `ADMIN_MOBILE` and `ADMIN_PASSWORD`, change the password, set up the second step.
-7. Remove the value of `ADMIN_PASSWORD` from your notes; it no longer works.
+`dc` below means `docker compose --env-file .env.production -f compose.prod.yaml`.
 
-Keep a copy of `.env.production` somewhere safe and off the server. Losing `BETTER_AUTH_SECRET` makes every authenticator set-up unreadable; losing `BACKUP_SECRET_KEY` means entering the storage passwords again.
+## What runs
+| Service | Job |
+|---|---|
+| `nginx` | HTTPS on 443, redirect from 80. Only this publishes ports |
+| `certs` | Runs once: makes a temporary certificate with openssl if there is none |
+| `certbot` | Renews the Let's Encrypt certificate, checking twice a day |
+| `setup` | Runs at each start: migrations, grants, roles, first administrator |
+| `web`, `worker`, `mysql` | The app, the backup worker, the database |
+
+nginx: `deploy/nginx/nginx.conf.template` (site), `deploy/nginx/certificates.sh` (which certificate is used;
+reloads every six hours to pick up renewals).
+
+If you put a load balancer or CDN in front of nginx, every visitor appears to come from its address, and the
+limit on wrong sign-ins per address then applies to everyone together. Configure nginx's real-IP module first.
+
+## Certificate problems
+| Check | Command |
+|---|---|
+| What certificates exist | `dc run --rm --no-deps --entrypoint certbot certbot certificates` |
+| Renewal log | `dc logs certbot` |
+| Would renewal work? | `dc run --rm --no-deps --entrypoint certbot certbot renew --dry-run --webroot -w /var/www/certbot` |
+| nginx settings are valid | `dc exec nginx nginx -t` |
+
+After changing anything under `deploy/nginx/`: `dc up -d --force-recreate nginx`.
 
 ## Update
 1. Note the running commit: `git rev-parse HEAD`.
 2. In the app, press **Back up now** and wait for "Good".
-3. `git pull`, then the start command above. Migrations run before the app starts.
+3. `git pull`, then `dc up -d --build`. Migrations run before the app starts.
+
+A server set up before nginx replaced Caddy: run `dc up -d --build --remove-orphans`, then
+`./deploy/issue-certificate.sh`, after adding `LETSENCRYPT_EMAIL` to `.env.production`.
 
 ## Roll back
-`git checkout <noted commit>` and run the start command. Migrations are not undone: if the update added one that the old code cannot live with, restore that backup (`backups.md`).
+`git checkout <noted commit>` and `dc up -d --build`. Migrations are not undone: if the update added one that the
+old code cannot live with, restore that backup (`backups.md`).

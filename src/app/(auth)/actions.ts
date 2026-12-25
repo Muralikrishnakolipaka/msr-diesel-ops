@@ -17,7 +17,7 @@ import { currentUser } from "../session";
 const WRONG_SIGN_IN = "That mobile number and password do not match an active account.";
 const LOCKED = "Too many wrong attempts. Wait 15 minutes, or ask an administrator to reset your password.";
 
-/** Set by Caddy in production, which discards whatever the browser sent. */
+/** Set by nginx in production, which discards whatever the browser sent. */
 async function clientAddress() {
   return (await headers()).get("x-forwarded-for")?.split(",")[0].trim().slice(0, 64) || undefined;
 }
