@@ -13,3 +13,6 @@ next-env.d.ts
 *.tsbuildinfo
 .taste-skill/
 .omc/
+*.xlsx
+*.xls
+.claude/settings.local.json

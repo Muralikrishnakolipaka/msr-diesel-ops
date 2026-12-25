@@ -1,6 +1,6 @@
-# MSR Diesel Operations: Product Requirements (v1.0)
+# MSR Diesel Operations: Product Requirements (v1.1)
 
-**Status:** Frozen, 25 December 2026 (owner)
+**Status:** v1.0 frozen 25 December 2026 (owner). v1.1 adds what the site sheets showed; merging the pull request that carries it accepts it.
 **Date:** 25 December 2026
 **Owner:** Prasanna
 **Replaces:** the Flask/PostgreSQL app `msr-diesel-management` (kept as reference only, not ported)
@@ -9,6 +9,9 @@ Once frozen, anything not listed in section 5 is out of scope for v1: not built,
 
 ## 1. Business
 M.S.R Project and Minerals runs vehicles and plant across several project sites. Diesel (HSD) is received at a site, issued to vehicles and machines, and reconciled daily. The company needs to know, per site and per day, what came in, where it went and what is left, and which machines and documents need attention.
+
+### How it works today
+Each supervisor fills a paper daily working report (day and night shifts together) and sends it by hand. One person retypes every site's figures into Excel, and the plant register is another Excel workbook. Nothing records who changed a figure or when. v1 replaces the retyping with entry at the site and an office check, with a history behind every number. The paper layout and a worked example are in `specs/daily-report-sheet.md`.
 
 ## 2. Why a rebuild
 A code review of the current app (25 December 2026, by reading the code; not run) found problems a patch will not settle:
@@ -27,6 +30,7 @@ A code review of the current app (25 December 2026, by reading the code; not run
 |---|---|
 | Administrator | Everything: users, roles, sites, lists, fields, charts, backups, settings |
 | Site manager | Enters and corrects daily data for assigned sites; views their reports and charts |
+| Office checker | Sees all sites; verifies submitted reports, follows up missing ones, exports |
 | Viewer | Read-only dashboards, reports and exports for assigned sites |
 
 Administrators can create more roles from a fixed list of permissions (see `SECURITY.md`). A user belongs to one role and to one or more sites, or to all sites.
@@ -59,12 +63,23 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 - A tank dip that disagrees with the books is recorded as a **stock adjustment** with a reason. Opening stock is never typed over.
 - Reports older than the lock period (default 3 days, admin setting) need the `report.edit_locked` permission.
 - A half-filled form survives a refresh or a dropped connection (kept in the browser until saved).
+- The form follows the order of the paper report. All totals are calculated.
+- **Trips and tonnage by shift:** day and night totals on the report. If they differ from the sum of the lines, the report says so; it does not block saving.
+- **Diesel with no machine** (welding, a generator not in the register): a line with a purpose instead of a vehicle.
+- **Meter readings:** SMR is the start reading, CMR the closing one, in hours or km by machine type. The start is filled from that machine's last closing; a gap or a backwards reading is flagged. Where no start reading exists, hours or km may be typed and the line is marked "typed".
+- **Drilling:** holes and depth per hole in feet; total feet is calculated.
+
+### 5.3a Tracking and checking
+- A report is **Draft**, **Submitted** (by the site) or **Verified** (by the office).
+- The office sees which sites have not submitted, and a queue of reports to check with their flags.
+- Changing a submitted report asks for a reason. Changing a verified one also needs the `report.edit_verified` permission and returns it to Submitted.
+- Every report shows its history: who, when, the old value and the new one.
 
 ### 5.4 Ledger and reports
 Stock ledger by site and date range; daily report print view; Excel export of both. Text in exports can never run as a formula.
 
 ### 5.5 Plant and machinery
-Asset register (type, make, model, registration, chassis, engine, year, owner, site, status, idle/breakdown reason) with real date fields for insurance, fitness, tax, permit and pollution. Add, edit, retire. CSV import with a preview before anything is written. Expiring and expired documents list (30 days ahead, admin setting).
+Asset register (type, make, model, registration, chassis, engine, year, owner, site, status, idle/breakdown reason) with real date fields for insurance, fitness, tax, permit and pollution. Add, edit, retire. Excel or CSV import of the existing plant register, with a preview that lists every row it cannot read (unknown dates, repeated or missing serial numbers, unknown site) before anything is written. A machine can be transferred between sites with its history kept, and marked sold. Expiring and expired documents list (30 days ahead, admin setting).
 
 ### 5.6 Admin panel
 - Users, roles and permissions, sites.
@@ -171,7 +186,9 @@ v1 is done when: an administrator creates a site and a site manager; the manager
 | Server (VM) and domain name | M5 |
 | S3-compatible bucket and a key limited to it | M6 |
 | Google Cloud OAuth client for Drive | M6 |
-| Plant register file, if the existing list should be imported | M3 |
+| Confirmation of the current plant register and site list (spellings, sites with no machines listed) | M3 |
+
+**Suggested, not in scope until you say so:** attach a photo of the signed paper report to its daily report, as evidence for the office check.
 
 ## 11. Defaults chosen for you (change before freeze if wrong)
 Lock period 3 days; expiry warning 30 days; backup 02:00 IST with 30 daily and 12 monthly kept; two-step sign-in required, trusted device 30 days; delivery lead time 2 days; unusual-use threshold 30%; time zone Asia/Kolkata; units litres and tonnes; English only; repository and product name `msr-diesel-ops` / "MSR Diesel Operations".

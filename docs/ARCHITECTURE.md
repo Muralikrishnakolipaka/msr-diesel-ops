@@ -42,7 +42,7 @@ Features: `identity`, `sites`, `operations` (reports, ledger), `assets`, `fields
 4. Page re-reads and shows the saved figures.
 
 ## Stack
-Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design tokens from the theme; Zod; Prisma with MySQL; Better Auth (mobile number sign-in and TOTP two-factor); GSAP for landing motion, CSS for app motion; Vitest and Playwright; Pino logs; Docker Compose. Exact versions are pinned by the lockfile at M0, using current stable releases.
+Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design tokens from the theme; Zod; Prisma with MySQL; Better Auth (mobile number sign-in and TOTP two-factor); CSS for motion; Vitest and Playwright; Pino logs; Docker Compose. Exact versions are pinned by the lockfile at M0, using current stable releases.
 
 ## Performance
 Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; chart queries aggregate in the database, capped at 366 days of daily points and 1,000 rows, with a query timeout; static assets cached by hash; fonts self-hosted.

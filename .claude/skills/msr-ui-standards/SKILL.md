@@ -1,0 +1,21 @@
+---
+name: msr-ui-standards
+description: Use when building or changing any screen, component or style in this repo. Theme, usability, motion and responsive rules.
+---
+# Screen standards
+
+Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Colours only through the CSS tokens in `src/app/globals.css`; light and dark both. Urbanist, tabular figures.
+
+**Usability**
+- Show the result before saving (balance updates as you type).
+- Never ask for what the system knows.
+- A wrong action is hard, a right one reversible: soft delete with a reason.
+- An error sits next to its field, says how to fix it and keeps what was typed.
+- Plain words: "Diesel in", "Used", "Left in tank".
+- Every control has a visible label, a 44px touch target, keyboard access and visible focus.
+
+**Layout**: check 360, 768 and 1280px. Entry screens are designed for a phone first.
+
+**Motion**: only to show a change of state or bring content in once. Transform and opacity, under 400ms in the app. Honour `prefers-reduced-motion`; nothing may be hidden if script fails.
+
+**Public pages** also avoid eyebrow labels, monospace, numbered sections, thin rules, gradients, glass and icon-card rows. Credit every picture in the footer.

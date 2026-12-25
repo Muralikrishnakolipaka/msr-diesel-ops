@@ -6,12 +6,13 @@
 Landing page, sign-in, health check. Everything else needs a session. MySQL and the worker are not published.
 
 ## Permissions
-`report.view`, `report.create`, `report.edit`, `report.edit_locked`, `report.delete`, `report.export`, `stock.adjust`, `asset.view`, `asset.manage`, `dashboard.view`, `chart.manage`, `user.manage`, `role.manage`, `site.manage`, `list.manage`, `field.manage`, `setting.manage`, `backup.run`, `backup.manage`, `audit.view`.
+`report.view`, `report.create`, `report.edit`, `report.edit_locked`, `report.verify`, `report.edit_verified`, `report.delete`, `report.export`, `stock.adjust`, `asset.view`, `asset.manage`, `dashboard.view`, `chart.manage`, `user.manage`, `role.manage`, `site.manage`, `list.manage`, `field.manage`, `setting.manage`, `backup.run`, `backup.manage`, `audit.view`.
 
 | Seeded role | Permissions |
 |---|---|
 | Administrator | all; the last active administrator cannot be removed or demoted |
 | Site manager | report view, create, edit, export; asset view; dashboard view |
+| Office checker | all sites; report view, verify, edit, export; asset view; dashboard view |
 | Viewer | report view, export; asset view; dashboard view |
 
 A user can never grant a permission they do not hold.
