@@ -22,7 +22,7 @@ export function ImportForm() {
       try {
         setState(await runImport(commit, data));
       } catch {
-        setState({ error: "Could not reach the server. Try again." });
+        setState({ error: "The server did not answer as expected. Check your connection, wait half a minute and try again." });
       }
     });
   };

@@ -7,6 +7,29 @@ log_format json escape=json '{"time":"$time_iso8601","id":"$request_id","ip":"$r
                             '"method":"$request_method","path":"$uri","status":$status,'
                             '"bytes":$body_bytes_sent,"seconds":$request_time}';
 
+# Limits per client address. They stop one machine, or a handful, from tying up the server or guessing
+# passwords quickly. They cannot absorb a large flood: that needs the hosting provider or a CDN in front.
+# Generous on purpose, because everyone in one office arrives from the same address.
+map $request_method $posting {
+    default "";
+    POST    $binary_remote_addr;
+}
+limit_req_zone $binary_remote_addr zone=requests:10m rate=20r/s;
+# Every change and every sign-in is a POST, whatever address it is sent to.
+limit_req_zone $posting zone=posts:10m rate=2r/s;
+limit_conn_zone $binary_remote_addr zone=connections:10m;
+limit_req zone=requests burst=100 nodelay;
+limit_req zone=posts burst=20 nodelay;
+limit_conn connections 100;
+limit_req_status 429;
+limit_conn_status 429;
+
+# Cut off clients that send or read too slowly.
+client_header_timeout 10s;
+client_body_timeout 15s;
+send_timeout 30s;
+reset_timedout_connection on;
+
 # Anything that is not asking for this domain by name is turned away.
 server {
     listen 80 default_server;
@@ -46,26 +69,51 @@ server {
     ssl_session_timeout 1d;
     ssl_session_tickets off;
 
-    # Room for the register import.
-    client_max_body_size 7m;
+    keepalive_timeout 30s;
+
+    # The largest ordinary upload is the 1 MB logo.
+    client_max_body_size 2m;
 
     gzip on;
     gzip_vary on;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
-    location / {
-        # Looked up again every few seconds, so a rebuilt app container is found.
-        resolver 127.0.0.11 valid=10s;
-        set $app http://web:3000;
-        proxy_pass $app;
+    # Looked up again every few seconds, so a rebuilt app container is found.
+    resolver 127.0.0.11 valid=10s;
+    set $app http://web:3000;
 
-        proxy_http_version 1.1;
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Proto https;
-        # Replaced, never appended: the sign-in limit trusts this address.
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Request-Id $request_id;
-        proxy_buffer_size 16k;
-        proxy_buffers 8 16k;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    # Replaced, never appended: the sign-in limit trusts this address.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
+    proxy_connect_timeout 5s;
+    # Longer than the longest import.
+    proxy_read_timeout 90s;
+
+    # Pages for failures nginx answers itself. The app's own error pages pass through untouched.
+    error_page 413 /_errors/413.html;
+    error_page 429 /_errors/429.html;
+    error_page 502 503 504 /_errors/unavailable.html;
+    location ^~ /_errors/ {
+        internal;
+        alias /etc/nginx/errors/;
+        # The request that was too large is still attached; refusing it again would lose this page.
+        client_max_body_size 0;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control no-store always;
+        add_header Retry-After 30 always;
+    }
+
+    location / {
+        proxy_pass $app;
+    }
+    # Room for the register import, and nowhere else.
+    location = /assets/import {
+        client_max_body_size 7m;
+        proxy_pass $app;
     }
 }

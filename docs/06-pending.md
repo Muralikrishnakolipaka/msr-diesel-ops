@@ -11,6 +11,8 @@ As of 25 December 2026. Tick or delete a line when it is done.
 
 ## To do, in order
 - [x] **Commit the Backups screen** (`src/app/(app)/backups/`). The `backups/` line in `.gitignore` kept it out of the repository, so a server built from git has no Backups page
+- [ ] Connect Grafana and add alerts (`runbooks/observability.md`)
+- [ ] Turn on the hosting provider's DDoS protection, or put a CDN in front
 - [ ] Deploy to the server and issue the Let's Encrypt certificate (README)
 - [ ] Set up backups and restore one (`runbooks/backups.md`). No real data before this
 - [ ] Load the machine register into the live system (README). Tried on a developer machine: 241 machines

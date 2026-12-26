@@ -185,6 +185,17 @@ Daily and on demand, encrypted, to S3-compatible storage and/or Google Drive. Se
 [docs/runbooks/backups.md](docs/runbooks/backups.md). Make the encryption key on your own computer and keep it
 off the server; without it no backup can be read.
 
+## Monitoring and limits
+The app can send traces, metrics and logs to Grafana with OpenTelemetry. It is off until you add an endpoint: [how to connect it](docs/runbooks/observability.md).
+
+On a server, nginx refuses one address that sends requests too fast ("Too many requests"). An unexpected failure shows a reference; search the logs for it:
+
+```bash
+docker compose logs web | grep <reference>
+```
+
+On a server, add `--env-file .env.production -f compose.prod.yaml` after `docker compose`.
+
 ## Everyday commands
 
 On the server, define this once per session:

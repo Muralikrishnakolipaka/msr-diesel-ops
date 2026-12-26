@@ -1,7 +1,9 @@
 import writeExcelFile from "write-excel-file/node";
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { Refused } from "@/features/identity/domain/access";
 import type { Cell } from "@/features/operations/application/export";
+import { unexpected } from "./unexpected";
 
 /** Runs an export and answers with the file, or with the reason it was refused. */
 export async function excelResponse(build: () => Promise<{ rows: Cell[][]; filename: string }>) {
@@ -16,7 +18,9 @@ export async function excelResponse(build: () => Promise<{ rows: Cell[][]; filen
       },
     });
   } catch (error) {
-    if (error instanceof Refused || error instanceof z.ZodError) return new Response(error.message, { status: 403 });
-    throw error;
+    if (error instanceof Refused) return new Response(error.message, { status: 403 });
+    if (error instanceof z.ZodError) return new Response(error.issues[0]?.message ?? "Check the request.", { status: 400 });
+    unstable_rethrow(error);
+    return new Response(unexpected(error), { status: 500 });
   }
 }

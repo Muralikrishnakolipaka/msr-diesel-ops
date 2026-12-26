@@ -52,13 +52,17 @@ services:
       BETTER_AUTH_URL: http://192.168.1.19:${WEB_PORT:-3000}
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?run ./scripts/dev.sh}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
       BACKUP_ALLOW_LOCAL_STORAGE: ${BACKUP_ALLOW_LOCAL_STORAGE:-}
     ports:
       - "0.0.0.0:${WEB_PORT:-3000}:3000"
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sign-in').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
       retries: 40
 
@@ -70,6 +74,10 @@ services:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?run ./scripts/dev.sh}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
       BACKUP_ALLOW_LOCAL_STORAGE: ${BACKUP_ALLOW_LOCAL_STORAGE:-}
     depends_on:
       setup: { condition: service_completed_successfully }

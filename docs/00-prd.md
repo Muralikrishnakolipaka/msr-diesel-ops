@@ -143,6 +143,9 @@ Each forecast shows its method and, once there is history, how far off it was ov
 - History with size, duration, destination and result; a visible warning when the last good backup is older than 26 hours or has failed.
 - Restore is a command-line runbook, deliberately not a button.
 
+### 5.10 Telemetry and protection (owner, 26 December 2026)
+Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits. Every error explained on screen. Acceptance: `specs/m7-observability-hardening.md`.
+
 ## 6. Not in v1
 | Cut | Reconsider when |
 |---|---|

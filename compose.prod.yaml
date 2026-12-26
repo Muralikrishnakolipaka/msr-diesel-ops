@@ -48,6 +48,10 @@ services:
       BETTER_AUTH_URL: ${PUBLIC_URL:-https://${DOMAIN:?}}
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
     cap_drop: [ALL]
     depends_on:
       setup: { condition: service_completed_successfully }
@@ -64,6 +68,10 @@ services:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
     cap_drop: [ALL]
     depends_on:
       setup: { condition: service_completed_successfully }
@@ -89,6 +97,7 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./deploy/nginx/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/nginx/errors:/etc/nginx/errors:ro
       - ./deploy/nginx/certificates.sh:/docker-entrypoint.d/40-certificates.sh:ro
       - certificates:/etc/letsencrypt:ro
       - acme-challenge:/var/www/certbot:ro

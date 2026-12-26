@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { listActivity } from "@/features/audit/application/log";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
-import { isLockedOut, MAX_ADDRESS_FAILURES, recordFailedSignIn } from "@/features/identity/application/sign-in-limit";
+import { isLockedOut, MAX_ADDRESS_FAILURES, MAX_FAILURES, recordFailedSignIn, recordWrongPassword, tooManyWrongPasswords } from "@/features/identity/application/sign-in-limit";
 import { skipTwoStep } from "@/features/identity/application/two-step";
 import { saveReport } from "@/features/operations/application/reports";
 import { addDays, today } from "@/features/operations/domain/report";
@@ -71,6 +71,14 @@ describe.skipIf(!url)("settings and activity", () => {
     for (let i = 0; i < MAX_ADDRESS_FAILURES; i++) await recordFailedSignIn(db, `+9190000001${String(i).padStart(2, "0")}`, "203.0.113.9");
     expect(await isLockedOut(db, "+919000000199", "203.0.113.9")).toBe(true);
     expect(await isLockedOut(db, "+919000000199", "203.0.113.10")).toBe(false);
+  });
+
+  it("stops a session that keeps guessing the current password, and nobody else's", async () => {
+    for (let i = 0; i < MAX_FAILURES - 1; i++) await recordWrongPassword(db, { userId: "g", userName: "G" });
+    expect(await tooManyWrongPasswords(db, "g")).toBe(false);
+    await recordWrongPassword(db, { userId: "g", userName: "G" });
+    expect(await tooManyWrongPasswords(db, "g")).toBe(true);
+    expect(await tooManyWrongPasswords(db, "h")).toBe(false);
   });
 });
 
