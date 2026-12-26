@@ -10,6 +10,9 @@ import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/per
 import { connect } from "../src/infrastructure/connect";
 import { requireEnv } from "../src/infrastructure/env";
 
+/** What scripts/setup-env.mjs writes. */
+const PLACEHOLDER_MOBILE = "9000000001";
+
 const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
 try {
   for (const [name, permissions] of Object.entries(SEEDED_ROLES)) {
@@ -51,6 +54,15 @@ try {
     await db.account.create({ data: { id: randomUUID(), userId: id, accountId: id, providerId: "credential", password } });
     await record(db, { actor: { userId: null, userName: "Setup" }, action: "user.created", subjectType: "user", subjectId: id });
     console.log("Created the first administrator.");
+  }
+
+  // .env starts with a made-up number. Until that account has been used, a number put there later replaces it.
+  const mobile = normalizeMobile(process.env.ADMIN_MOBILE ?? "");
+  const unused = await db.user.findFirst({ where: { phoneNumber: normalizeMobile(PLACEHOLDER_MOBILE)!, mustChangePassword: true } });
+  if (mobile && unused && unused.phoneNumber !== mobile && (await db.user.count()) === 1) {
+    await db.user.update({ where: { id: unused.id }, data: { phoneNumber: mobile, email: placeholderEmail(mobile) } });
+    await record(db, { actor: { userId: null, userName: "Setup" }, action: "user.updated", subjectType: "user", subjectId: unused.id });
+    console.log("Changed the first administrator's number to ADMIN_MOBILE.");
   }
 } finally {
   await db.$disconnect();
