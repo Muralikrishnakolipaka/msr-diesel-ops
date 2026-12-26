@@ -7,10 +7,10 @@ Private repository (see [docs/adr/0004-theme-and-licence.md](docs/adr/0004-theme
 
 > **Do not enter real data on a server until one backup has been made and restored** ([backups](docs/runbooks/backups.md)).
 
-- [Run it on your computer](#run-it-on-your-computer)
-- [Deploy to a cloud server](#deploy-to-a-cloud-server)
+- [Set up on your computer](#set-up-on-your-computer)
+- [Set up on a cloud server](#set-up-on-a-cloud-server)
+- [Administrator accounts](#administrator-accounts)
 - [Try the production setup on your computer](#try-the-production-setup-on-your-computer)
-- [The first administrator](#the-first-administrator)
 - [Add sites and people](#add-sites-and-people)
 - [Load your Excel register](#load-your-excel-register)
 - [Backups](#backups)
@@ -18,22 +18,40 @@ Private repository (see [docs/adr/0004-theme-and-licence.md](docs/adr/0004-theme
 - [If something goes wrong](#if-something-goes-wrong)
 - [Project documents](#project-documents)
 
-Everything runs in Docker (Docker Desktop, or Docker Engine with the Compose plugin). Nothing else is installed:
-no Node, no MySQL.
+Everything runs in Docker. Nothing else is installed: no Node, no MySQL. **No account exists until you create
+one**, and there are no default numbers or passwords.
 
-## Run it on your computer
+## Set up on your computer
+
+**1. Install** [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS or Windows) or Docker Engine
+with the Compose plugin (Linux), and Git. Start Docker. On Windows, run the commands in a WSL terminal.
+
+**2. Get the code.** The repository is private, so sign in to GitHub when asked.
+
+```bash
+git clone https://github.com/prasannaravva/msr-diesel-ops.git
+cd msr-diesel-ops
+```
+
+**3. Start the app.**
 
 ```bash
 ./scripts/dev.sh
 ```
 
-The first run takes a few minutes. It writes `.env` with random passwords, creates the database and the first
-administrator, and starts the app at **http://localhost:3000**. The sign-in is `ADMIN_MOBILE` and `ADMIN_PASSWORD`
-from `.env`.
+The first run takes a few minutes. It writes `.env` with random passwords, creates the database and roles, and
+starts the app at **http://localhost:3000**.
 
-`.env` starts with the made-up number `9000000001`. To sign in with your own, change `ADMIN_MOBILE` and run
-`./scripts/dev.sh` again. This works until the first sign-in; after that, add people on the **Users** screen.
-Use `localhost` or `127.0.0.1` in the address bar.
+**4. Create your administrator account.**
+
+```bash
+./scripts/admin.sh create
+```
+
+It asks for your mobile number, your name and a password (typed hidden, at least 10 characters).
+
+**5. Sign in** at http://localhost:3000. Set up two-step sign-in with an authenticator app (Google Authenticator,
+Microsoft Authenticator and the like) and keep the backup codes, or press **Skip for 15 days** the first time.
 
 | To | Run |
 |---|---|
@@ -44,7 +62,9 @@ Use `localhost` or `127.0.0.1` in the address bar.
 | Stop (keeps the data) | `docker compose down` |
 | **Delete the local database** and start empty | `docker compose down -v` |
 
-## Deploy to a cloud server
+Only one copy can use port 3000 at a time. Each folder you clone has its own database.
+
+## Set up on a cloud server
 
 Works on any provider that gives you a Linux virtual machine (AWS Lightsail or EC2, DigitalOcean, Azure, Hetzner
 and others). nginx serves HTTPS, openssl makes a temporary certificate, and certbot gets the real one from
@@ -57,37 +77,41 @@ Let's Encrypt and renews it.
   (Set this at the provider. `ufw` on the server does not block ports that Docker publishes.)
 - An email address for certificate warnings.
 
-### 2. Prepare the server
-Install Docker Engine and the Compose plugin ([official steps](https://docs.docker.com/engine/install/ubuntu/)),
-then clone this repository with a read-only deploy key.
-
-### 3. Write the settings
-In the repository folder on the server:
+### 2. Install Docker and get the code
+Connect with SSH. Install Docker Engine and the Compose plugin
+([official steps](https://docs.docker.com/engine/install/ubuntu/)), and let your user run it:
 
 ```bash
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app node:24-slim node scripts/setup-env.mjs production
+sudo usermod -aG docker "$USER"
 ```
 
-Open `.env.production` and set:
+Sign out and in again. Then make a key for the server to read the repository:
 
-| Setting | Value |
-|---|---|
-| `DOMAIN` | `diesel.example.com` (no `https://`) |
-| `LETSENCRYPT_EMAIL` | your email address |
-| `ADMIN_MOBILE` | the first administrator's 10-digit mobile number |
-| `ADMIN_NAME` | their name |
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" && cat ~/.ssh/id_ed25519.pub
+```
 
-Keep a copy of this file somewhere safe, off the server. Without `BETTER_AUTH_SECRET` every authenticator set-up
+Add the printed line on GitHub under the repository's **Settings → Deploy keys**, without write access. Then:
+
+```bash
+git clone git@github.com:prasannaravva/msr-diesel-ops.git
+cd msr-diesel-ops
+```
+
+### 3. Deploy
+With your own domain and email:
+
+```bash
+DOMAIN=diesel.example.com LETSENCRYPT_EMAIL=you@example.com ./scripts/deploy.sh
+```
+
+It writes `.env.production` with random passwords, builds, creates the database and roles, and starts everything.
+It asks no questions and creates no accounts. The browser warns about the temporary certificate; that is expected.
+
+**Copy `.env.production` somewhere safe, off the server.** Without `BETTER_AUTH_SECRET` every authenticator set-up
 is unreadable; without `BACKUP_SECRET_KEY` the storage passwords must be entered again.
 
-### 4. Start
-```bash
-docker compose --env-file .env.production -f compose.prod.yaml up -d --build
-```
-
-The site now answers on HTTPS with a temporary certificate, so the browser warns. That is expected.
-
-### 5. Get the real certificate
+### 4. Get the real certificate
 Running this accepts [Let's Encrypt's terms](https://letsencrypt.org/repository/). Try a practice run first,
 because failed real attempts are rate limited:
 
@@ -103,42 +127,47 @@ The script then prints a command that removes the practice certificate. Run it, 
 
 `https://diesel.example.com` now opens without a warning. Renewal is automatic.
 
-### 6. Finish
-Sign in ([the first administrator](#the-first-administrator)), then set up [backups](#backups).
+### 5. Create the administrator
+```bash
+./scripts/admin.sh --production create
+```
+
+Sign in, set up two-step sign-in, then set up [backups](#backups).
 
 The nginx settings are in [deploy/nginx/nginx.conf.template](deploy/nginx/nginx.conf.template). The domain is
 filled in from `DOMAIN`, so the file needs no editing. Updating, rolling back and certificate problems:
 [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+
+## Administrator accounts
+
+Run these on the machine where the app is installed. On a server, add `--production` before the word.
+
+| To | Run |
+|---|---|
+| Create a super administrator | `./scripts/admin.sh create` |
+| Change a password (forgotten, or locked out) | `./scripts/admin.sh password` |
+| Remove two-step sign-in (lost or new phone) | `./scripts/admin.sh two-step` |
+
+Each asks for the mobile number. Changing a password or two-step sign-in signs that person out, and both work for
+any account. A super administrator has the **Administrator** role: every permission and every site. Create a
+second one, so that one lost phone does not lock everyone out.
+
+Everyone else is added in the app, with the role you choose ([below](#add-sites-and-people)).
 
 ## Try the production setup on your computer
 
 The same containers as the server, at `https://localhost`, with the temporary certificate:
 
 ```bash
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app node:24-slim node scripts/setup-env.mjs production
+DOMAIN=localhost LETSENCRYPT_EMAIL=you@example.com ./scripts/deploy.sh
 ```
 
-Set `DOMAIN=localhost` in `.env.production`, then:
-
 ```bash
-docker compose --env-file .env.production -f compose.prod.yaml up -d --build
+./scripts/admin.sh --production create
 ```
 
 Accept the browser warning. It needs ports 80 and 443 free, and has its own database, separate from the one
 `dev.sh` uses. Do not run `issue-certificate.sh` here.
-
-## The first administrator
-
-Created automatically the first time the system starts, from `ADMIN_MOBILE`, `ADMIN_NAME` and `ADMIN_PASSWORD`
-in the settings file (`.env` locally, `.env.production` on a server). Change those **before** the first start;
-afterwards they are ignored.
-
-1. Open the site and sign in with that mobile number and password.
-2. Choose a new password (at least 10 characters).
-3. Set up two-step sign-in with an authenticator app (Google Authenticator, Microsoft Authenticator and the like),
-   and keep the backup codes. You can press **Skip for 15 days** the first time.
-
-Add a second administrator soon, so that one lost phone does not lock everyone out.
 
 ## Add sites and people
 
@@ -202,7 +231,7 @@ dc() { docker compose --env-file .env.production -f compose.prod.yaml "$@"; }
 | Is it up? | open `https://<domain>/health` |
 | Status | `dc ps` |
 | Errors | `dc logs web --since 1h` |
-| Update to the latest code | `git pull` then `dc up -d --build` |
+| Update to the latest code | `git pull` then `./scripts/deploy.sh` |
 | Restart | `dc restart` |
 | Stop (keeps the data) | `dc down` |
 
@@ -212,10 +241,10 @@ dc() { docker compose --env-file .env.production -f compose.prod.yaml "$@"; }
 
 | Problem | What to do |
 |---|---|
-| The only administrator cannot sign in (server) | `dc run --rm --no-deps setup npx tsx scripts/reset-sign-in.ts <mobile>` |
-| The same, on your computer | `docker compose run --rm --no-deps setup npx tsx scripts/reset-sign-in.ts <mobile>` |
+| An administrator cannot sign in | `./scripts/admin.sh password` or `two-step` ([above](#administrator-accounts)) |
 | "Too many wrong attempts" | Wait 15 minutes, or have an administrator reset the password |
 | Browser warns about the certificate on the server | Step 5 has not succeeded: check the A record and that port 80 is open |
+| `docker-credential-osxkeychain: executable file not found` (macOS) | A leftover from another Docker app. Run `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` and try again |
 | Port 3000, 80 or 443 already in use | Stop the other program. For development: `WEB_PORT=3001 ./scripts/dev.sh` |
 
 ## Project documents

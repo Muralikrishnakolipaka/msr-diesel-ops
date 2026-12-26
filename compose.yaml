@@ -24,7 +24,7 @@ services:
       interval: 3s
       retries: 60
 
-  # Runs once: schema, table grants, first roles and administrator.
+  # Runs once: schema, table grants, first roles.
   setup:
     <<: *app
     command: sh scripts/db-setup.sh
@@ -37,9 +37,6 @@ services:
     environment:
       MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr
       TEST_MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr_test
-      ADMIN_MOBILE: ${ADMIN_MOBILE}
-      ADMIN_NAME: ${ADMIN_NAME}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     depends_on:
       mysql: { condition: service_healthy }
 
