@@ -8,8 +8,7 @@
 | Errors | `dc logs web --since 1h` (one JSON line per error, with the request id nginx logged) |
 | Who did what | Activity screen in the app |
 | A person forgot their password or lost their phone | Users screen: reset |
-| Create the first administrator | `./scripts/admin.sh --production create` |
-| The last administrator is locked out | `./scripts/admin.sh --production password`, or `two-step` for a lost phone |
+| The last administrator is locked out | `dc run --rm --no-deps setup npx tsx scripts/reset-sign-in.ts <mobile>`; hand over the temporary password, which must be changed at sign-in |
 | Remove log entries older than 2 years | `dc run --rm --no-deps setup npx tsx scripts/purge-activity.ts`; schedule monthly with cron |
 | Certificate | Renews by itself. To check: `dc logs certbot`, or `dc run --rm --no-deps --entrypoint certbot certbot certificates` |
 | Disk filling | `df -h`, then `docker image prune` (never `down -v`: it deletes the database) |

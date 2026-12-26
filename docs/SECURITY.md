@@ -15,8 +15,6 @@ Landing page, sign-in, health check. Everything else needs a session. MySQL and 
 | Office checker | all sites; report view, verify, edit, export; asset view; dashboard view |
 | Viewer | report view, export; asset view; dashboard view |
 
-**Accounts from the server console.** Setup creates none. `scripts/admin.sh` creates a super administrator, sets a password or removes two-step sign-in. It has no permission check: whoever can run Docker on the server already controls the database. Each use is written to the activity log, and nothing in it is reachable from the web.
-
 A user can never grant a permission they do not hold.
 
 ## Controls

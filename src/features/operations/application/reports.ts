@@ -122,7 +122,7 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     lastClose: Object.fromEntries(lastClose),
     machines: (
       await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })
-    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration, label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
+    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration ?? "", label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
     fields: await listFields(db),
     flags: report ? flags(report.lines, report, lastClose) : [],
     locked: isLocked(date, today(), (await getSettings(db)).lockDays) && !actor.permissions.has("report.edit_locked"),

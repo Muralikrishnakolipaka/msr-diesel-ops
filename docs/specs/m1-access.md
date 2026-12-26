@@ -1,6 +1,6 @@
 # M1: sign-in, roles and sites
 
-- [x] Setup creates no account; the first administrator is made with `scripts/admin.sh create`
+- [x] The first administrator is created on an empty system and must change the password
 - [x] Two-step set-up is required before any signed-in page; backup codes are shown once
 - [x] Signing in again gives no session until the code is entered
 - [x] An administrator adds a site and a site manager; the manager sees only that site

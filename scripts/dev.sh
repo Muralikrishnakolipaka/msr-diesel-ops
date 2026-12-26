@@ -12,4 +12,4 @@ docker compose rm --stop --force --volumes setup web worker >/dev/null
 docker compose up --build --detach --wait web worker
 # Earlier builds of this project's image only.
 docker image prune --force --filter label=com.docker.compose.project=msr-diesel-ops >/dev/null
-echo "Open http://localhost:3000. No accounts are created: ./scripts/admin.sh create"
+echo "Open http://localhost:3000. First sign-in: ADMIN_MOBILE and ADMIN_PASSWORD in .env."

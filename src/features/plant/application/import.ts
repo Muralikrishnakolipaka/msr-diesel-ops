@@ -51,7 +51,11 @@ export async function importRegister(db: PrismaClient, actor: AccessScope, book:
       const sites = await tx.site.findMany();
       const items = await tx.listItem.findMany({ where: { listKey: { in: [VEHICLE_TYPES, STATUSES] } } });
       const stored = await tx.asset.findMany({ include: { type: true } });
-      const known = new Set(stored.map((a) => fingerprint({ ...a, type: a.type?.label ?? "" })));
+      const known = new Set(
+        stored
+          .map((a) => fingerprint({ ...a, type: a.type?.label ?? "" }))
+          .filter((key): key is string => key !== null),
+      );
 
       const siteOf = (name: string) => sites.find((s) => same(s.name, name));
       const itemOf = (key: string, label: string) => items.find((i) => i.listKey === key && same(i.label, label));
@@ -66,7 +70,8 @@ export async function importRegister(db: PrismaClient, actor: AccessScope, book:
         if (row.site && !siteOf(row.site) && !options.createSites) problems.push(`Unknown site "${row.site}".`);
         if (row.status && !itemOf(STATUSES, row.status)) problems.push(`Unknown status "${row.status}".`);
         const checked = { ...row, problems };
-        if (known.has(fingerprint(row))) present.push(checked);
+        const key = fingerprint(row);
+        if (key !== null && known.has(key)) present.push(checked);
         else if (problems.length && !options.withProblems) skipped.push(checked);
         else ready.push(checked);
       }

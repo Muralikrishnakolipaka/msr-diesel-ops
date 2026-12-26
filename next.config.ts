@@ -10,9 +10,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: ["192.168.1.19"],
   output: "standalone",
-  // Without this, `next dev` sends no scripts to 127.0.0.1 and signing in only reloads the page.
-  allowedDevOrigins: ["127.0.0.1"],
   // Room for the register import; every other form is far smaller.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   turbopack: {
