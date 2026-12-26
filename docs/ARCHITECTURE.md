@@ -53,5 +53,8 @@ Next.js (App Router) and TypeScript strict; React; Tailwind CSS with design toke
 ## Performance
 Server-rendered pages; lists paginated (25); indexes listed in `DATABASE.md`; analytics reads are limited to the viewer's sites and at most 366 days, then summed in the domain layer (measured in `runbooks/load-check.md`); static assets cached by hash; fonts self-hosted.
 
+## Telemetry and errors
+`src/infrastructure/telemetry` starts OpenTelemetry from `instrumentation.ts` and the worker, only when an endpoint is set. Use `log()` and `count()` from there, not `console`. Unexpected failures in actions and downloads become a sentence with a reference that is also logged (`src/app/unexpected.ts`). nginx answers its own failures from `deploy/nginx/errors`.
+
 ## Operations
 `/health` (app and database); nginx JSON access logs with a request id, and one JSON line per server error; database migrations run as a separate step before the app starts. Backup history, age and failures show in the admin panel. See `runbooks/`.

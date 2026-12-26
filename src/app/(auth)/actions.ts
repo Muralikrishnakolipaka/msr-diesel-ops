@@ -5,31 +5,41 @@ import { redirect } from "next/navigation";
 import { isAPIError } from "better-auth/api";
 import { toDataURL } from "qrcode";
 import { record } from "@/features/audit/application/record";
-import { isLockedOut, recordFailedSignIn } from "@/features/identity/application/sign-in-limit";
+import { isLockedOut, recordFailedSignIn, recordWrongPassword, tooManyWrongPasswords } from "@/features/identity/application/sign-in-limit";
 import * as twoStep from "@/features/identity/application/two-step";
 import { canSkipTwoStep, twoStepRequiredNow } from "@/features/identity/domain/two-step";
 import { normalizeMobile, PASSWORD_MIN_LENGTH } from "@/features/identity/domain/credentials";
 import { auth } from "@/infrastructure/auth";
 import { db } from "@/infrastructure/db";
+import { count } from "@/infrastructure/telemetry/metrics";
 import { checked, text, type FormState } from "../form-state";
 import { currentUser } from "../session";
 
 const WRONG_SIGN_IN = "That mobile number and password do not match an active account.";
 const LOCKED = "Too many wrong attempts. Wait 15 minutes, or ask an administrator to reset your password.";
 
+const TOO_MANY_PASSWORDS = "Too many wrong passwords. Wait 15 minutes, then try again.";
+
 /** Set by nginx in production, which discards whatever the browser sent. */
 async function clientAddress() {
   return (await headers()).get("x-forwarded-for")?.split(",")[0].trim().slice(0, 64) || undefined;
 }
 
-const signedIn = (user: { id: string; name: string }) =>
-  record(db(), { actor: { userId: user.id, userName: user.name }, action: "sign_in.succeeded", subjectType: "user", subjectId: user.id });
+const signIns = (result: "succeeded" | "failed" | "locked") => count("msr.sign_in", { result });
+
+const signedIn = (user: { id: string; name: string }) => (
+  signIns("succeeded"),
+  record(db(), { actor: { userId: user.id, userName: user.name }, action: "sign_in.succeeded", subjectType: "user", subjectId: user.id })
+);
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const mobile = normalizeMobile(text(form, "mobile"));
   if (!mobile) return { error: "Enter your 10-digit mobile number." };
   const address = await clientAddress();
-  if (await isLockedOut(db(), mobile, address)) return { error: LOCKED };
+  if (await isLockedOut(db(), mobile, address)) {
+    signIns("locked");
+    return { error: LOCKED };
+  }
 
   let needsCode: boolean;
   try {
@@ -42,6 +52,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   } catch (error) {
     if (!isAPIError(error)) throw error;
     await recordFailedSignIn(db(), mobile, address);
+    signIns("failed");
     return { error: WRONG_SIGN_IN };
   }
   redirect(needsCode ? "/two-step" : "/home");
@@ -58,6 +69,12 @@ export async function confirmCode(_: FormState, form: FormData): Promise<FormSta
     if (result.user) await signedIn(result.user);
   } catch (error) {
     if (!isAPIError(error)) throw error;
+    // Better Auth locks an account after repeated wrong codes, and says so with 429.
+    if (error.statusCode === 429) {
+      signIns("locked");
+      return { error: LOCKED };
+    }
+    signIns("failed");
     const nobody = { userId: null, userName: "Not signed in" };
     await record(db(), { actor: nobody, action: "sign_in.code_failed", subjectType: "address", subjectId: (await clientAddress()) ?? "unknown" });
     return { error: "That code was not accepted. Check the time on your phone, or sign in again." };
@@ -73,13 +90,15 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   if (newPassword === currentPassword) return { error: "Choose a password different from the current one." };
   if (newPassword !== text(form, "repeat")) return { error: "The two new passwords do not match." };
 
+  const { userId, userName } = user.scope;
+  if (await tooManyWrongPasswords(db(), userId)) return { error: TOO_MANY_PASSWORDS };
   try {
     await auth().api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers: await headers() });
   } catch (error) {
     if (!isAPIError(error)) throw error;
+    await recordWrongPassword(db(), { userId, userName });
     return { error: "The current password was not accepted." };
   }
-  const { userId, userName } = user.scope;
   await db().user.update({ where: { id: userId }, data: { mustChangePassword: false } });
   await record(db(), { actor: { userId, userName }, action: "user.password_changed", subjectType: "user", subjectId: userId });
   redirect(twoStepRequiredNow(user) ? "/set-up-two-step" : "/home");
@@ -96,6 +115,7 @@ export async function startTwoStep(_: SetUpState, form: FormData): Promise<SetUp
   if (!user || user.mustChangePassword) redirect("/sign-in");
   // Replacing a working authenticator is an administrator's reset, not something a session can do alone.
   if (user.twoStepEnabled) redirect("/home");
+  if (await tooManyWrongPasswords(db(), user.scope.userId)) return { error: TOO_MANY_PASSWORDS };
   try {
     const setUp = await auth().api.enableTwoFactor({ body: { password: text(form, "password") }, headers: await headers() });
     if (!("totpURI" in setUp) || !setUp.totpURI) throw new Error("No authenticator address was returned.");
@@ -106,6 +126,7 @@ export async function startTwoStep(_: SetUpState, form: FormData): Promise<SetUp
     };
   } catch (error) {
     if (!isAPIError(error)) throw error;
+    await recordWrongPassword(db(), { userId: user.scope.userId, userName: user.scope.userName });
     return { error: "That password was not accepted." };
   }
 }

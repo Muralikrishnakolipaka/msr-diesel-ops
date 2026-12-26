@@ -1,5 +1,7 @@
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { Refused } from "@/features/identity/domain/access";
+import { unexpected } from "./unexpected";
 
 export interface FormState {
   error?: string;
@@ -8,7 +10,7 @@ export interface FormState {
   secret?: string;
 }
 
-/** Turns expected failures into a sentence for the form; anything else stays an error. */
+/** Turns a failure into a sentence for the form. What was not expected is logged under a reference. */
 export async function attempt(work: () => Promise<FormState>): Promise<FormState> {
   try {
     return await work();
@@ -19,8 +21,9 @@ export async function attempt(work: () => Promise<FormState>): Promise<FormState
       const line = issue?.path[0] === "lines" && typeof issue.path[1] === "number" ? `Line ${issue.path[1] + 1}: ` : "";
       return { error: line + (issue?.message ?? "Check the form.") };
     }
-    if ((error as { code?: string }).code === "P2002") return { error: "That name or code is already in use." };
-    throw error;
+    // Redirects and "not found" are thrown by Next.js and must reach it.
+    unstable_rethrow(error);
+    return { error: unexpected(error) };
   }
 }
 

@@ -25,6 +25,9 @@ A user can never grant a permission they do not hold.
 | Stolen password | Authenticator code (TOTP) required for every user after a one-time 15-day skip (ADR-0008); 10 one-time backup codes; code attempts limited |
 | Misuse of admin reset | Password and second-step resets are written to the activity log; a reset forces a new password and ends sessions |
 | Stolen session | `HttpOnly`, `Secure`, `SameSite=Lax`; 12 hour lifetime; ended on deactivation, password reset or role change |
+| Request floods from one or a few addresses | nginx: 20 requests a second (burst 100), 2 changes a second (burst 20), 100 open connections, 429 beyond; slow clients cut off; 2 MB bodies, 7 MB for the register import. A large network flood needs the hosting provider or a CDN |
+| Guessing the password from a stolen session | 5 wrong current passwords in 15 minutes per account |
+| Data leaving through telemetry | Off by default; query strings and mobile numbers removed before export (`runbooks/observability.md`) |
 | Forged requests | Origin check on every state-changing request |
 | Injection | Parameterised queries only; chart definitions are data validated against an allow-list, never SQL from the user |
 | Cross-site scripting | React escaping; no raw HTML from data; nonce-based Content-Security-Policy |

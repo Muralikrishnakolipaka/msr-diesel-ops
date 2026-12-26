@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { connectDrive, driveClient } from "@/features/backup/application/destinations";
 import { db } from "@/infrastructure/db";
 import { exchangeCode } from "@/infrastructure/storage/drive";
+import { log } from "@/infrastructure/telemetry/log";
 import { requireUser } from "../../../../session";
 import { back, redirectUri, STATE_COOKIE } from "../redirect-uri";
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
       await connectDrive(db(), scope, await exchangeCode(client, code, redirectUri()));
       result = "connected";
     } catch (error) {
-      console.error(JSON.stringify({ level: "error", message: `Drive connection failed: ${(error as Error).message}` }));
+      log("error", `Drive connection failed: ${(error as Error).message}`);
     }
   }
   const response = NextResponse.redirect(back(result));
