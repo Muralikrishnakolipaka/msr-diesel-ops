@@ -31,6 +31,10 @@ The first run takes a few minutes. It writes `.env` with random passwords, creat
 administrator, and starts the app at **http://localhost:3000**. The sign-in is `ADMIN_MOBILE` and `ADMIN_PASSWORD`
 from `.env`.
 
+`.env` starts with the made-up number `9000000001`. To sign in with your own, change `ADMIN_MOBILE` and run
+`./scripts/dev.sh` again. This works until the first sign-in; after that, add people on the **Users** screen.
+Use `localhost` or `127.0.0.1` in the address bar.
+
 | To | Run |
 |---|---|
 | Start, or apply changed code | `./scripts/dev.sh` |
