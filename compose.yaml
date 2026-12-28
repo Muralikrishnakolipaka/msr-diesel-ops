@@ -49,12 +49,13 @@ services:
     environment:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      ALLOWED_DEV_ORIGIN: ${ALLOWED_DEV_ORIGIN:-}
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?run ./scripts/dev.sh}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
       BACKUP_ALLOW_LOCAL_STORAGE: ${BACKUP_ALLOW_LOCAL_STORAGE:-}
     ports:
-      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+      - "0.0.0.0:${WEB_PORT:-3000}:3000"
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:

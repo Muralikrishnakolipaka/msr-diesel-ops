@@ -3,6 +3,7 @@ import { DOCUMENT_KEYS, DOCUMENTS, type DocumentKey } from "./expiry";
 
 /** What the figures need to know about a machine. */
 export interface RegisterAsset extends Record<DocumentKey, string | null> {
+  id: number;
   site: string;
   siteId: number | null;
   type: string;

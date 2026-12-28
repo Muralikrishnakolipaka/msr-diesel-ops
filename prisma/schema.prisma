@@ -281,7 +281,7 @@ model Asset {
   type         ListItem? @relation("AssetType", fields: [typeId], references: [id], onDelete: Restrict)
   make         String    @db.VarChar(80)
   model        String    @db.VarChar(160)
-  registration String    @db.VarChar(40)
+  registration String?   @db.VarChar(40)
   chassis      String    @db.VarChar(60)
   engine       String    @db.VarChar(60)
   year         Int?

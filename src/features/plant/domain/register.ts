@@ -65,7 +65,7 @@ export interface ImportRow {
   type: string;
   make: string;
   model: string;
-  registration: string;
+  registration: string | null;
   chassis: string;
   engine: string;
   year: number | null;
@@ -81,8 +81,11 @@ export interface ImportRow {
 }
 
 /** Two entries with the same fingerprint are the same machine entered twice. */
-export const fingerprint = (m: Pick<ImportRow, "type" | "make" | "model" | "registration" | "chassis" | "engine" | "year">) =>
-  [m.type, m.make, m.model, m.registration, m.chassis, m.engine, String(m.year ?? "")].map(serialKey).join("|");
+export const fingerprint = (m: Pick<ImportRow, "type" | "make" | "model" | "registration" | "chassis" | "engine" | "year">): string | null => {
+  const identifiers = [m.registration ?? "", m.chassis, m.engine];
+  if (!identifiers.some(hasSerial)) return null;
+  return [m.type, m.make, m.model, m.registration ?? "", m.chassis, m.engine, String(m.year ?? "")].map(serialKey).join("|");
+};
 
 export function readRegister(rows: readonly (readonly SheetCell[])[]): ImportRow[] | null {
   const header = findHeader(rows);
@@ -110,11 +113,12 @@ export function readRegister(rows: readonly (readonly SheetCell[])[]): ImportRow
     const year = /^(19|20)\d{2}$/.test(yearText) ? Number(yearText) : null;
     if (yearText && year === null && !EMPTY_WORDS.has(yearText.toLowerCase())) problems.push(`Year "${yearText}" is not a year.`);
     if (!word("type")) problems.push("No machine type.");
-    if (!hasSerial(word("registration"))) problems.push("No serial or registration number.");
+    const registrationText = word("registration", 40);
+    const registration = hasSerial(registrationText) ? registrationText : null;
 
     return [{
       row: header.index + offset + 2,
-      type: word("type", 60), make: word("make", 80), model: word("model", 160), registration: word("registration", 40),
+      type: word("type", 60), make: word("make", 80), model: word("model", 160), registration,
       chassis: word("chassis", 60), engine: word("engine", 60), year, owner: word("owner"), site: word("site", 80),
       status: word("status", 60), reason: word("reason", 300), remarks: word("remarks", 500),
       registeredOn: registered.date, taxLifetime, dates, problems,
@@ -122,8 +126,14 @@ export function readRegister(rows: readonly (readonly SheetCell[])[]): ImportRow
   });
 
   const serials = new Map<string, number>();
-  for (const r of found) if (hasSerial(r.registration)) serials.set(serialKey(r.registration), (serials.get(serialKey(r.registration)) ?? 0) + 1);
   for (const r of found) {
+    if (r.registration) {
+      const key = serialKey(r.registration);
+      serials.set(key, (serials.get(key) ?? 0) + 1);
+    }
+  }
+  for (const r of found) {
+    if (!r.registration) continue;
     const times = serials.get(serialKey(r.registration));
     if (times && times > 1) r.problems.push(`Serial or registration ${r.registration} appears ${times} times.`);
   }

@@ -26,7 +26,7 @@ function present(a: Stored) {
   return {
     ...dates,
     id: a.id, version: a.version, typeId: a.typeId, type: a.type?.label ?? "", make: a.make, model: a.model,
-    registration: a.registration, chassis: a.chassis, engine: a.engine, year: a.year, owner: a.owner,
+    registration: a.registration ?? "", chassis: a.chassis, engine: a.engine, year: a.year, owner: a.owner,
     siteId: a.siteId, site: a.site?.name ?? "", statusId: a.statusId, status: a.status?.label ?? "", statusReason: a.statusReason,
     remarks: a.remarks, registeredOn: fromDate(a.registeredOn), taxLifetime: a.taxLifetime,
     soldOn: fromDate(a.soldOn), retired: a.retiredAt !== null, custom: (a.custom ?? {}) as Record<string, string>,

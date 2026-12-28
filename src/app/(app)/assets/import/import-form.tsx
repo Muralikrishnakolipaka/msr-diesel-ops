@@ -6,10 +6,18 @@ import { runImport, type ImportState } from "./actions";
 
 export function ImportForm() {
   const form = useRef<HTMLFormElement>(null);
+  const selectedFile = useRef<File | null>(null);
   const [state, setState] = useState<ImportState>({});
   const [pending, start] = useTransition();
+
   const run = (commit: boolean) => {
     const data = new FormData(form.current!);
+
+    // Retain the originally selected file even if the file input resets.
+    if (selectedFile.current) {
+      data.set("file", selectedFile.current, selectedFile.current.name);
+    }
+
     start(async () => {
       try {
         setState(await runImport(commit, data));
@@ -18,42 +26,118 @@ export function ImportForm() {
       }
     });
   };
+
   const { summary, committed } = state;
 
   return (
     <>
-      {/* Any change means the preview no longer describes what would be imported. */}
-      <form ref={form} className="form card" onSubmit={(e) => { e.preventDefault(); run(false); }} onChange={() => setState((s) => ({ summary: s.summary }))}>
-        <label>Excel (.xlsx) or CSV file<input type="file" name="file" accept=".xlsx,.csv" required /></label>
+      <form
+        ref={form}
+        className="form card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(false);
+        }}
+        onChange={() => setState({})}
+      >
+        <label>
+          Excel (.xlsx) or CSV file
+          <input
+            type="file"
+            name="file"
+            accept=".xlsx,.csv"
+            required
+            onChange={(e) => {
+              selectedFile.current = e.currentTarget.files?.[0] ?? null;
+            }}
+          />
+        </label>
+
         {summary && summary.sheets.length > 1 && (
           <label>
             Sheet
-            <select name="sheet" defaultValue={summary.sheet}>{summary.sheets.map((s) => <option key={s}>{s}</option>)}</select>
+            <select name="sheet" defaultValue={summary.sheet}>
+              {summary.sheets.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
           </label>
         )}
-        <label className="check"><input type="checkbox" name="withProblems" />Also import rows with problems, leaving what cannot be read empty</label>
-        <label className="check"><input type="checkbox" name="createSites" />Add sites named in the file that do not exist yet</label>
-        <button className="button button--quiet" disabled={pending}>{pending ? "Reading…" : "Preview"}</button>
+
+        <label className="check">
+          <input type="checkbox" name="withProblems" />
+          Also import rows with problems, leaving what cannot be read empty
+        </label>
+
+        <label className="check">
+          <input type="checkbox" name="createSites" />
+          Add sites named in the file that do not exist yet
+        </label>
+
+        <button
+          type="button"
+          className="button button--quiet"
+          disabled={pending}
+          onClick={() => run(false)}
+        >
+          {pending ? "Reading…" : "Preview"}
+        </button>
+
         {summary && committed === false && summary.adding > 0 && (
-          <button type="button" className="button" disabled={pending} onClick={() => run(true)}>Import {summary.adding} machines</button>
+          <button
+            type="button"
+            className="button"
+            disabled={pending}
+            onClick={() => run(true)}
+          >
+            Import {summary.adding} machines
+          </button>
         )}
       </form>
+
       {state.error && <p className="form__error" role="alert">{state.error}</p>}
+
       {summary && (
         <section className="card" aria-live="polite">
           <p>
-            <strong>{committed ? `Imported ${summary.adding} machines.` : `${summary.adding} machines would be added.`}</strong>{" "}
-            Sheet “{summary.sheet}” has {summary.total}; {summary.alreadyThere} already in the register, {summary.skipped} left out because of problems.
+            <strong>
+              {committed
+                ? `Imported ${summary.adding} machines.`
+                : `${summary.adding} machines would be added.`}
+            </strong>{" "}
+            Sheet “{summary.sheet}” has {summary.total}; {summary.alreadyThere}{" "}
+            already in the register, {summary.skipped} left out because of
+            problems.
           </p>
-          {summary.newSites.length > 0 && <p>Sites not in the app: {summary.newSites.join(", ")}.</p>}
-          {summary.newTypes.length > 0 && <p>New machine types: {summary.newTypes.join(", ")}.</p>}
+
+          {summary.newSites.length > 0 && (
+            <p>Sites not in the app: {summary.newSites.join(", ")}.</p>
+          )}
+
+          {summary.newTypes.length > 0 && (
+            <p>New machine types: {summary.newTypes.join(", ")}.</p>
+          )}
+
           {committed && <p><Link href="/assets">Open the register</Link></p>}
+
           {summary.problems.length > 0 && (
             <div className="scroll">
               <table className="table">
-                <thead><tr><th>Row</th><th>Machine</th><th>Problem</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    <th>Machine</th>
+                    <th>Problem</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {summary.problems.map((p) => <tr key={p.row}><td>{p.row}</td><td>{p.machine}</td><td>{p.problems.join(" ")}</td></tr>)}
+                  {summary.problems.map((p) => (
+                    <tr key={p.row}>
+                      <td>{p.row}</td>
+                      <td>{p.machine}</td>
+                      <td>{p.problems.join(" ")}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

@@ -13,7 +13,7 @@ interface Props {
 
 export function AssetFields({ asset, types, statuses, reasons, fields }: Props) {
   const text = (name: "make" | "model" | "registration" | "chassis" | "engine" | "owner" | "remarks", label: string, max: number) => (
-    <label>{label}<input name={name} defaultValue={asset?.[name]} maxLength={max} autoComplete="off" /></label>
+    <label>{label}<input name={name} defaultValue={asset?.[name] ?? ""} maxLength={max} autoComplete="off" /></label>
   );
   return (
     <>
