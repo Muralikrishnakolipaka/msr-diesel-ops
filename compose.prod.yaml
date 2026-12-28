@@ -26,16 +26,13 @@ services:
       interval: 5s
       retries: 60
 
-  # Runs at each deploy: migrations, table grants, first roles and administrator.
+  # Runs at each deploy: migrations, table grants, first roles. No accounts.
   setup:
     build: { context: ., target: tools }
     command: sh scripts/db-setup.sh
     restart: "no"
     environment:
       MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr
-      ADMIN_MOBILE: ${ADMIN_MOBILE:?}
-      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
     depends_on:
       mysql: { condition: service_healthy }
 

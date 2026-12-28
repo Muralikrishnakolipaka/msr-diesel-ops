@@ -10,7 +10,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGIN ? [process.env.ALLOWED_DEV_ORIGIN] : [],
+  // Without 127.0.0.1 here, `next dev` sends no scripts to it and signing in only reloads the page.
+  allowedDevOrigins: ["127.0.0.1", ...(process.env.ALLOWED_DEV_ORIGIN ? [process.env.ALLOWED_DEV_ORIGIN] : [])],
   output: "standalone",
   // Room for the register import; every other form is far smaller.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
