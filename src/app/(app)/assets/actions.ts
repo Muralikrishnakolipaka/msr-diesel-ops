@@ -35,6 +35,28 @@ export async function addAsset(_: FormState, form: FormData) {
   redirect(`/assets/${id}`);
 }
 
+export interface NewMachine {
+  typeId: string;
+  registration: string;
+  make: string;
+  model: string;
+  year: string;
+}
+
+export async function addMachines(siteId: number | null, rows: NewMachine[]) {
+  return attempt(async () => {
+    const machines = rows.map((r) => ({
+      typeId: Number(r.typeId), statusId: null, year: r.year ? Number(r.year) : null,
+      make: r.make, model: r.model, registration: r.registration,
+      chassis: "", engine: "", owner: "", statusReason: "", remarks: "",
+      registeredOn: "", insuranceOn: "", fitnessOn: "", taxOn: "", permitOn: "", pollutionOn: "",
+      taxLifetime: false, custom: {},
+    }));
+    const count = await assets.addAssets(db(), await actor(), machines, siteId);
+    return done(`${count} machines added.`);
+  });
+}
+
 function done(message: string): FormState {
   revalidatePath("/assets", "layout");
   return { message };

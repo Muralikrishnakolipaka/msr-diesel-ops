@@ -7,7 +7,7 @@ import { getReport, saveReport } from "@/features/operations/application/reports
 import { today } from "@/features/operations/domain/report";
 import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
-import { assetInput, disposeAsset, expiringDocuments, getAsset, listAssets, moveAsset, saveAsset } from "./assets";
+import { addAssets, assetInput, disposeAsset, expiringDocuments, getAsset, listAssets, moveAsset, saveAsset } from "./assets";
 import { importRegister } from "./import";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -65,6 +65,20 @@ describe.skipIf(!url)("plant register", () => {
     expect(await run({ withProblems: true, createSites: true })).toMatchObject({ adding: 0, alreadyThere: 3 });
     expect((await db.site.findFirstOrThrow({ where: { name: "Camp Z" } })).code).toBe("CAMPZ");
     expect((await db.asset.findFirstOrThrow({ where: { registration: "TEST-1" } })).insuranceOn).toBeNull();
+  });
+
+  it("counts the rows that wait only for their sites", async () => {
+    expect((await run({ commit: false })).needSites).toBe(1);
+    expect((await run({ commit: false, createSites: true })).needSites).toBe(0);
+  });
+
+  it("adds several machines together, or none and names the row", async () => {
+    await expect(addAssets(db, admin, [machine(), machine({ typeId: 999999 })], siteA)).rejects.toThrow("Row 2: Unknown machine type");
+    expect(await db.asset.count()).toBe(0);
+    const clerk: AccessScope = { ...manager(), permissions: new Set(["asset.view", "asset.manage"]) };
+    await expect(addAssets(db, clerk, [machine()], siteB)).rejects.toThrow("Row 1: Choose one of your sites.");
+    expect(await addAssets(db, admin, [machine(), machine({ registration: "TEST-2" })], siteA)).toBe(2);
+    expect(await db.assetAssignment.count()).toBe(2);
   });
 
   it("keeps a site-limited person to their own machines", async () => {

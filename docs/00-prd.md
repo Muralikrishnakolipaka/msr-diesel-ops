@@ -79,7 +79,7 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 Stock ledger by site and date range; daily report print view; Excel export of both. Text in exports can never run as a formula.
 
 ### 5.5 Plant and machinery
-Asset register (type, make, model, registration, chassis, engine, year, owner, site, status, idle/breakdown reason) with real date fields for insurance, fitness, tax, permit and pollution. Add, edit, retire. Excel or CSV import of the existing plant register, with a preview that lists every row it cannot read (unknown dates, repeated or missing serial numbers, unknown site) before anything is written. A machine can be transferred between sites with its history kept, and marked sold. Expiring and expired documents list (30 days ahead, admin setting).
+Asset register (type, make, model, registration, chassis, engine, year, owner, site, status, idle/breakdown reason) with real date fields for insurance, fitness, tax, permit and pollution. Add, edit, retire. Excel or CSV import of the existing plant register, with a preview that lists every row it cannot read (unknown dates, repeated or missing serial numbers, unknown site) before anything is written. Several machines can be added in one save, and several vehicles ticked onto a daily report at once. A machine can be transferred between sites with its history kept, and marked sold. Expiring and expired documents list (30 days ahead, admin setting).
 
 ### 5.6 Admin panel
 - Users, roles and permissions, sites.
