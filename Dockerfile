@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends mariadb-client 
 RUN mkdir -p .next src/generated && chown -R node:node /app
 USER node
 COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 npm ci --prefer-offline --fetch-retries=5
 COPY --chown=node:node . .
 RUN npx prisma generate
 

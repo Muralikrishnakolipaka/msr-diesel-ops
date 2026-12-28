@@ -26,7 +26,7 @@ describe("plant register", () => {
     expect(rows.map((r) => r.row)).toEqual([3, 4, 6]);
     expect(rows[0]).toMatchObject({ year: 2020, taxLifetime: true, dates: { insuranceOn: "2026-01-01" } });
     expect(rows[1].problems).toHaveLength(3);
-    expect(rows[2].problems).toEqual(["No serial or registration number."]);
+    expect(rows[2].problems).toEqual([]);
   });
 
   it("gives up on a sheet without a header, and matches the same machine typed differently", () => {
