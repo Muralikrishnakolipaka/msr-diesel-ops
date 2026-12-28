@@ -5,6 +5,7 @@ import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
+import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
 import { reportInput, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
@@ -19,6 +20,30 @@ function requireDate(date: string) {
   if (!isDate(date)) throw new Refused("That is not a date.");
   if (date > today()) throw new Refused("A report cannot be dated in the future.");
 }
+
+/** Those who cannot verify are the supervisors: held to the entry hours, and unable to change what they have submitted. */
+export const isSupervisor = (actor: AccessScope) => !actor.permissions.has("report.verify");
+
+async function requireOpen(db: PrismaClient, actor: AccessScope) {
+  if (!isSupervisor(actor)) return;
+  const { entryFrom, entryTo } = await getSettings(db);
+  if (!windowOpen(timeNow(), entryFrom, entryTo)) {
+    throw new Refused(`Entry is open from ${entryFrom} to ${entryTo}. Send a change request instead.`);
+  }
+}
+
+/** A supervisor's submission must say where it was made. */
+export function requirePlace(actor: AccessScope, place: Place | null) {
+  if (!place) {
+    if (isSupervisor(actor)) throw new Refused("Your location is needed to submit. Allow location for this site and try again.");
+    return null;
+  }
+  return placeInput.parse(place);
+}
+
+export const placeColumns = (place: Place | null) => ({
+  submitLat: place?.lat ?? null, submitLng: place?.lng ?? null, submitAccuracy: place?.accuracy ?? null,
+});
 
 async function requireUnlocked(db: PrismaClient, actor: AccessScope, date: string) {
   if (actor.permissions.has("report.edit_locked")) return;
@@ -53,6 +78,9 @@ function present(report: StoredReport) {
     remarks: report.remarks,
     custom: (report.custom ?? {}) as Record<string, string>,
     submittedBy: report.submittedBy,
+    place: report.submitLat === null || report.submitLng === null
+      ? null
+      : { lat: Number(report.submitLat), lng: Number(report.submitLng), accuracy: report.submitAccuracy ?? 0 },
     verifiedBy: report.verifiedBy,
     adjustments: report.adjustments.map((a) => ({ id: a.id, litres: Number(a.litres), reason: a.reason })),
     lines: report.lines.map(
@@ -186,10 +214,16 @@ function requireChange(actor: AccessScope, status: ReportStatus, reason: string)
   if (!reason) throw new Refused("Say why you are changing a submitted report.");
 }
 
-export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput) {
+export interface SaveOptions {
+  /** An approved change request: checked by the approver's right to verify, not their right to enter. */
+  approving?: (tx: Tx, reportId: number) => Promise<void>;
+}
+
+export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput, options: SaveOptions = {}) {
   requireSite(actor, siteId);
   requireDate(date);
   await requireUnlocked(db, actor, date);
+  await requireOpen(db, actor);
   const input = reportInput.parse(raw);
 
   return db.$transaction(async (tx) => {
@@ -203,8 +237,13 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     if ((live?.version ?? null) !== input.version) {
       throw new Refused("Someone else saved this report after you opened it. Reload the page and enter your change again.");
     }
-    if (live) requireChange(actor, live.status, input.reason);
-    else requirePermission(actor, "report.create");
+    if (options.approving) {
+      requirePermission(actor, "report.verify");
+      if (live?.status === "verified") requirePermission(actor, "report.edit_verified");
+    } else if (live) {
+      if (live.status !== "draft" && isSupervisor(actor)) throw new Refused("This report is submitted. Send a change request instead.");
+      requireChange(actor, live.status, input.reason);
+    } else requirePermission(actor, "report.create");
 
     const openingDate = site.openingDate?.toISOString().slice(0, 10);
     if (openingDate && date < openingDate) throw new Refused(`This site's stock starts on ${openingDate}. Earlier reports cannot be added.`);
@@ -247,7 +286,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     const before = live ? snapshot(present(live), definitions) : undefined;
     // A placeholder that satisfies the database check; recalculate() writes the real figures before the transaction ends.
     const pending = { opening: 0, used: 0, adjustment: 0, closing: input.received };
-    const revived = { status: "draft" as const, submittedBy: null, submittedAt: null, verifiedBy: null, verifiedAt: null, deletedAt: null, deletedBy: null, deleteReason: null };
+    const revived = { status: "draft" as const, submittedBy: null, submittedAt: null, verifiedBy: null, verifiedAt: null, deletedAt: null, deletedBy: null, deleteReason: null, ...placeColumns(null) };
     const report = stored
       ? await tx.dailyReport.update({
           where: { id: stored.id },
@@ -283,6 +322,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     }
 
     await recalculate(tx, siteId);
+    await options.approving?.(tx, report.id);
     await audit(tx, actor, live ? "report.changed" : "report.created", report.id, siteId, before, await loadSnapshot(tx, report.id), input.reason);
     return { id: report.id, version: report.version };
   });
@@ -305,16 +345,19 @@ function requireSameVersion(report: StoredReport, version: number) {
   if (report.version !== version) throw new Refused("This report changed after you opened it. Reload and check it again.");
 }
 
-export async function submitReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number) {
+export async function submitReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number, where: Place | null = null) {
   requirePermission(actor, "report.create");
+  await requireOpen(db, actor);
+  const place = requirePlace(actor, where);
   await withReport(db, actor, siteId, date, async (tx, report) => {
     requireSameVersion(report, version);
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
     await tx.dailyReport.update({
       where: { id: report.id },
-      data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), version: { increment: 1 } },
+      data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },
     });
-    await audit(tx, actor, "report.submitted", report.id, siteId);
+    await audit(tx, actor, "report.submitted", report.id, siteId, undefined,
+      place ? { Location: `${place.lat}, ${place.lng} (within ${place.accuracy} m)` } : undefined);
   });
 }
 

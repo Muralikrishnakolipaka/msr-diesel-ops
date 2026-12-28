@@ -61,6 +61,7 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 - Diesel received may carry an optional price per litre, used for cost figures.
 - Opening = previous report's closing. The first report of a site takes an opening figure once.
 - A tank dip that disagrees with the books is recorded as a **stock adjustment** with a reason. Opening stock is never typed over.
+- Supervisors (people who cannot verify) enter only during the hours set in Settings, give their location when submitting, and cannot change a submitted report. Outside those limits they send a change request with a reason, which someone who can verify approves or rejects.
 - Reports older than the lock period (default 3 days, admin setting) need the `report.edit_locked` permission.
 - A half-filled form survives a refresh or a dropped connection (kept in the browser until saved).
 - The form follows the order of the paper report. All totals are calculated.

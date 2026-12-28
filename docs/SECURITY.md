@@ -49,3 +49,6 @@ Sign-ins and failures, every change to business data and settings, exports, back
 
 ## Personal data
 Names, mobile numbers and activity of employees. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.
+
+## Location
+Asked only when a supervisor submits or requests a change; refused without it. It comes from the person's own device, so it can be faked: treat it as a guide. Browsers give it only over HTTPS or on localhost.

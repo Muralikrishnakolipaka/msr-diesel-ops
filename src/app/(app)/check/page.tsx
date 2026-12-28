@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sitesForDay, waitingForCheck } from "@/features/operations/application/overview";
+import { pendingRequests } from "@/features/operations/application/requests";
 import { isDate, today } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
@@ -12,12 +13,25 @@ export default async function Check({ searchParams }: PageProps<"/check">) {
   if (!scope.permissions.has("report.verify")) return <h1>Not available to your role</h1>;
   const { date: asked } = await searchParams;
   const date = typeof asked === "string" && isDate(asked) ? asked : today();
-  const [sites, waiting] = await Promise.all([sitesForDay(db(), scope, date), waitingForCheck(db(), scope)]);
+  const [sites, waiting, requests] = await Promise.all([sitesForDay(db(), scope, date), waitingForCheck(db(), scope), pendingRequests(db(), scope)]);
   const missing = sites.filter((s) => s.status === null || s.status === "draft");
 
   return (
     <>
       <h1>Office check</h1>
+      {requests.length > 0 && (
+        <>
+          <h2>Change requests</h2>
+          <ul className="rows">
+            {requests.map((r) => (
+              <li key={r.id}>
+                <Link href={`/reports/${r.siteId}/${r.date}`}><strong>{r.site}</strong> · {r.date}</Link>
+                <span>{r.by}: {r.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2>Waiting to be checked</h2>
       {waiting.length === 0 ? <p>Nothing is waiting.</p> : (
         <ul className="rows">
