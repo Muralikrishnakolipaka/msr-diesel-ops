@@ -54,3 +54,6 @@ Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old 
 | `app_setting` | One row: company name, logo, lock period, expiry warning days, delivery lead time, unusual-use threshold |
 
 `user.twoStepDueAt`: when the second step stops being optional (ADR-0008).
+
+## Entry hours and change requests
+`app_setting.entryFrom/entryTo` hold the supervisor entry hours (empty: no limit). `daily_report.submitLat/Lng/Accuracy` hold where the submitter's device said it was. `change_request` holds a proposed report (the same shape the form sends), who asked, why, from where, and the decision. Requests are never deleted.

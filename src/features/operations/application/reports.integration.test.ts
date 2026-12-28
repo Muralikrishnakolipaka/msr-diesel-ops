@@ -4,8 +4,11 @@ import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { SEEDED_ROLES, ALL_PERMISSIONS, type Permission } from "@/features/identity/domain/permissions";
+import { timeNow } from "../domain/entry";
 import { addDays, today } from "../domain/report";
 import type { ReportInput } from "./input";
+import { decideRequest, requestChange, requestsFor } from "./requests";
+import { saveSettings } from "@/features/settings/application/settings";
 import { ledger, sitesForDay, waitingForCheck } from "./overview";
 import { adjustStock, getReport, removeReport, reportHistory, saveReport, submitReport, verifyReport } from "./reports";
 
@@ -24,6 +27,7 @@ describe.skipIf(!url)("daily reports", () => {
   });
   const admin = () => actor(ALL_PERMISSIONS, "all");
   const manager = () => actor(SEEDED_ROLES["Site manager"]);
+  const here = { lat: 15.5, lng: 78.5, accuracy: 20 };
 
   const line = (litres: number, over: Partial<ReportInput["lines"][number]> = {}): ReportInput["lines"][number] => ({
     id: null, vehicleTypeId: vehicle, purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
@@ -138,9 +142,11 @@ describe.skipIf(!url)("daily reports", () => {
     await saveReport(db, manager(), site, today(), report({ openingLitres: 100, lines: [line(10)] }));
     const version = async () => (await read(0)).version;
 
-    await expect(submitReport(db, manager(), site, today(), 99)).rejects.toThrow("changed after you opened");
-    await submitReport(db, manager(), site, today(), await version());
-    await expect(resave(0, { reason: "" }, manager())).rejects.toThrow("Say why");
+    await expect(submitReport(db, manager(), site, today(), 99, here)).rejects.toThrow("changed after you opened");
+    await expect(submitReport(db, manager(), site, today(), await version())).rejects.toThrow("location is needed");
+    await submitReport(db, manager(), site, today(), await version(), here);
+    expect((await read(0)).place).toEqual(here);
+    await expect(resave(0, {}, manager())).rejects.toThrow("Send a change request");
     await expect(verifyReport(db, manager(), site, today(), await version())).rejects.toThrow(Refused);
 
     const office = actor(SEEDED_ROLES["Office checker"], "all");
@@ -167,5 +173,51 @@ describe.skipIf(!url)("daily reports", () => {
     const view = await getReport(db, admin(), site, today());
     expect(view.lastClose).toEqual({ TEST01: 9 });
     expect(view.flags).toEqual(["Line 1 (test-01): start 11 differs from the last closing 9."]);
+  });
+
+  const hours = async (entryFrom: string, entryTo: string) =>
+    saveSettings(db, admin(), { companyName: "MSR", lockDays: 3, warningDays: 30, leadDays: 2, unusualPercent: 30, entryFrom, entryTo });
+  const inHours = (offset: number) => timeNow(new Date(Date.now() + offset * 3_600_000));
+
+  it("holds supervisors to the entry hours, but not the office", async () => {
+    await hours(inHours(2), inHours(3));
+    const attempt = report({ openingLitres: 100, lines: [line(10)] });
+    await expect(saveReport(db, manager(), site, today(), attempt)).rejects.toThrow("Entry is open from");
+    await saveReport(db, admin(), site, today(), attempt);
+    await expect(submitReport(db, manager(), site, today(), (await read(0)).version, here)).rejects.toThrow("Entry is open from");
+    await hours(inHours(-1), inHours(1));
+    await submitReport(db, manager(), site, today(), (await read(0)).version, here);
+  });
+
+  it("changes a submitted report only when the office approves the request", async () => {
+    const office = actor(SEEDED_ROLES["Office checker"], "all");
+    await saveReport(db, manager(), site, today(), report({ openingLitres: 100, lines: [line(10)] }));
+    await submitReport(db, manager(), site, today(), (await read(0)).version, here);
+    const before = await read(0);
+    const asked = report({ version: before.version, reason: "Wrong litres", lines: [{ ...line(25), id: before.lines[0].id }] });
+
+    await expect(requestChange(db, manager(), site, today(), asked, null)).rejects.toThrow("location is needed");
+    await expect(requestChange(db, manager(), other, today(), asked, here)).rejects.toThrow(Refused);
+    await requestChange(db, manager(), site, today(), asked, here);
+    await expect(requestChange(db, manager(), site, today(), asked, here)).rejects.toThrow("already waiting");
+    expect((await read(0)).used).toBe(10);
+
+    const { id } = await db.changeRequest.findFirstOrThrow();
+    await expect(decideRequest(db, manager(), id, true)).rejects.toThrow(Refused);
+    await decideRequest(db, office, id, true);
+    expect(await read(0)).toMatchObject({ used: 25, closing: 75, status: "submitted", place: here });
+    await expect(decideRequest(db, office, id, false)).rejects.toThrow("already been decided");
+  });
+
+  it("creates a missed day from an approved request, and leaves a rejected one unwritten", async () => {
+    const office = actor(SEEDED_ROLES["Office checker"], "all");
+    const asked = report({ openingLitres: 100, reason: "Missed the hours", lines: [line(10)] });
+    await requestChange(db, manager(), site, today(), asked, here);
+    expect((await requestsFor(db, office, site, today(), null))[0].changes).toContainEqual({ label: "Diesel in tank at start", from: "—", to: "100" });
+    await decideRequest(db, office, (await db.changeRequest.findFirstOrThrow()).id, false, "Check the dip");
+    expect(await db.dailyReport.count()).toBe(0);
+    await requestChange(db, manager(), site, today(), asked, here);
+    await decideRequest(db, office, (await db.changeRequest.findFirstOrThrow({ where: { status: "pending" } })).id, true);
+    expect(await read(0)).toMatchObject({ status: "submitted", submittedBy: "Person", closing: 90 });
   });
 });

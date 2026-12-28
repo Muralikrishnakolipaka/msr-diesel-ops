@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   const { scope } = await requireUser();
   if (!scope.permissions.has("setting.manage")) return <h1>Not available to your role</h1>;
   const s = await getSettings(db());
-  const number = (name: keyof typeof s, label: string, hint: string, min: number, max: number) => (
+  const number = (name: "lockDays" | "warningDays" | "leadDays" | "unusualPercent", label: string, hint: string, min: number, max: number) => (
     <label>
       {label}
       <input type="number" name={name} defaultValue={s[name]} min={min} max={max} required inputMode="numeric" />
@@ -29,6 +29,12 @@ export default async function SettingsPage() {
           {number("warningDays", "Expiry warning (days)", "How far ahead documents are listed as due.", 1, 180)}
           {number("leadDays", "Delivery lead time (days)", "Order-by date is this many days before diesel runs out.", 0, 30)}
           {number("unusualPercent", "Unusual-use threshold (%)", "Warn when use is this far above the usual.", 5, 200)}
+          <fieldset className="grid2">
+            <legend>Supervisor entry hours (India time)</legend>
+            <label>Opens<input type="time" name="entryFrom" defaultValue={s.entryFrom} /></label>
+            <label>Closes<input type="time" name="entryTo" defaultValue={s.entryTo} /></label>
+            <p className="hint wide">Outside these hours, people who cannot verify reports send a change request. Leave both empty for no limit.</p>
+          </fieldset>
         </ActionForm>
       </div>
     </>

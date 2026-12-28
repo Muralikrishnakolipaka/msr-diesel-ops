@@ -2,13 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
 import { listItems } from "@/features/operations/application/lists";
-import { mayChange, reportHistory } from "@/features/operations/application/reports";
+import { requestsFor } from "@/features/operations/application/requests";
+import { isSupervisor, mayChange, reportHistory } from "@/features/operations/application/reports";
+import { timeNow, windowOpen } from "@/features/operations/domain/entry";
+import { getSettings } from "@/features/settings/application/settings";
 import { addDays, changes, today, type Snapshot } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
-import { adjustStock, removeReport, submitReport, verifyReport } from "../../actions";
+import { adjustStock, removeReport, verifyReport } from "../../actions";
 import { load } from "./load";
 import { ReportForm } from "./report-form";
+import { Requests } from "./requests";
 import { Sheet } from "./sheet";
+import { SubmitButton } from "./submit-button";
+import { Where } from "./where";
 
 export const metadata: Metadata = { title: "Daily report" };
 
@@ -25,7 +31,14 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
   const { site, date, report } = view;
   const base = `/reports/${site.id}` as const;
   const beforeStart = view.openingDate !== null && date < view.openingDate;
-  const editable = site.active && !beforeStart && mayChange(scope, view.locked, report?.status ?? null);
+  const { entryFrom, entryTo } = await getSettings(db());
+  const supervisor = isSupervisor(scope);
+  const closed = supervisor && !windowOpen(timeNow(), entryFrom, entryTo);
+  const asRequest = supervisor && scope.permissions.has("report.create") && site.active && !beforeStart
+    && (closed || view.locked || (report !== null && report.status !== "draft"));
+  const editable = !asRequest && site.active && !beforeStart && mayChange(scope, view.locked, report?.status ?? null);
+  const requests = await requestsFor(db(), scope, site.id, date, report && { ...report, lines: report.lines });
+  const waiting = requests.some((r) => r.status === "pending");
   const history = report ? await reportHistory(db(), scope, site.id, report.id) : [];
   const can = scope.permissions;
 
@@ -44,7 +57,12 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
         <ul className="flags" aria-label="To check">{view.flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>
       )}
 
-      {editable ? (
+      {report?.place && <Where place={report.place} />}
+      {closed && <p role="status">Entry is open from {entryFrom} to {entryTo}. Outside those hours, send a change request.</p>}
+      <Requests requests={requests} canDecide={scope.permissions.has("report.verify")} />
+
+      {asRequest && report && <Sheet report={report} fields={view.fields} />}
+      {asRequest && waiting ? <p>Your change is waiting for the office.</p> : editable || asRequest ? (
         <ReportForm
           siteId={site.id}
           date={date}
@@ -56,6 +74,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
           machines={view.machines}
           customFields={view.fields}
           canSubmit={can.has("report.create") && (report?.status ?? "draft") === "draft"}
+          asRequest={asRequest}
         />
       ) : report ? (
         <Sheet report={report} fields={view.fields} />
@@ -72,8 +91,8 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
           {report.status === "submitted" && can.has("report.verify") && (
             <ActionForm action={verifyReport.bind(null, site.id, date, report.version)} submit="Verify" />
           )}
-          {report.status === "draft" && !editable && can.has("report.create") && (
-            <ActionForm action={submitReport.bind(null, site.id, date, report.version)} submit="Submit" />
+          {report.status === "draft" && !editable && !asRequest && can.has("report.create") && (
+            <SubmitButton siteId={site.id} date={date} version={report.version} />
           )}
           <Link className="button button--quiet" href={`${base}/${date}/print`}>Print view</Link>
           {can.has("report.export") && <a className="button button--quiet" href={`${base}/${date}/excel`}>Download Excel</a>}

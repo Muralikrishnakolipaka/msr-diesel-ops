@@ -8,7 +8,8 @@ import type { ReportInput } from "@/features/operations/application/input";
 import type { ReportView } from "@/features/operations/application/reports";
 import { meterKeyFor, meterRun, sum, totals } from "@/features/operations/domain/report";
 import { closingStock } from "@/features/operations/domain/stock";
-import { saveReport } from "../../actions";
+import { requestChange, saveReport } from "../../actions";
+import { currentPlace } from "./place";
 
 const NUMBERS = ["litres", "startMeter", "closeMeter", "run", "holes", "holeDepthFt", "trips", "tonnage"] as const;
 type NumberField = (typeof NUMBERS)[number];
@@ -85,6 +86,8 @@ export interface ReportFormProps {
   lastClose: Record<string, number>;
   vehicleTypes: { id: number; label: string; active: boolean }[];
   canSubmit: boolean;
+  /** The person may not change this themselves: the form becomes a request to the office. */
+  asRequest: boolean;
   machines: { id: number; typeId: number | null; registration: string; label: string }[];
   customFields: FieldDefinition[];
 }
@@ -101,7 +104,7 @@ export function ReportForm(props: ReportFormProps) {
   );
 }
 
-function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, machines, customFields, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
+function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
   const [fields, setFields] = useState<Fields>(() => fromReport(report));
   const [restored, setRestored] = useState(false);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
@@ -135,7 +138,8 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       lines: fields.lines.map(toLine),
     };
     try {
-      const result = await saveReport(siteId, date, input, submit);
+      const place = submit || asRequest ? await currentPlace() : null;
+      const result = asRequest ? await requestChange(siteId, date, input, place) : await saveReport(siteId, date, input, submit, place);
       if (!result.error) localStorage.removeItem(draftKey);
       onResult(result);
     } catch {
@@ -287,15 +291,23 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       </dl>
       <p className="hint">Lines: {all.trips} trips, {all.tonnage} tonnes.</p>
 
-      {report && report.status !== "draft" &&
-        input("Why are you changing this report?", fields.reason, (v) => set("reason", v), { ...words, required: true, maxLength: 300 })}
+      {(asRequest || (report && report.status !== "draft")) &&
+        input(asRequest ? "Why is this change needed?" : "Why are you changing this report?", fields.reason, (v) => set("reason", v), { ...words, required: true, maxLength: 300 })}
 
       <div className="panel__actions">
-        <button type="submit" className={canSubmit ? "button button--quiet" : "button"} disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
-        {canSubmit && (
-          <button type="submit" value="submit" className="button" disabled={pending}>Save and submit</button>
+        {asRequest ? (
+          <button type="submit" className="button" disabled={pending}>
+            {pending ? "Sending…" : "Send for approval"}
+          </button>
+        ) : (
+          <>
+            <button type="submit" className={canSubmit ? "button button--quiet" : "button"} disabled={pending}>
+              {pending ? "Saving…" : "Save"}
+            </button>
+            {canSubmit && (
+              <button type="submit" value="submit" className="button" disabled={pending}>Save and submit</button>
+            )}
+          </>
         )}
       </div>
     </form>

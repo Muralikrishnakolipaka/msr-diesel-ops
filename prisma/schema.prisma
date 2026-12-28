@@ -130,6 +130,7 @@ model Site {
   reports       DailyReport[]
   assets        Asset[]
   assignments   AssetAssignment[]
+  changeRequests ChangeRequest[]
 
   @@map("site")
 }
@@ -212,6 +213,10 @@ model DailyReport {
   deletedAt     DateTime?
   deletedBy     String?      @db.VarChar(36)
   deleteReason  String?      @db.VarChar(300)
+  /// Where the person who submitted it said they were.
+  submitLat      Decimal?    @db.Decimal(9, 6)
+  submitLng      Decimal?    @db.Decimal(9, 6)
+  submitAccuracy Int?
 
   lines       IssueLine[]
   adjustments StockAdjustment[]
@@ -408,6 +413,9 @@ model AppSetting {
   warningDays    Int
   leadDays       Int
   unusualPercent Int
+  /// "HH:MM" in India time; both empty means supervisors may enter at any time.
+  entryFrom      String   @default("") @db.VarChar(5)
+  entryTo        String   @default("") @db.VarChar(5)
   logo           Bytes?   @db.MediumBlob
   updatedAt      DateTime @updatedAt
 
@@ -485,4 +493,34 @@ model BackupUpload {
   @@index([runId])
   @@index([destination, status, removedAt])
   @@map("backup_upload")
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+}
+
+/// A change a supervisor may not make themselves, waiting for the office.
+model ChangeRequest {
+  id              Int           @id @default(autoincrement())
+  siteId          Int
+  site            Site          @relation(fields: [siteId], references: [id])
+  reportDate      DateTime      @db.Date
+  status          RequestStatus @default(pending)
+  reason          String        @db.VarChar(300)
+  payload         Json
+  requestedBy     String        @db.VarChar(36)
+  requestedByName String        @db.VarChar(80)
+  lat             Decimal?      @db.Decimal(9, 6)
+  lng             Decimal?      @db.Decimal(9, 6)
+  accuracy        Int?
+  decidedByName   String?       @db.VarChar(80)
+  decidedAt       DateTime?
+  decisionNote    String?       @db.VarChar(300)
+  createdAt       DateTime      @default(now())
+
+  @@index([siteId, reportDate])
+  @@index([status])
+  @@map("change_request")
 }

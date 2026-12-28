@@ -7,8 +7,8 @@ import { DEFAULTS, type Settings, settingsInput } from "../domain/settings";
 export async function getSettings(db: PrismaClient): Promise<Settings> {
   const row = await db.appSetting.findUnique({ where: { id: 1 }, omit: { logo: true } });
   if (!row) return DEFAULTS;
-  const { companyName, lockDays, warningDays, leadDays, unusualPercent } = row;
-  return { companyName, lockDays, warningDays, leadDays, unusualPercent };
+  const { companyName, lockDays, warningDays, leadDays, unusualPercent, entryFrom, entryTo } = row;
+  return { companyName, lockDays, warningDays, leadDays, unusualPercent, entryFrom, entryTo };
 }
 
 export async function getLogo(db: PrismaClient) {

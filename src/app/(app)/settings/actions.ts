@@ -12,7 +12,7 @@ export async function saveSettings(_: FormState, form: FormData) {
     await settings.saveSettings(
       db(),
       (await requireUser()).scope,
-      Object.fromEntries(["companyName", "lockDays", "warningDays", "leadDays", "unusualPercent"].map((name) => [name, text(form, name)])),
+      Object.fromEntries(["companyName", "lockDays", "warningDays", "leadDays", "unusualPercent", "entryFrom", "entryTo"].map((name) => [name, text(form, name)])),
       logo instanceof File && logo.size > 0 ? Buffer.from(await logo.arrayBuffer()) : undefined,
     );
     revalidatePath("/", "layout");
