@@ -34,6 +34,7 @@ export default async function Assets({ searchParams }: PageProps<"/assets">) {
       {manages && (
         <div className="panel__actions">
           <Link className="button" href="/assets/new">Add a machine</Link>
+          <Link className="button button--quiet" href="/assets/new-many">Add several</Link>
           {scope.sites === "all" && <Link className="button button--quiet" href="/assets/import">Import from Excel</Link>}
         </div>
       )}

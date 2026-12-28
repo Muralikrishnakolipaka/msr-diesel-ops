@@ -110,6 +110,26 @@ export function ImportForm() {
             problems.
           </p>
 
+          {!committed && summary.needSites > 0 && (
+            <div className="form__error" role="alert">
+              <p>
+                {summary.needSites} rows are left out because their sites are not in the app yet. On a new installation that is
+                every row.
+              </p>
+              <button
+                type="button"
+                className="button"
+                disabled={pending}
+                onClick={() => {
+                  (form.current!.elements.namedItem("createSites") as HTMLInputElement).checked = true;
+                  run(false);
+                }}
+              >
+                Add the {summary.newSites.length} sites and preview again
+              </button>
+            </div>
+          )}
+
           {summary.newSites.length > 0 && (
             <p>Sites not in the app: {summary.newSites.join(", ")}.</p>
           )}

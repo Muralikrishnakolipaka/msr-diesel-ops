@@ -145,16 +145,28 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   }, null);
 
   const lineFields = customFields.filter((f) => f.entity === "line");
+  /** What choosing a machine from the register puts on a line. */
+  const fromRegister = (row: Row, machine: ReportFormProps["machines"][number]): Partial<Row> => ({
+    assetId: machine.id,
+    registration: machine.registration,
+    vehicleTypeId: str(machine.typeId) || row.vehicleTypeId,
+    startMeter: row.startMeter || str(lastClose[meterKeyFor(machine.registration, machine.id)]),
+  });
   const pick = (row: Row, id: number) => {
     const machine = machines.find((m) => m.id === id);
-    if (!machine) return setRow(row.key, { assetId: null });
-    const previous = lastClose[meterKeyFor(machine.registration, machine.id)];
-    setRow(row.key, {
-      assetId: machine.id,
-      registration: machine.registration,
-      vehicleTypeId: str(machine.typeId) || row.vehicleTypeId,
-      startMeter: row.startMeter || str(previous),
+    setRow(row.key, machine ? fromRegister(row, machine) : { assetId: null });
+  };
+
+  const [ticked, setTicked] = useState<number[]>([]);
+  const notListed = machines.filter((m) => !fields.lines.some((line) => line.assetId === m.id));
+  const chosen = notListed.filter((m) => ticked.includes(m.id));
+  const addTicked = () => {
+    const added = chosen.map((machine) => {
+      const row = emptyRow();
+      return { ...row, ...fromRegister(row, machine) };
     });
+    change({ ...fields, lines: [...fields.lines, ...added] });
+    setTicked([]);
   };
 
   const lines = fields.lines.map(toLine);
@@ -265,6 +277,26 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       <button type="button" className="button button--quiet" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>
         Add a line
       </button>
+      {notListed.length > 0 && (
+        <details className="more card">
+          <summary>Add several vehicles at once</summary>
+          <div className="grid2">
+            {notListed.map((m) => (
+              <label key={m.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={ticked.includes(m.id)}
+                  onChange={(e) => setTicked(e.target.checked ? [...ticked, m.id] : ticked.filter((id) => id !== m.id))}
+                />
+                {m.label}
+              </label>
+            ))}
+            <button type="button" className="button button--quiet" disabled={chosen.length === 0} onClick={addTicked}>
+              Add {chosen.length || ""} {chosen.length === 1 ? "line" : "lines"}
+            </button>
+          </div>
+        </details>
+      )}
 
       <h2>Day and night totals</h2>
       <section className="card grid2">

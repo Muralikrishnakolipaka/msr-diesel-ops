@@ -8,6 +8,8 @@ import { addDays, isDate, today } from "@/features/operations/domain/report";
 import { DOCUMENT_KEYS, type DocumentKey, dueDocuments } from "../domain/expiry";
 import { getSettings } from "@/features/settings/application/settings";
 
+const MAX_AT_ONCE = 50;
+
 export const toDate = (date: string | null) => (date ? new Date(`${date}T00:00:00Z`) : null);
 export const fromDate = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 
@@ -101,6 +103,38 @@ async function checkLists(tx: Prisma.TransactionClient, typeId: number, statusId
 
 const auditable = (a: AssetView) => Object.fromEntries(Object.entries(a).filter(([key, v]) => key !== "version" && v !== null && v !== "")) as Prisma.InputJsonObject;
 
+async function write(
+  tx: Prisma.TransactionClient,
+  actor: AccessScope,
+  id: number | null,
+  input: z.output<typeof assetInput>,
+  options: { siteId?: number | null; version?: number },
+) {
+  await checkLists(tx, input.typeId, input.statusId);
+  const before = id === null ? null : await findOwn(tx, actor, id);
+  if (before && before.version !== options.version) throw new Refused("Someone else changed this machine. Reload the page.");
+  const data = {
+    ...input,
+    custom: customFor(await listFields(tx), "asset", input.custom, before?.custom),
+    registeredOn: toDate(input.registeredOn),
+    ...(Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, toDate(input[key])])) as Record<DocumentKey, Date | null>),
+  };
+  let saved: Stored;
+  if (before) {
+    saved = await tx.asset.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 } }, include });
+  } else {
+    const siteId = options.siteId ?? null;
+    requireSite(actor, siteId);
+    saved = await tx.asset.create({ data: { ...data, siteId }, include });
+    await tx.assetAssignment.create({ data: { assetId: saved.id, siteId, fromDate: toDate(today())!, movedBy: actor.userName } });
+  }
+  await record(tx, {
+    actor, action: before ? "asset.changed" : "asset.added", subjectType: "asset", subjectId: String(saved.id), siteId: saved.siteId ?? undefined,
+    before: before ? auditable(present(before)) : undefined, after: auditable(present(saved)),
+  });
+  return saved.id;
+}
+
 /** Adds a machine at `siteId`, or changes one. A machine changes site only through moveAsset(). */
 export async function saveAsset(
   db: PrismaClient,
@@ -111,30 +145,29 @@ export async function saveAsset(
 ) {
   requirePermission(actor, "asset.manage");
   const input = assetInput.parse(raw);
+  return db.$transaction((tx) => write(tx, actor, id, input, options));
+}
+
+/** Adds several machines at one site. All are saved or none, and a refusal names the row. */
+export async function addAssets(db: PrismaClient, actor: AccessScope, raw: z.input<typeof assetInput>[], siteId: number | null) {
+  requirePermission(actor, "asset.manage");
+  if (raw.length === 0 || raw.length > MAX_AT_ONCE) throw new Refused(`Add between 1 and ${MAX_AT_ONCE} machines at a time.`);
+  const named = (row: number, message: string) => new Refused(`Row ${row + 1}: ${message}`);
+  const inputs = raw.map((one, row) => {
+    const parsed = assetInput.safeParse(one);
+    if (!parsed.success) throw named(row, parsed.error.issues[0].message);
+    return parsed.data;
+  });
   return db.$transaction(async (tx) => {
-    await checkLists(tx, input.typeId, input.statusId);
-    const before = id === null ? null : await findOwn(tx, actor, id);
-    if (before && before.version !== options.version) throw new Refused("Someone else changed this machine. Reload the page.");
-    const data = {
-      ...input,
-      custom: customFor(await listFields(tx), "asset", input.custom, before?.custom),
-      registeredOn: toDate(input.registeredOn),
-      ...(Object.fromEntries(DOCUMENT_KEYS.map((key) => [key, toDate(input[key])])) as Record<DocumentKey, Date | null>),
-    };
-    let saved: Stored;
-    if (before) {
-      saved = await tx.asset.update({ where: { id: before.id }, data: { ...data, version: { increment: 1 } }, include });
-    } else {
-      const siteId = options.siteId ?? null;
-      requireSite(actor, siteId);
-      saved = await tx.asset.create({ data: { ...data, siteId }, include });
-      await tx.assetAssignment.create({ data: { assetId: saved.id, siteId, fromDate: toDate(today())!, movedBy: actor.userName } });
+    const ids: number[] = [];
+    for (const [row, input] of inputs.entries()) {
+      try {
+        ids.push(await write(tx, actor, null, input, { siteId }));
+      } catch (error) {
+        throw error instanceof Refused ? named(row, error.message) : error;
+      }
     }
-    await record(tx, {
-      actor, action: before ? "asset.changed" : "asset.added", subjectType: "asset", subjectId: String(saved.id), siteId: saved.siteId ?? undefined,
-      before: before ? auditable(present(before)) : undefined, after: auditable(present(saved)),
-    });
-    return saved.id;
+    return ids.length;
   });
 }
 
