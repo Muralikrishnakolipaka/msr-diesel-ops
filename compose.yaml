@@ -49,8 +49,8 @@ services:
     environment:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
-      ALLOWED_DEV_ORIGIN: ${ALLOWED_DEV_ORIGIN:-}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://${SERVER_IP:-localhost}:${WEB_PORT:-3000}}
+      ALLOWED_DEV_ORIGIN: ${ALLOWED_DEV_ORIGIN:-${SERVER_IP:-}}
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?run ./scripts/dev.sh}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
       # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md

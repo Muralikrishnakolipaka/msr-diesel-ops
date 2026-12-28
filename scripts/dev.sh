@@ -1,4 +1,5 @@
 #!/bin/sh
+export SERVER_IP=$(hostname -I | cut -d" " -f1)
 # Everything runs in Docker. Creates .env on first use, then builds and starts.
 set -eu
 cd "$(dirname "$0")/.."
