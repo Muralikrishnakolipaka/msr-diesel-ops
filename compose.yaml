@@ -24,7 +24,7 @@ services:
       interval: 3s
       retries: 60
 
-  # Runs once: schema, table grants, first roles and administrator.
+  # Runs once: schema, table grants, first roles. No accounts.
   setup:
     <<: *app
     command: sh scripts/db-setup.sh
@@ -37,9 +37,6 @@ services:
     environment:
       MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr
       TEST_MIGRATE_DATABASE_URL: mysql://msr_migrate:${MYSQL_MIGRATE_PASSWORD}@mysql:3306/msr_test
-      ADMIN_MOBILE: ${ADMIN_MOBILE}
-      ADMIN_NAME: ${ADMIN_NAME}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     depends_on:
       mysql: { condition: service_healthy }
 
@@ -59,7 +56,8 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
       BACKUP_ALLOW_LOCAL_STORAGE: ${BACKUP_ALLOW_LOCAL_STORAGE:-}
     ports:
-      - "0.0.0.0:${WEB_PORT:-3000}:3000"
+      # This computer only, unless dev.sh is given a server address.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:
