@@ -176,6 +176,23 @@ Each asks for the mobile number. Changing a password or two-step sign-in signs t
 any account. A super administrator has the **Administrator** role: every permission and every site. Create a
 second one, so that one lost phone does not lock everyone out.
 
+### Start again with an empty database
+
+```bash
+./scripts/admin.sh --production clean
+```
+
+(Leave out `--production` on your own computer.) It deletes all sites, machines, reports, change requests, history,
+settings, backup set-up, custom roles and every account except the **first administrator**, whose password and
+two-step sign-in stay. The starter lists and charts are put back. It asks you to type `DELETE`.
+
+Before deleting it saves a copy of the database to `backups/before-clean-<date>.sql`. That file is not encrypted
+and holds password hashes: keep it on the server only, and delete it once you no longer need it. To undo a clean:
+
+```bash
+docker compose --env-file .env.production -f compose.prod.yaml exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot msr' < backups/before-clean-<date>.sql
+```
+
 Everyone else is added in the app, with the role you choose ([below](#add-sites-and-people)).
 
 ## Try the production setup on your computer

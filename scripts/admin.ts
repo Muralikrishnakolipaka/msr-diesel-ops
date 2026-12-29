@@ -2,11 +2,11 @@
 import "dotenv/config";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { createAdministrator, removeTwoStep, setPassword } from "../src/features/identity/application/console";
+import { cleanData, createAdministrator, firstAdministrator, removeTwoStep, setPassword } from "../src/features/identity/application/console";
 import { connect } from "../src/infrastructure/connect";
 import { requireEnv } from "../src/infrastructure/env";
 
-const USAGE = "Usage: admin.sh [--production] create | password | two-step";
+const USAGE = "Usage: admin.sh [--production] create | password | two-step | clean";
 
 // Muted while a password is typed, so it is not shown. Passwords are never taken from the command line.
 let muted = false;
@@ -36,9 +36,16 @@ async function newPassword() {
 }
 
 async function main(command: string | undefined) {
-  if (command !== "create" && command !== "password" && command !== "two-step") throw new Error(USAGE);
+  if (command !== "create" && command !== "password" && command !== "two-step" && command !== "clean") throw new Error(USAGE);
   const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
   try {
+    if (command === "clean") {
+      const { name } = await firstAdministrator(db);
+      console.log(`This deletes all sites, machines, reports, history, settings and every account except ${name}.`);
+      if ((await ask("Type DELETE to continue: ")) !== "DELETE") throw new Error("Cancelled. Nothing was deleted.");
+      console.log(`Cleaned. ${await cleanData(db)} signs in with the same password.`);
+      return;
+    }
     const mobile = await ask("Mobile number (10 digits): ");
     if (command === "create") {
       const name = await ask("Name: ");

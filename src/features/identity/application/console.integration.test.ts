@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { ALL_PERMISSIONS } from "../domain/permissions";
-import { createAdministrator, removeTwoStep, setPassword } from "./console";
+import { cleanData, createAdministrator, removeTwoStep, setPassword } from "./console";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -54,5 +54,26 @@ describe.skipIf(!url)("server console", () => {
     expect((await db.user.findFirstOrThrow()).twoFactorEnabled).toBe(false);
     expect(await db.session.count()).toBe(0);
     await expect(setPassword(db, "9000000009", "another-made-up-one")).rejects.toThrow("No account");
+  });
+
+  it("cleans everything but the first administrator, who can still sign in", async () => {
+    await expect(cleanData(owner)).rejects.toThrow("no administrator");
+    await createAdministrator(db, person);
+    await createAdministrator(db, { ...person, mobile: "9000000002", name: "Second Admin" });
+    const site = await db.site.create({ data: { name: "Made-up Site", code: "MADEUP" } });
+    await db.asset.create({ data: { siteId: site.id, registration: "XX00XX0001", make: "", model: "", chassis: "", engine: "", owner: "", statusReason: "", remarks: "" } });
+    await db.dailyReport.create({
+      data: {
+        siteId: site.id, reportDate: new Date("2026-01-01"), received: 0, used: 0, adjustment: 0, opening: 10, closing: 10, remarks: "",
+        createdBy: "test", lines: { create: { position: 0, registration: "XX00XX0001", meterKey: "", litres: 0, meterUnit: "hours", remarks: "" } },
+      },
+    });
+
+    expect(await cleanData(owner)).toBe("First Admin");
+
+    expect((await db.user.findMany()).map((u) => u.name)).toEqual(["First Admin"]);
+    expect(await verifyPassword({ hash: (await account()).password!, password: person.password })).toBe(true);
+    expect([await db.site.count(), await db.asset.count(), await db.dailyReport.count(), await db.issueLine.count()]).toEqual([0, 0, 0, 0]);
+    expect((await db.auditLog.findMany()).map((a) => a.action)).toEqual(["database.cleaned"]);
   });
 });
