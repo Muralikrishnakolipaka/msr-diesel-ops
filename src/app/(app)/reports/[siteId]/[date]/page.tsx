@@ -77,8 +77,6 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
       {closed && <p role="status">Entry is open from {entryFrom} to {entryTo}. Outside those hours, send a change request.</p>}
       <Requests requests={requests} canDecide={scope.permissions.has("report.verify")} />
 
-      {/* Once sent, the report is shown as it was sent; changing it is a separate step. */}
-      {sent && report && <Sheet report={report} fields={view.fields} />}
       {asRequest && waiting ? <p>Your change is waiting for the office.</p> : editable || asRequest ? (
         sent ? (
           <details className="panel">
@@ -86,14 +84,20 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
             {form}
           </details>
         ) : form
-      ) : sent ? null : report ? (
-        <Sheet report={report} fields={view.fields} />
-      ) : (
+      ) : !report ? (
         <p>
           {beforeStart
             ? `This site's stock starts on ${view.openingDate}. Earlier days cannot be entered.`
             : view.locked ? "This day is locked. Ask an administrator to enter it." : "No report has been entered for this day."}
         </p>
+      ) : null}
+
+      {/* The list always reflects saved server data, not the editor's local draft. */}
+      {report && (
+        <>
+          <h2>{sent ? "Submitted vehicle entries" : "Saved vehicle entries"} ({report.lines.length})</h2>
+          <Sheet report={report} fields={view.fields} />
+        </>
       )}
 
       {report && (
