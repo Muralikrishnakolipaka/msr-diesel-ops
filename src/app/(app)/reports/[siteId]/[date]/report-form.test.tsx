@@ -20,10 +20,31 @@ const report: ReportView = {
   remarks: "", custom: {}, submittedBy: null, verifiedBy: null, place: null, adjustments: [], lines: [vehicle],
 };
 const render = (lines: ReportView["lines"], machines: ReportFormProps["machines"] = []) => renderToStaticMarkup(
-  <ReportForm siteId={1} date="2026-01-01" report={{ ...report, lines }} opening={50} asksOpening={false}
+  <ReportForm siteId={1} date="2026-01-01" report={{ ...report, lines }} opening={50} previousPrice={null} asksOpening={false}
     lastClose={{}} vehicleTypes={[{ id: 1, label: "Test vehicle", active: true }]} canSubmit asRequest={false}
     machines={machines} customFields={[]} />,
 );
+
+describe("site price carry-forward", () => {
+  const prior = { pricePerLitre: 94.5, date: "2025-12-31" };
+  const renderPrice = (saved: ReportView | null, previousPrice: ReportFormProps["previousPrice"]) => renderToStaticMarkup(
+    <ReportForm siteId={1} date="2026-01-01" report={saved} opening={50} previousPrice={previousPrice} asksOpening={false}
+      lastClose={{}} vehicleTypes={[]} canSubmit asRequest={false} machines={[]} customFields={[]} />,
+  );
+  const priceInput = (html: string) => html.match(/Price per litre \(optional\)<input[^>]+>/)?.[0];
+  it("prefills the same site's previous price in a new report, with its source date", () => {
+    const html = renderPrice(null, prior);
+    expect(priceInput(html)).toContain('value="94.5"');
+    expect(html).toContain("Last saved price for this site: ₹94.5 on 2025-12-31");
+    expect(priceInput(html)).not.toContain("required");
+  });
+  it("leaves the price empty on new sites and preserves saved prices, including blank", () => {
+    expect(priceInput(renderPrice(null, null))).toContain('value=""');
+    expect(priceInput(renderPrice(report, prior))).toContain('value=""');
+    expect(priceInput(renderPrice({ ...report, pricePerLitre: 96.2 }, prior))).toContain('value="96.2"');
+    expect(renderPrice(report, prior)).not.toContain("Last saved price for this site");
+  });
+});
 
 describe("vehicle entry form", () => {
   it("excludes a vehicle already saved in another row, including matching manual registration", () => {

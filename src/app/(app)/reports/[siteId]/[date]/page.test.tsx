@@ -21,7 +21,7 @@ vi.mock("@/features/operations/application/reports", () => ({
 }));
 vi.mock("../../actions", () => ({ adjustStock: vi.fn(), removeReport: vi.fn(), verifyReport: vi.fn() }));
 vi.mock("@/components/app/action-form", () => ({ ActionForm: () => null }));
-vi.mock("./report-form", () => ({ ReportForm: () => <form>Vehicle entry editor</form> }));
+vi.mock("./report-form", () => ({ ReportForm: ({ previousPrice }: { previousPrice: { pricePerLitre: number; date: string } | null }) => <form>Vehicle entry editor{previousPrice && <span>Prior price: {previousPrice.pricePerLitre}</span>}</form> }));
 vi.mock("./requests", () => ({ Requests: () => null }));
 vi.mock("./submit-button", () => ({ SubmitButton: () => null }));
 vi.mock("./where", () => ({ Where: () => null }));
@@ -44,12 +44,12 @@ const report: ReportView = {
   }],
 };
 
-async function render(saved: ReportView | null) {
+async function render(saved: ReportView | null, previousPrice: { pricePerLitre: number; date: string } | null = null) {
   vi.mocked(load).mockResolvedValue({
     scope, refused: null,
     view: {
       site: { id: 1, name: "Test site", code: "TEST", active: true }, date: "2026-01-01", report: saved,
-      openingDate: null, opening: 50, lastClose: {}, machines: [], fields: [], flags: [], locked: false,
+      openingDate: null, opening: 50, previousPrice, lastClose: {}, machines: [], fields: [], flags: [], locked: false,
     },
   });
   return renderToStaticMarkup(await ReportPage({ params: Promise.resolve({ siteId: "1", date: "2026-01-01" }), searchParams: Promise.resolve({}) }));
@@ -103,6 +103,11 @@ describe("daily report saved entries", () => {
     expect(html).toContain("Your change is waiting for the office.");
     expect(html).not.toContain("Vehicle entry editor");
     expect(html.match(/TEST-1/g)).toHaveLength(1);
+  });
+
+  it("passes the site-specific previous price into a new editor", async () => {
+    const html = await render(null, { pricePerLitre: 94.5, date: "2025-12-31" });
+    expect(html).toContain("Prior price: 94.5");
   });
 
   it("does not present an unsaved form as saved records", async () => {

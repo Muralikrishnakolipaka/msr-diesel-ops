@@ -48,6 +48,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
       date={date}
       report={report}
       opening={view.opening}
+      previousPrice={view.previousPrice}
       asksOpening={!view.openingDate || view.openingDate === date}
       lastClose={view.lastClose}
       vehicleTypes={await listItems(db(), scope, "vehicle_type")}

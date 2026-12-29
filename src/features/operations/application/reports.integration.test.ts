@@ -62,6 +62,30 @@ describe.skipIf(!url)("daily reports", () => {
     await owner.$disconnect();
   });
 
+  it("suggests only an earlier recorded price from the same site, without replacing a saved price", async () => {
+    expect((await getReport(db, admin(), site, day(4))).previousPrice).toBeNull();
+    await saveReport(db, admin(), site, day(4), report({ openingLitres: 100, pricePerLitre: 94.5 }));
+    await saveReport(db, admin(), site, day(3), report({ pricePerLitre: 99 }));
+    await removeReport(db, admin(), site, day(3), "Wrong price");
+    await saveReport(db, admin(), site, day(2), report({ pricePerLitre: null }));
+    await saveReport(db, admin(), other, day(2), report({ openingLitres: 100, pricePerLitre: 96.2 }));
+    // A later report must not affect the suggestion for a missing earlier day.
+    await saveReport(db, admin(), site, today(), report({ pricePerLitre: 98 }));
+    const a = await getReport(db, admin(), site, day(1));
+    const b = await getReport(db, admin(), other, day(1));
+    expect(a.previousPrice).toEqual({ pricePerLitre: 94.5, date: day(4) });
+    expect(b.previousPrice).toEqual({ pricePerLitre: 96.2, date: day(2) });
+    expect((await getReport(db, admin(), site, day(2))).previousPrice).toBeNull();
+    expect((await read(2)).pricePerLitre).toBeNull();
+    expect((await read(0)).pricePerLitre).toBe(98);
+    // A different price or an intentionally blank field is still saved as entered.
+    await saveReport(db, admin(), site, day(1), report({ pricePerLitre: 95.8 }));
+    expect((await read(1)).pricePerLitre).toBe(95.8);
+    await resave(1, { pricePerLitre: null });
+    expect((await read(1)).pricePerLitre).toBeNull();
+    expect((await read(4)).pricePerLitre).toBe(94.5);
+  });
+
   it("filters the site register, rejects duplicate registrations on save, and allows them tomorrow", async () => {
     const asset = (registration: string, siteId: number) => db.asset.create({ data: {
       registration, siteId, typeId: vehicle, make: "Maker", model: "Tipper", chassis: "", engine: "", owner: "", statusReason: "", remarks: "",
