@@ -41,6 +41,22 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
   const waiting = requests.some((r) => r.status === "pending");
   const history = report ? await reportHistory(db(), scope, site.id, report.id) : [];
   const can = scope.permissions;
+  const sent = report !== null && report.status !== "draft";
+  const form = (editable || asRequest) && !(asRequest && waiting) ? (
+    <ReportForm
+      siteId={site.id}
+      date={date}
+      report={report}
+      opening={view.opening}
+      asksOpening={!view.openingDate || view.openingDate === date}
+      lastClose={view.lastClose}
+      vehicleTypes={await listItems(db(), scope, "vehicle_type")}
+      machines={view.machines}
+      customFields={view.fields}
+      canSubmit={can.has("report.create") && (report?.status ?? "draft") === "draft"}
+      asRequest={asRequest}
+    />
+  ) : null;
 
   return (
     <>
@@ -61,22 +77,16 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
       {closed && <p role="status">Entry is open from {entryFrom} to {entryTo}. Outside those hours, send a change request.</p>}
       <Requests requests={requests} canDecide={scope.permissions.has("report.verify")} />
 
-      {asRequest && report && <Sheet report={report} fields={view.fields} />}
+      {/* Once sent, the report is shown as it was sent; changing it is a separate step. */}
+      {sent && report && <Sheet report={report} fields={view.fields} />}
       {asRequest && waiting ? <p>Your change is waiting for the office.</p> : editable || asRequest ? (
-        <ReportForm
-          siteId={site.id}
-          date={date}
-          report={report}
-          opening={view.opening}
-          asksOpening={!view.openingDate || view.openingDate === date}
-          lastClose={view.lastClose}
-          vehicleTypes={await listItems(db(), scope, "vehicle_type")}
-          machines={view.machines}
-          customFields={view.fields}
-          canSubmit={can.has("report.create") && (report?.status ?? "draft") === "draft"}
-          asRequest={asRequest}
-        />
-      ) : report ? (
+        sent ? (
+          <details className="panel">
+            <summary>{asRequest ? "Request a change" : "Change this report"}</summary>
+            {form}
+          </details>
+        ) : form
+      ) : sent ? null : report ? (
         <Sheet report={report} fields={view.fields} />
       ) : (
         <p>

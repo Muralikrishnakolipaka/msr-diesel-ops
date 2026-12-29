@@ -1569,3 +1569,25 @@ label.filefield .filefield__box input[type="file"] {
   .vehicles__actions .link { min-height: 36px; padding: 0; font-size: 13px; }
   .vehicles__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
+
+/* The report's buttons stay in reach at the foot of the screen, however long the sheet is. */
+.report-actions {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.report-actions__said { margin-right: auto; }
+.report-actions__said:empty { display: none; }
+@media (max-width: 760px) {
+  .report-actions { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}

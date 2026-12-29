@@ -99,16 +99,10 @@ export interface ReportFormProps {
 /** Keeps the "saved" message while the fields reload with the saved ids and version. */
 export function ReportForm(props: ReportFormProps) {
   const [result, setResult] = useState<FormState>({});
-  return (
-    <>
-      <Editor key={props.report?.version ?? "new"} {...props} onResult={setResult} />
-      {result.error && <p className="form__error" role="alert">{result.error}</p>}
-      {result.message && <p className="form__done" role="status">{result.message}</p>}
-    </>
-  );
+  return <Editor key={props.report?.version ?? "new"} {...props} result={result} onResult={setResult} />;
 }
 
-function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
+function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, result, onResult }: ReportFormProps & { result: FormState; onResult: (r: FormState) => void }) {
   const [fields, setFields] = useState<Fields>(() => fromReport(report, asksOpening));
   const [restored, setRestored] = useState(false);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
@@ -367,7 +361,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {(asRequest || (report && report.status !== "draft")) &&
         input(asRequest ? "Why is this change needed?" : "Why are you changing this report?", fields.reason, (v) => set("reason", v), { ...words, required: true, maxLength: 300 })}
 
-      <div className="panel__actions">
+      <div className="report-actions">
+        <div className="report-actions__said">
+          {result.error && <p className="form__error" role="alert">{result.error}</p>}
+          {result.message && <p className="form__done" role="status">{result.message}</p>}
+        </div>
         {asRequest ? (
           <button type="submit" className="button" disabled={pending}>
             {pending ? "Sending…" : "Send for approval"}
