@@ -1,0 +1,7 @@
+# For a server whose own web server already uses ports 80 and 443. deploy.sh adds this file when
+# .env.production has BEHIND_PROXY=yes. The app answers on this machine only; your web server serves HTTPS.
+# Never publish it on another address: the sign-in limit trusts the address your web server sends.
+services:
+  web:
+    ports:
+      - "127.0.0.1:${APP_PORT:-3100}:3000"

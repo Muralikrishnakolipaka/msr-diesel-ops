@@ -143,6 +143,25 @@ The nginx settings are in [deploy/nginx/nginx.conf.template](deploy/nginx/nginx.
 filled in from `DOMAIN`, so the file needs no editing. Updating, rolling back and certificate problems:
 [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
 
+### If the server already runs a web server
+When another site's nginx holds ports 80 and 443, leave it running and put the app behind it. In place of
+steps 3 and 4:
+
+```bash
+BEHIND_PROXY=yes DOMAIN=diesel.example.com LETSENCRYPT_EMAIL=you@example.com ./scripts/deploy.sh
+```
+
+The app then answers only on the server itself, at port 3100 (set `APP_PORT` in `.env.production` to change it).
+Copy [deploy/nginx/behind-proxy.conf.example](deploy/nginx/behind-proxy.conf.example) to
+`/etc/nginx/conf.d/diesel.example.com.conf`, change the domain, then:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx && sudo certbot --nginx -d diesel.example.com
+```
+
+Later updates are the usual `git pull` and `./scripts/deploy.sh`. For other commands in this mode, add
+`-f compose.behind-proxy.yaml`, and never start `nginx` or `certbot` from `compose.prod.yaml`.
+
 ## Administrator accounts
 
 Run these on the machine where the app is installed. On a server, add `--production` before the word.
@@ -261,7 +280,8 @@ dc() { docker compose --env-file .env.production -f compose.prod.yaml "$@"; }
 | "Too many wrong attempts" | Wait 15 minutes, or have an administrator reset the password |
 | Browser warns about the certificate on the server | Step 5 has not succeeded: check the A record and that port 80 is open |
 | `docker-credential-osxkeychain: executable file not found` (macOS) | A leftover from another Docker app. Run `export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"` and try again |
-| Port 3000, 80 or 443 already in use | Stop the other program. For development: `WEB_PORT=3001 ./scripts/dev.sh` |
+| Port 80 or 443 already in use | Another web server is there: [put the app behind it](#if-the-server-already-runs-a-web-server) |
+| Port 3000 already in use | Stop the other program, or `WEB_PORT=3001 ./scripts/dev.sh` |
 
 ## Project documents
 
