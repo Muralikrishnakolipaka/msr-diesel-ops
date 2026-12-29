@@ -51,6 +51,16 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     await expect(getPayment(db,other,saved[0].id)).rejects.toThrow("access");
     await expect(submitPayments(db,user,{rows:saved,response:""})).rejects.toThrow("supplier");
   });
+  it("stores grouped rupee amounts as exact decimals and totals the submitted payments",async()=>{
+    const input:SaveInput={batchId:randomUUID(),date,rows:[row(a,"2,10,200"),row(a,"26,400.25")]};
+    const saved=await saveDrafts(db,user,input);
+    const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n%%EOF"));
+    const attached=await Promise.all(saved.map(r=>attachInvoice(db,user,r,invoice)));
+    await submitPayments(db,user,{rows:attached,response:""});
+    expect((await getPayment(db,user,saved[0].id)).payment.amount).toBe("210200.00");
+    expect((await getPayment(db,user,saved[1].id)).payment.amount).toBe("26400.25");
+    expect((await listPayments(db,director,{})).summary.find(s=>s.status==="pending")?.amount).toBe("236600.25");
+  });
   it("reviews individual payments, enforces remarks, versions, creator correction and approval lock",async()=>{
     const [p,q,r]=await submitted(3);
     expect((await listPayments(db,director,{},true)).count).toBe(3);

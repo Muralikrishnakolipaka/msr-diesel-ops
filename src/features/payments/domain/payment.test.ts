@@ -9,7 +9,16 @@ describe("payment rules",()=>{
     expect(rupees(BigInt(1))).toBe("0.01");
     expect(money("70050.00")).toBe("₹70,050.00");
   });
-  it.each(["","-1","1.234","1e3","Infinity","1,234","1000000000000","foo"])("rejects invalid amounts: %s",v=>expect(toPaise(v)).toBeNull());
+  it("accepts correctly formatted Indian and international amounts without rounding",()=>{
+    expect(toPaise("2,10,200")).toBe(BigInt(21020000));
+    expect(toPaise("26,400")).toBe(BigInt(2640000));
+    expect(toPaise("210,200.75")).toBe(BigInt(21020075));
+    expect(toPaise(" 9,99,99,99,99,999.99 ")).toBe(BigInt("99999999999999"));
+    expect(totalAmounts(["2,10,200","26,400"])).toBe("236600.00");
+    expect(money(totalAmounts(["2,10,200","26,400"]))).toBe("₹2,36,600.00");
+    expect(submissionError({supplier:"Sample",amount:"2,10,200",siteId:1,purpose:"Parts",invoice:true})).toBeNull();
+  });
+  it.each(["","-1","1.234","1e3","Infinity","2,1,200","12,34","1,234,56","1,,000","01,000","1,000.123","1,000,000,000,000","1000000000000","₹1,000","foo"])("rejects invalid amounts: %s",v=>expect(toPaise(v)).toBeNull());
   it("requires nonzero amount, assigned site, supplier, purpose and invoice on submission",()=>{
     const ready={supplier:"Sample supply",amount:"1.20",siteId:1,purpose:"Parts",invoice:true};
     expect(submissionError(ready)).toBeNull();
