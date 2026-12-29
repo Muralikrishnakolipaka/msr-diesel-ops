@@ -1,5 +1,5 @@
 # For your own nginx, when it already serves other sites. Copy to /etc/nginx/conf.d/<domain>.conf, change
-# the domain (and 3100 if you set APP_PORT), run `nginx -t`, reload, then `certbot --nginx -d <domain>`.
+# the domain (and 3180 if you set APP_PORT), run `nginx -t`, reload, then `certbot --nginx -d <domain>`.
 
 # Limits per client address, as in nginx.conf.template.
 map $request_method $msr_posting {
@@ -29,11 +29,11 @@ server {
     proxy_read_timeout 90s;
 
     location / {
-        proxy_pass http://127.0.0.1:3100;
+        proxy_pass http://127.0.0.1:3180;
     }
     # Room for the register import, and nowhere else.
     location = /assets/import {
         client_max_body_size 7m;
-        proxy_pass http://127.0.0.1:3100;
+        proxy_pass http://127.0.0.1:3180;
     }
 }

@@ -151,7 +151,7 @@ steps 3 and 4:
 BEHIND_PROXY=yes DOMAIN=diesel.example.com LETSENCRYPT_EMAIL=you@example.com ./scripts/deploy.sh
 ```
 
-The app then answers only on the server itself, at port 3100 (set `APP_PORT` in `.env.production` to change it).
+The app then answers only on the server itself, at port 3180 (set `APP_PORT` in `.env.production` to change it).
 Copy [deploy/nginx/behind-proxy.conf.example](deploy/nginx/behind-proxy.conf.example) to
 `/etc/nginx/conf.d/diesel.example.com.conf`, change the domain, then:
 

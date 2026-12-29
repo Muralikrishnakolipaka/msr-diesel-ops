@@ -25,7 +25,7 @@ if grep -q '^BEHIND_PROXY=yes$' .env.production; then
   dc rm --stop --force nginx certbot certs
   dc up --build --detach --wait web worker
   port=$(sed -n 's/^APP_PORT=//p' .env.production)
-  echo "Running at http://127.0.0.1:${port:-3100}, on this machine only. No accounts are created: ./scripts/admin.sh --production create"
+  echo "Running at http://127.0.0.1:${port:-3180}, on this machine only. No accounts are created: ./scripts/admin.sh --production create"
   echo "Point your web server at it: deploy/nginx/behind-proxy.conf.example"
   exit 0
 fi
