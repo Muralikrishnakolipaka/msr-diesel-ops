@@ -69,3 +69,55 @@ export async function removeTwoStep(db: PrismaClient, mobile: string) {
   });
   return user.name;
 }
+
+/** The account that outlives a clean: the oldest administrator. */
+export async function firstAdministrator(db: PrismaClient) {
+  const user = await db.user.findFirst({ where: { role: { name: ADMINISTRATOR } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  if (!user) throw new Refused("There is no administrator to keep. Create one first: admin.sh create.");
+  return user;
+}
+
+/**
+ * Empties the database for a fresh start, keeping one account with its password and second step.
+ * The one place business data and the audit log are really deleted. Run the seed afterwards for the starter lists.
+ */
+export async function cleanData(db: PrismaClient) {
+  const kept = await firstAdministrator(db);
+  const others = { userId: { not: kept.id } };
+  await db.$transaction(
+    async (tx) => {
+      // Children before parents: every relation refuses to delete a row that is still used.
+      await tx.dashboardRole.deleteMany();
+      await tx.dashboardChart.deleteMany();
+      await tx.dashboard.deleteMany();
+      await tx.chart.deleteMany();
+      await tx.backupUpload.deleteMany();
+      await tx.backupRun.deleteMany();
+      await tx.backupPlan.deleteMany();
+      await tx.backupDestination.deleteMany();
+      await tx.changeRequest.deleteMany();
+      await tx.stockAdjustment.deleteMany();
+      await tx.issueLine.deleteMany();
+      await tx.dailyReport.deleteMany();
+      await tx.assetAssignment.deleteMany();
+      await tx.asset.deleteMany();
+      await tx.listItem.deleteMany();
+      await tx.fieldDefinition.deleteMany();
+      await tx.userSite.deleteMany();
+      await tx.site.deleteMany();
+      await tx.appSetting.deleteMany();
+      await tx.session.deleteMany();
+      await tx.verification.deleteMany();
+      await tx.twoFactor.deleteMany({ where: others });
+      await tx.account.deleteMany({ where: others });
+      await tx.user.deleteMany({ where: { id: { not: kept.id } } });
+      await tx.rolePermission.deleteMany({ where: { role: { isSystem: false } } });
+      await tx.role.deleteMany({ where: { isSystem: false } });
+      await tx.user.update({ where: { id: kept.id }, data: { active: true } });
+      await tx.auditLog.deleteMany();
+      await record(tx, { actor: CONSOLE, action: "database.cleaned", subjectType: "user", subjectId: kept.id });
+    },
+    { timeout: 120_000 },
+  );
+  return kept.name;
+}

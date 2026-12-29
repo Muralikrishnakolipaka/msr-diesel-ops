@@ -6,7 +6,7 @@ Breaking one is a bug even if tests pass.
 2. Stock figures are calculated. The person entering a day may type opening, used or balance over the calculated one (owner's decision, 29 Dec 2026): a typed figure is kept, carried forward and flagged when it differs.
 3. Stock writes for a site happen in one transaction with that site row locked.
 4. Saving a report changes lines by id. Never delete-and-reinsert.
-5. Business data is soft-deleted. `audit_log` is append-only.
+5. Business data is soft-deleted. `audit_log` is append-only. The one exception is `scripts/admin.sh clean`, run at the server console to start again (owner's request, 29 Dec 2026).
 6. Permissions are checked in the use case, not only in the UI.
 7. No SQL built from user input; chart definitions go through the allow-list.
 8. No secrets in code, fixtures or logs. No test calls a real cloud account.
