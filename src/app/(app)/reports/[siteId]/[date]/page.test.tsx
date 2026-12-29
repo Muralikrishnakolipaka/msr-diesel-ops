@@ -40,7 +40,7 @@ const report: ReportView = {
     id: 1, assetId: null, custom: {}, vehicleTypeId: 1, purpose: null, registration: "TEST-1",
     vehicle: "Test vehicle", litres: 15, startMeter: 10, closeMeter: 12, run: null, worked: 2, typed: false,
     meterUnit: "hours", holes: null, holeDepthFt: null, trips: 2, tonnage: 3,
-    breakdown: false, remarks: "Test remark", shift: "day",
+    breakdown: false, remarks: "Test remark", shift: "day", vehicleCategory: "hire",
   }],
 };
 
@@ -69,6 +69,8 @@ describe("daily report saved entries", () => {
     expect(html.indexOf("</details>")).toBeLessThan(html.indexOf("TEST-1"));
     expect(html.match(/TEST-1/g)).toHaveLength(1);
     expect(html).toContain("Test remark");
+    expect(html).toContain("Vehicle Category");
+    expect(html).toContain("Hire");
   });
 
   it("shows saved draft rows below the editable form", async () => {

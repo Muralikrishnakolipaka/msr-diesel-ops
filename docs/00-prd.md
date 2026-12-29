@@ -57,7 +57,7 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 
 ### 5.3 Daily operations
 - One **daily report** per site per date: diesel received, issue lines, remarks.
-- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
+- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), Vehicle Category (Own or Hire, required on each daily vehicle entry), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
 - Diesel received may carry an optional price per litre, used for cost figures.
 - Opening = previous report's closing. The first report of a site takes an opening figure once.
 - A tank dip that disagrees with the books is recorded as a **stock adjustment** with a reason. Opening stock is never typed over.
@@ -66,7 +66,7 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 - A half-filled form survives a refresh or a dropped connection (kept in the browser until saved).
 - The form follows the order of the paper report. All totals are calculated.
 - **Trips and tonnage by shift:** day and night totals on the report. If they differ from the sum of the lines, the report says so; it does not block saving.
-- **Diesel with no machine** (welding, a generator not in the register): a line with a purpose instead of a vehicle.
+- New issue lines require a vehicle selection. Previously stored diesel-without-machine (purpose-only) lines remain readable and can be retained during correction; no new purpose-only lines.
 - **Meter readings:** SMR is the start reading, CMR the closing one, in hours or km by machine type. The start is filled from that machine's last closing; a gap or a backwards reading is flagged. Where no start reading exists, hours or km may be typed and the line is marked "typed".
 - **Drilling:** holes and depth per hole in feet; total feet is calculated.
 

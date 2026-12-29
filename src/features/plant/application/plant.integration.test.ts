@@ -115,13 +115,30 @@ describe.skipIf(!url)("plant register", () => {
 
   it("lets a report name a machine only where it is", async () => {
     const id = await saveAsset(db, admin, null, machine({ registration: "New" }), { siteId: siteB });
-    const line = { id: null, assetId: id, vehicleTypeId: tipper, purpose: null, registration: "New", litres: 1, startMeter: 1, closeMeter: 2, run: null,
+    const line = { id: null, assetId: id, vehicleTypeId: tipper, vehicleCategory: "own" as const, purpose: null, registration: "New", litres: 1, startMeter: 1, closeMeter: 2, run: null,
       meterUnit: "hours" as const, holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "" };
     const report = { version: null, openingLitres: 10, received: 0, pricePerLitre: null, tripsDay: null, tripsNight: null,
       tonnageDay: null, tonnageNight: null, remarks: "", reason: "", lines: [line] };
     await expect(saveReport(db, admin, siteA, today(), report)).rejects.toThrow("not at this site");
     await saveReport(db, admin, siteB, today(), report);
     expect((await db.issueLine.findFirstOrThrow()).meterKey).toBe(`#${id}`);
+  });
+
+  it("accepts a register machine without a type instead of requiring a purpose", async () => {
+    const id = await saveAsset(db, admin, null, machine({ registration: "TEST-UNTYPED" }), { siteId: siteA });
+    // Model supports legacy imported machines without a type; new machine forms require one.
+    await db.asset.update({ where: { id }, data: { typeId: null } });
+    await saveReport(db, admin, siteA, today(), {
+      version: null, openingLitres: 10, received: 0, pricePerLitre: null, tripsDay: null, tripsNight: null,
+      tonnageDay: null, tonnageNight: null, remarks: "", reason: "", lines: [{
+        id: null, assetId: id, vehicleTypeId: null, purpose: null, vehicleCategory: "hire", registration: "TEST-UNTYPED",
+        litres: 1, startMeter: null, closeMeter: null, run: null, meterUnit: "hours",
+        holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "",
+      }],
+    });
+    const saved = (await getReport(db, admin, siteA, today())).report!.lines[0];
+    expect(saved).toMatchObject({ assetId: id, vehicleTypeId: null, purpose: null, vehicleCategory: "hire" });
+    expect(saved.vehicle).not.toBe("");
   });
 
   it("enforces a required field on reports and machines", async () => {
