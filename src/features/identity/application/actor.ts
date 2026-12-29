@@ -9,6 +9,7 @@ export async function loadActor(db: PrismaClient, userId: string) {
   const scope: AccessScope = {
     userId: user.id,
     userName: user.name,
+    roleName: user.role.name,
     permissions: new Set(user.role.permissions.map((p) => p.permission).filter(isPermission)),
     sites: user.allSites ? "all" : user.sites.map((s) => s.siteId),
   };

@@ -4,6 +4,8 @@ import type { Permission } from "./permissions";
 export interface AccessScope {
   userId: string;
   userName: string;
+  /** Set from the authenticated account, never from a form. */
+  roleName?: string;
   permissions: ReadonlySet<Permission>;
   sites: "all" | readonly number[];
 }

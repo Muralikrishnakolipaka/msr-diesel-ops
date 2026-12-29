@@ -111,6 +111,11 @@ server {
     location / {
         proxy_pass $app;
     }
+    # Only the individual payment invoice endpoint accepts a 5 MiB file.
+    location = /payments/invoice/upload {
+        client_max_body_size 6m;
+        proxy_pass $app;
+    }
     # Room for the register import, and nowhere else.
     location = /assets/import {
         client_max_body_size 7m;

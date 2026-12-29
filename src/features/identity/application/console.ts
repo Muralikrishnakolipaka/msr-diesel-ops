@@ -83,6 +83,7 @@ export async function firstAdministrator(db: PrismaClient) {
  */
 export async function cleanData(db: PrismaClient) {
   const kept = await firstAdministrator(db);
+  if (await db.paymentBatch.count()) throw new Refused("Daily Payments exist. The diesel clean command cannot remove financial records.");
   const others = { userId: { not: kept.id } };
   await db.$transaction(
     async (tx) => {

@@ -30,3 +30,6 @@ Purposeful and short (150 to 300 ms): tab pill slides, totals count to the new v
 Signed-in screens use Cadra's working sizes (`src/app/(app)/compact.css`): 14px text, one header row, 36px controls with a mouse and 44px with touch. Check at 1366×768, 1536×864 and 1280×720 (common Windows laptop sizes, the last two being 1920×1080 at 125% and 150%), at 768px and at 375px.
 
 Light is the default. The header switch stores the choice in a `theme` cookie, and the server sets `data-theme` on the page, so nothing flashes.
+
+## Daily Payments
+The Daily Payments tab follows Home. Desktop has an editable sheet with local scrolling, phones have labeled individual cards, tablets use compact cards. Status colors use theme tokens; each Director decision has its own confirmation and required remarks for Hold/Clarification. On mobile where Payments is visible, Office check is available in More to keep four readable primary items.

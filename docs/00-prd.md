@@ -147,6 +147,10 @@ Each forecast shows its method and, once there is history, how far off it was ov
 ### 5.10 Telemetry and protection (owner, 26 December 2026)
 Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits. Every error explained on screen. Acceptance: `specs/m7-observability-hardening.md`.
 
+### Daily Payments (v1.2 proposed addition)
+
+Daily payment authorization with independent Director decisions, invoice evidence, clarification, history, notifications and Excel export, following [the approved design spec](specs/daily-payments.md). No automatic bank transfers, accounting, payroll or stock changes. Merge accepts this scope extension.
+
 ## 6. Not in v1
 | Cut | Reconsider when |
 |---|---|
@@ -155,7 +159,7 @@ Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits
 | Admin-created modules or forms (a full form builder) | Custom fields prove insufficient twice |
 | Offline-first or native mobile app | Site connectivity proves too poor for the draft-and-retry behaviour |
 | Fuel sensors, GPS, telematics | A customer asks and pays |
-| Purchase, billing, payroll, accounting | Separate product decision |
+| Purchase, billing, payroll, accounting (except the separate daily payment authorization described above) | Separate product decision |
 | SMS, WhatsApp or email messages | Admin resets stop being enough |
 | Machine-learning forecasts | A year of data shows the simple ones are not good enough |
 | Telugu or other languages | Site managers ask |

@@ -1,0 +1,33 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { AppNavigation, type AppLink } from "./app-navigation";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/payments" }));
+
+const links: AppLink[] = [
+  { href: "/home", label: "Home", icon: "home" },
+  { href: "/payments", label: "Daily Payments", icon: "payments" },
+  { href: "/analytics", label: "Analytics", icon: "analytics" },
+  { href: "/check", label: "Office check", icon: "check" },
+  { href: "/assets", label: "Machines", icon: "machines" },
+];
+
+describe("payment navigation", () => {
+  it("keeps payments immediately after Home on desktop and mobile", () => {
+    const html = renderToStaticMarkup(<AppNavigation links={links} />);
+    const navs = html.split("<nav").slice(1);
+    expect(navs).toHaveLength(2);
+    for (const nav of navs) {
+      expect(nav.indexOf('href="/home"')).toBeLessThan(nav.indexOf('href="/payments"'));
+      expect(nav.indexOf('href="/payments"')).toBeLessThan(nav.indexOf('href="/analytics"'));
+      expect(nav.match(/<a\b[^>]*href="\/payments"[^>]*>/)?.[0]).toContain('class="app-nav__item is-active"');
+    }
+    expect(navs[1]).toContain("Office check");
+  });
+
+  it("does not show payments without an authorized link", () => {
+    const html = renderToStaticMarkup(<AppNavigation links={links.filter(link => link.href !== "/payments")} />);
+    expect(html).not.toContain('href="/payments"');
+    expect(html).toContain(">Check<");
+  });
+});

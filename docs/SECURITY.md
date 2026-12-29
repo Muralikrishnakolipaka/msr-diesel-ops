@@ -52,3 +52,8 @@ Names, mobile numbers and activity of employees. No other personal data is plann
 
 ## Location
 Asked only when a supervisor submits or requests a change; refused without it. It comes from the person's own device, so it can be faked: treat it as a guide. Browsers give it only over HTTPS or on localhost.
+
+## Daily Payments
+New `payment.view`, `payment.create`, `payment.approve`, `payment.export` permissions. Seeded Director and Payment user roles create no accounts; existing roles are left unchanged (Administrator retains all permissions for delegation). Decisions also require the authenticated Director role and refuse self-approval. Every query filters by current site scope; drafts are creator-only, corrections require the creator and remain at their submitted site. Approved rows are immutable through the application. Row locks and conditional versions guard concurrent saves. Financial authorization does not transfer money.
+
+Invoices are private DB blobs; independent upload requests are origin-checked and bounded, with the 5 MiB limit and route-only nginx 6 MiB cap. Images are decoded/re-encoded, PDF header/trailer checked (not a malware scan); authenticated file routes use explicit MIME, nosniff, no-store, restrictive CSP and attachment fallback. PDF preview uses the browser's native viewer, never executable HTML in the app. Verify mobile native capture and PDF behavior on actual devices. Backups must be encrypted and restore-tested prior to financial use; benchmark dump memory and storage growth.

@@ -13,6 +13,7 @@ import "./compact.css";
 
 const LINKS: (AppLink & { needs?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
+  { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
   { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },

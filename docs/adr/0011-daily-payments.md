@@ -1,0 +1,3 @@
+# ADR 0011: Daily Payments
+
+Proposed (merge accepts): the approved separate payment authorization module expands the product scope without adding accounting, bank transfers or payroll. It uses the existing permission and site model; approval additionally requires the Director role and excludes the creator. The Administrator retains all permissions for delegation but cannot directly decide a payment. Immutable invoice bytes live in MySQL, separate from row queries, so atomic revisions and encrypted backup/restore share the existing architecture. The 5 MiB per-file cap and upload-specific proxy limit avoid global request changes. Benchmark backup size/memory before production; large volumes may warrant private object storage in a later ADR.

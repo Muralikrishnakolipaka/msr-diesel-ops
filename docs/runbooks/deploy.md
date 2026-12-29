@@ -45,3 +45,6 @@ A server set up before nginx replaced Caddy: run `dc up -d --build --remove-orph
 ## Roll back
 `git checkout <noted commit>` and `dc up -d --build`. Migrations are not undone: if the update added one that the
 old code cannot live with, restore that backup (`backups.md`).
+
+## Daily Payments rollout
+Review the access-control PR with the owner. Before using financial data, verify an encrypted backup and restore in an isolated database, and check disk/memory capacity for invoice blobs. Deploy via the normal setup migration/grants/seed path. For a server using the behind-proxy configuration, compare the existing MSR virtual host with the new `/payments/invoice/upload` location from `deploy/nginx/behind-proxy.conf.example`. Apply only that MSR location if required, validate proxy configuration, and coordinate any shared proxy reload with the server owner. Do not widen the global body limit or restart unrelated containers. Test small and 5 MiB invoice uploads, gallery/camera, PDF opening/download, permissions and notification/history before production acceptance.

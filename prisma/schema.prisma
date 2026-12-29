@@ -31,6 +31,8 @@ model User {
   accounts  Account[]
   twoFactor TwoFactor[]
   sites     UserSite[]
+  paymentBatches PaymentBatch[]
+  paymentNotifications PaymentNotification[]
 
   @@map("user")
 }
@@ -131,6 +133,7 @@ model Site {
   assets        Asset[]
   assignments   AssetAssignment[]
   changeRequests ChangeRequest[]
+  payments Payment[]
 
   @@map("site")
 }
@@ -539,4 +542,108 @@ model ChangeRequest {
   @@index([siteId, reportDate])
   @@index([status])
   @@map("change_request")
+}
+
+enum PaymentStatus {
+  draft
+  pending
+  approved
+  held
+  clarification
+}
+
+/// A date and creator group the rows, but every row has its own decision.
+model PaymentBatch {
+  id            String    @id @db.Char(36)
+  paymentDate   DateTime  @db.Date
+  createdById   String    @db.VarChar(36)
+  createdBy     User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdByName String    @db.VarChar(80)
+  createdAt     DateTime  @default(now())
+  rows          Payment[]
+
+  @@index([createdById, paymentDate])
+  @@index([paymentDate])
+  @@map("payment_batch")
+}
+
+model Payment {
+  id           String        @id @db.Char(36)
+  batchId      String        @db.Char(36)
+  batch        PaymentBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  position     Int
+  siteId       Int?
+  site         Site?         @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  supplier     String        @db.VarChar(120)
+  amount       Decimal?      @db.Decimal(14, 2)
+  purpose      String        @db.VarChar(300)
+  reference    String        @db.VarChar(100)
+  status       PaymentStatus @default(draft)
+  version      Int           @default(1)
+  directorRemarks String     @default("") @db.VarChar(1000)
+  submittedAt  DateTime?
+  decidedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+  invoices     PaymentInvoice[]
+  events       PaymentEvent[]
+  notifications PaymentNotification[]
+
+  @@index([batchId, position])
+  @@index([siteId, status, deletedAt])
+  @@index([status, submittedAt])
+  @@map("payment")
+}
+
+/// Each version is immutable. Storage bytes are never selected in list queries.
+model PaymentInvoice {
+  id          Int      @id @default(autoincrement())
+  paymentId   String   @db.Char(36)
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  revision    Int
+  filename    String   @db.VarChar(180)
+  contentType String   @db.VarChar(40)
+  size        Int
+  sha256      String   @db.Char(64)
+  bytes       Bytes    @db.MediumBlob
+  uploadedBy  String   @db.VarChar(36)
+  createdAt   DateTime @default(now())
+
+  @@unique([paymentId, revision])
+  @@map("payment_invoice")
+}
+
+/// Append-only history, including field snapshots and previous invoice revisions.
+model PaymentEvent {
+  id          BigInt         @id @default(autoincrement())
+  paymentId   String         @db.Char(36)
+  payment     Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actorId     String         @db.VarChar(36)
+  actorName   String         @db.VarChar(80)
+  action      String         @db.VarChar(40)
+  fromStatus  PaymentStatus?
+  toStatus    PaymentStatus
+  remark      String         @default("") @db.VarChar(1000)
+  before      Json?
+  after       Json?
+  createdAt   DateTime       @default(now())
+
+  @@index([paymentId, id])
+  @@map("payment_event")
+}
+
+model PaymentNotification {
+  id          BigInt   @id @default(autoincrement())
+  paymentId   String   @db.Char(36)
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  recipientId String   @db.VarChar(36)
+  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  message     String   @db.VarChar(1100)
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([paymentId])
+  @@map("payment_notification")
 }
