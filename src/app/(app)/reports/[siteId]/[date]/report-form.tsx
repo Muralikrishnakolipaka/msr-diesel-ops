@@ -165,6 +165,8 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   };
 
   const [ticked, setTicked] = useState<number[]>([]);
+  /** Rows whose drilling and breakdown boxes are showing. */
+  const [extra, setExtra] = useState<string[]>([]);
   const notListed = machines.filter((m) => !fields.lines.some((line) => line.assetId === m.id));
   const chosen = notListed.filter((m) => ticked.includes(m.id));
   const addTicked = () => {
@@ -213,47 +215,52 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
 
       <h2>Vehicle entries</h2>
       {fields.lines.length > 0 && (
-        <div className="vehicles__head" aria-hidden="true">
-          {["S.No", "Vehicle", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", ""].map((h, i) => <span key={i}>{h}</span>)}
-        </div>
-      )}
+        <div className="card vehicles">
+          <div className="vehicles__head" aria-hidden="true">
+            {["S.No", "Vehicle", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
+          </div>
       {fields.lines.map((row, index) => {
         const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
         const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
-        const cell = (label: string, value: string, onChange: (value: string) => void, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
+        const more = extra.includes(row.key) || Boolean(row.holes || row.breakdown) || lineFields.some((f) => f.required && !f.archived);
+        const cell = (label: string, value: string, onChange: (value: string) => void, attributes?: React.InputHTMLAttributes<HTMLInputElement>) => (
           <label>
             <span className="vehicles__label">{label}</span>
-            <input type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => onChange(e.target.value)} {...extra} />
+            <input type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => onChange(e.target.value)} {...attributes} />
           </label>
         );
         return (
-          <fieldset key={row.key} className="card vehicles__row">
+          <fieldset key={row.key} className="vehicles__row">
             <legend className="sr-only">Vehicle {index + 1}</legend>
             <strong className="vehicles__no">{index + 1}</strong>
             <div className="vehicles__vehicle">
-              {machines.length > 0 && (
-                <select aria-label="Vehicle from the register" value={row.assetId ?? ""} onChange={(e) => pick(row, Number(e.target.value))}>
-                  <option value="">Not in the list</option>
-                  {machines.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-                </select>
-              )}
-              {row.assetId === null && (
-                <>
-                  <select aria-label="Machine type" value={row.vehicleTypeId} onChange={(e) => setRow(row.key, { vehicleTypeId: e.target.value })}>
-                    <option value="">No machine</option>
-                    {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
-                  {row.vehicleTypeId === ""
-                    ? <input aria-label="Purpose" placeholder="Purpose (welding, …)" required maxLength={80} value={row.purpose} onChange={(e) => setRow(row.key, { purpose: e.target.value })} />
-                    : <input aria-label="Registration" placeholder="Registration" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
-                        onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />}
-                </>
-              )}
-              {previous !== undefined && <span className="hint">Last closing: {previous}</span>}
+              <select
+                aria-label="Vehicle"
+                value={row.assetId !== null ? `a${row.assetId}` : row.vehicleTypeId ? `t${row.vehicleTypeId}` : ""}
+                onChange={(e) => {
+                  const [kind, id] = [e.target.value[0], e.target.value.slice(1)];
+                  if (kind === "a") pick(row, Number(id));
+                  else setRow(row.key, { assetId: null, vehicleTypeId: id, registration: row.assetId === null ? row.registration : "" });
+                }}
+              >
+                <option value="">Not a machine</option>
+                {machines.length > 0 && (
+                  <optgroup label="From the register">
+                    {machines.map((m) => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
+                  </optgroup>
+                )}
+                <optgroup label="Not in the register">
+                  {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={`t${t.id}`}>{t.label}</option>)}
+                </optgroup>
+              </select>
+              {row.assetId === null && (row.vehicleTypeId === ""
+                ? <input aria-label="Purpose" placeholder="Purpose" required maxLength={80} value={row.purpose} onChange={(e) => setRow(row.key, { purpose: e.target.value })} />
+                : <input aria-label="Registration" placeholder="Reg. no" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
+                    onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />)}
             </div>
             {cell("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }))}
-            {cell("SMR", row.startMeter, (v) => setRow(row.key, { startMeter: v }))}
+            {cell("SMR", row.startMeter, (v) => setRow(row.key, { startMeter: v }), { placeholder: previous === undefined ? undefined : String(previous), title: previous === undefined ? undefined : `Last closing: ${previous}` })}
             {cell("CMR", row.closeMeter, (v) => setRow(row.key, { closeMeter: v }))}
             <div className="vehicles__run">
               {needsTyped
@@ -275,11 +282,17 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
               </select>
             </label>
             {cell("Remarks", row.remarks, (v) => setRow(row.key, { remarks: v }), { ...words, maxLength: 500 })}
-            <button type="button" className="link link--danger" aria-label={`Remove vehicle ${index + 1}`} onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
-              Remove
-            </button>
-            <details className="more vehicles__more" open={Boolean(row.holes || row.breakdown) || lineFields.some((f) => f.required && !f.archived)}>
-              <summary>Drilling, breakdown</summary>
+            <div className="vehicles__actions">
+              <button type="button" className="link" aria-expanded={more} aria-label={`Drilling and breakdown for vehicle ${index + 1}`}
+                onClick={() => setExtra(extra.includes(row.key) ? extra.filter((k) => k !== row.key) : [...extra, row.key])}>
+                More
+              </button>
+              <button type="button" className="link link--danger" aria-label={`Remove vehicle ${index + 1}`} onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
+                Remove
+              </button>
+            </div>
+            {more && (
+            <div className="vehicles__more">
               <div className="grid2">
                 {input("Holes drilled", row.holes, (v) => setRow(row.key, { holes: v }), { step: 1 })}
                 {input("Depth per hole (ft)", row.holeDepthFt, (v) => setRow(row.key, { holeDepthFt: v }))}
@@ -289,10 +302,13 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                 </label>
                 <CustomInputs fields={lineFields} values={row.custom} onChange={(custom) => setRow(row.key, { custom })} />
               </div>
-            </details>
+            </div>
+            )}
           </fieldset>
         );
       })}
+        </div>
+      )}
       <button type="button" className="button button--quiet" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>
         + Add vehicle
       </button>
