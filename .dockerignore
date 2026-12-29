@@ -11,3 +11,6 @@ backups
 .omc
 .taste-skill
 .claude
+# A top-level app/ or pages/ folder would replace src/app in the build, and every route type would fail.
+/app
+/pages
