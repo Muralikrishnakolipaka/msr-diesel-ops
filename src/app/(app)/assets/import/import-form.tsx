@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { FileField } from "@/components/app/file-field";
 import { runImport, type ImportState } from "./actions";
 
-export function ImportForm() {
+export function ImportForm({ addSites }: { addSites: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   const selectedFile = useRef<File | null>(null);
   const [state, setState] = useState<ImportState>({});
@@ -71,7 +71,7 @@ export function ImportForm() {
         </label>
 
         <label className="check">
-          <input type="checkbox" name="createSites" />
+          <input type="checkbox" name="createSites" defaultChecked={addSites} />
           Add sites named in the file that do not exist yet
         </label>
 
