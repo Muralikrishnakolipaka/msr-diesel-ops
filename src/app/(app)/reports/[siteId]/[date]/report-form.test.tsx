@@ -38,6 +38,19 @@ describe("vehicle entry form", () => {
     expect(html).toContain('<option value="hire" selected="">Hire</option>');
   });
 
+  it("keeps every entry and action in the same responsive sheet", () => {
+    const html = render([vehicle, { ...vehicle, id: 2, startMeter: null, closeMeter: null }]);
+    expect(html).toContain('role="region" aria-label="Vehicle entries" tabindex="0"');
+    expect(html.match(/class="vehicles__row"/g)).toHaveLength(2);
+    for (const field of ["category", "hsd", "smr", "cmr", "run", "trips", "tonnage", "shift", "remarks", "actions"]) {
+      expect(html.match(new RegExp(`class="vehicles__${field}"`, "g"))).toHaveLength(2);
+    }
+    expect(html).toContain("Hours worked");
+    expect(html).toContain('class="vehicles__worked">2</span>');
+    expect(html).toContain('aria-label="Remove vehicle 2"');
+    expect(html).toContain("Save and submit");
+  });
+
   it("keeps the existing legacy label without rendering an editable purpose input", () => {
     const html = render([{ ...vehicle, vehicleTypeId: null, purpose: "Welding", vehicleCategory: null, vehicle: "Welding" }]);
     expect(html).toContain("Welding (existing entry)");

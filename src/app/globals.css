@@ -1544,30 +1544,102 @@ label.filefield .filefield__box input[type="file"] {
   color: var(--text);
 }
 
-/* Vehicle entries: one sheet, a line per vehicle on a wide screen; labelled boxes on a phone. */
+/* Vehicle entries: compact cards for touch, a scrollable sheet for laptops. */
+.page .card.vehicles {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .vehicles__head { display: none; }
-.form .vehicles__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; min-width: 0; margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--line-2); }
-.form .vehicles__row:first-of-type { border-top: 0; }
+.form .vehicles__row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.vehicles__row > *, .vehicles__run > *, .vehicles__vehicle > * { min-width: 0; }
 .vehicles__row input:not([type="checkbox"]), .vehicles__row select { width: 100%; min-width: 0; }
-.vehicles__vehicle, .vehicles__more, .vehicles__no, .vehicles__actions { grid-column: 1 / -1; }
-.vehicles__vehicle { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.vehicles__actions { display: flex; gap: 16px; }
-.vehicles__run { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 4px; align-items: end; }
-.vehicles__worked { align-self: center; font-variant-numeric: tabular-nums; }
-.page .form .vehicles__run select { padding-inline: 6px 0; }
-@media (min-width: 1280px) {
-  .page .card.vehicles { padding: 6px 10px; }
+.vehicles__no { grid-column: 1 / 3; grid-row: 1; align-self: center; font-size: 13px; }
+.vehicles__actions { grid-column: 3 / -1; grid-row: 1; display: flex; gap: 12px; justify-content: flex-end; align-items: center; }
+.vehicles__actions .link { padding: 0 2px; font-size: 13px; }
+.vehicles__vehicle, .vehicles__run, .vehicles__more, .vehicles__remarks { grid-column: 1 / -1; }
+.vehicles__vehicle { display: grid; gap: 6px; }
+.vehicles__category, .vehicles__hsd, .vehicles__smr, .vehicles__cmr { grid-column: span 3; }
+.vehicles__trips, .vehicles__tonnage, .vehicles__shift { grid-column: span 2; }
+.vehicles__run { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 6px; align-items: end; }
+.vehicles__result { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.vehicles__worked {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  color: var(--text);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.vehicles__more { border-top: 1px solid var(--line-2); padding-top: 10px; }
+.page .form .vehicles__run select { padding-inline: 8px 0; }
+@media (max-width: 639px) {
+  .page .form .vehicles__row input:not([type="checkbox"]), .page .form .vehicles__row select {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+  .vehicles__worked { min-height: 44px; }
+  .vehicles__row input, .vehicles__row select, .vehicles__add { scroll-margin-bottom: 170px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .form .vehicles__row { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+  .vehicles__no { grid-column: 1 / 5; }
+  .vehicles__actions { grid-column: 5 / -1; }
+  .vehicles__vehicle { grid-column: span 6; }
+  .vehicles__category, .vehicles__hsd, .vehicles__smr, .vehicles__cmr { grid-column: span 3; }
+  .vehicles__run { grid-column: span 6; }
+  .vehicles__trips { grid-column: span 2; }
+  .vehicles__tonnage, .vehicles__shift { grid-column: span 3; }
+  .vehicles__remarks { grid-column: span 4; }
+}
+@media (min-width: 1024px) {
+  .page .card.vehicles {
+    --vehicle-columns: 28px minmax(158px, 2fr) minmax(99px, 1fr) repeat(3, minmax(69px, 0.8fr)) minmax(126px, 1.3fr) minmax(59px, 0.65fr) minmax(76px, 0.85fr) minmax(76px, 0.8fr) minmax(100px, 1.2fr) 100px;
+    display: block;
+    overflow-x: auto;
+    padding: 6px 10px;
+    border: 1px solid var(--line-2);
+    background: var(--glass);
+    box-shadow: var(--shadow);
+  }
   .vehicles__head, .form .vehicles__row {
     display: grid;
-    grid-template-columns: 30px minmax(0, 2.2fr) minmax(94px, 1fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 0.9fr) minmax(0, 1.3fr) 104px;
+    grid-template-columns: var(--vehicle-columns);
+    min-width: 1095px;
     gap: 6px;
   }
-  .vehicles__head { padding-block: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
-  .form .vehicles__row, .form .vehicles__row:first-of-type { padding: 4px 0; align-items: center; border-top: 1px solid var(--line-2); }
-  .vehicles__vehicle, .vehicles__no, .vehicles__actions { grid-column: auto; }
-  .vehicles__actions { gap: 10px; }
-  .vehicles__actions .link { min-height: 36px; padding: 0; font-size: 13px; }
+  .vehicles__head { align-items: end; padding-block: 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .form .vehicles__row { padding: 6px 0; align-items: center; border: 0; border-top: 1px solid var(--line-2); border-radius: 0; background: transparent; }
+  .vehicles__row > :not(legend):not(.vehicles__more) { grid-column: auto; grid-row: auto; }
+  .vehicles__no-label { display: none; }
+  .vehicles__actions { gap: 8px; justify-content: flex-start; }
+  .vehicles__actions .link { min-height: 36px; padding: 0; font-size: 12px; }
   .vehicles__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vehicles__run { grid-template-columns: minmax(0, 1fr) 62px; gap: 4px; }
+  .page .form .vehicles__row input:not([type="checkbox"]), .page .form .vehicles__row select { padding-inline: 6px; }
+  .page .form .vehicles__row input[type="number"] { appearance: textfield; }
+  .page .form .vehicles__row input[type="number"]::-webkit-inner-spin-button { appearance: none; }
+  .vehicles__add { justify-self: start; }
 }
 
 /* The report's buttons stay in reach at the foot of the screen, however long the sheet is. */
@@ -1589,5 +1661,7 @@ label.filefield .filefield__box input[type="file"] {
 .report-actions__said { margin-right: auto; }
 .report-actions__said:empty { display: none; }
 @media (max-width: 760px) {
-  .report-actions { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .report-actions { bottom: calc(92px + env(safe-area-inset-bottom)); gap: 8px; padding: 8px; }
+  .report-actions__said { flex-basis: 100%; }
+  .page .report-actions .button { flex: 1 1 auto; min-height: 44px; padding-inline: 10px; }
 }
