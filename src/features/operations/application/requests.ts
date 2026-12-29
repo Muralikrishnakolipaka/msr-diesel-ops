@@ -3,8 +3,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import type { Place } from "../domain/entry";
-import { changes, isDate, type Snapshot, today } from "../domain/report";
-import { reportInput, type ReportInput } from "./input";
+import { changes, isDate, type Snapshot, today, vehicleCategoryLabel } from "../domain/report";
+import { reportInput, requireVehicleEntries, type ReportInput } from "./input";
 import { placeColumns, requirePlace, saveReport } from "./reports";
 import { lockSite } from "./stock-ledger";
 
@@ -35,6 +35,7 @@ export async function requestChange(
     if (input.lines.some((l) => l.id !== null && !live?.lines.some((own) => own.id === l.id && !own.deletedAt))) {
       throw new Refused("A line does not belong to this report. Reload the page.");
     }
+    requireVehicleEntries(input.lines, live?.lines.filter((line) => !line.deletedAt) ?? []);
     if (await tx.changeRequest.count({ where: { siteId, reportDate: asDate(date), status: "pending" } })) {
       throw new Refused("A change request for this day is already waiting.");
     }
@@ -106,7 +107,7 @@ export function summarise(report: Summarised | null, types: ReadonlyMap<number, 
     ...report.lines.map((l, i): [string, string] => [
       l.id === null ? `New line ${i + 1}` : `Line ${l.id}`,
       [
-        l.vehicleTypeId === null ? l.purpose : types.get(l.vehicleTypeId), l.registration, `${l.litres} L`,
+        l.vehicleTypeId === null ? (l.assetId != null ? "Registered machine" : l.purpose) : types.get(l.vehicleTypeId), l.registration, vehicleCategoryLabel(l.vehicleCategory), `${l.litres} L`,
         l.startMeter !== null && `start ${l.startMeter}`, l.closeMeter !== null && `close ${l.closeMeter}`,
         l.run !== null && `${l.run} ${l.meterUnit}`, l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft`,
         l.trips !== null && `${l.trips} trips`, l.tonnage !== null && `${l.tonnage} t`, l.breakdown && "breakdown", l.shift && `${l.shift} shift`, l.remarks,

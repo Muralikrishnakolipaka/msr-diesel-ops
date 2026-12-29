@@ -6,7 +6,7 @@ import { CustomInputs } from "@/components/app/custom-inputs";
 import type { CustomValues, FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportInput } from "@/features/operations/application/input";
 import type { ReportView } from "@/features/operations/application/reports";
-import { meterKeyFor, meterRun, sum, totals } from "@/features/operations/domain/report";
+import { meterKeyFor, meterRun, sum, totals, type VehicleCategory } from "@/features/operations/domain/report";
 import { closingStock } from "@/features/operations/domain/stock";
 import { requestChange, saveReport } from "../../actions";
 import { currentPlace } from "./place";
@@ -15,6 +15,7 @@ const NUMBERS = ["litres", "startMeter", "closeMeter", "run", "holes", "holeDept
 type NumberField = (typeof NUMBERS)[number];
 type Row = Record<NumberField, string> & {
   key: string; id: number | null; assetId: number | null; custom: CustomValues; vehicleTypeId: string; purpose: string; registration: string;
+  vehicleCategory: "" | VehicleCategory;
   meterUnit: "hours" | "km"; breakdown: boolean; remarks: string; shift: "" | "day" | "night";
 };
 const HEAD = ["openingLitres", "usedLitres", "balanceLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
@@ -25,7 +26,7 @@ const num = (value: string) => (value.trim() === "" ? null : Number(value));
 
 const emptyRow = (): Row => ({
   key: crypto.randomUUID(), id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
-  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "",
+  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "", vehicleCategory: "",
 });
 
 function fromReport(report: ReportView | null, firstDay: boolean): Fields {
@@ -56,16 +57,17 @@ function fromReport(report: ReportView | null, firstDay: boolean): Fields {
       breakdown: line.breakdown,
       remarks: line.remarks,
       shift: line.shift ?? "",
+      vehicleCategory: line.vehicleCategory ?? "",
     })),
   };
 }
 
 const toLine = (row: Row): ReportInput["lines"][number] => ({
   id: row.id,
-  assetId: row.vehicleTypeId ? row.assetId : null,
+  assetId: row.assetId,
   custom: row.custom,
   vehicleTypeId: num(row.vehicleTypeId),
-  purpose: row.vehicleTypeId ? null : row.purpose,
+  purpose: row.vehicleTypeId || row.assetId !== null || row.id === null ? null : row.purpose || null,
   registration: row.registration,
   litres: num(row.litres) ?? 0,
   startMeter: num(row.startMeter),
@@ -79,6 +81,7 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   breakdown: row.breakdown,
   remarks: row.remarks,
   shift: row.shift || null,
+  vehicleCategory: row.vehicleTypeId || row.assetId !== null ? row.vehicleCategory || null : null,
 });
 
 export interface ReportFormProps {
@@ -149,8 +152,10 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   /** What choosing a machine from the register puts on a line. */
   const fromRegister = (row: Row, machine: ReportFormProps["machines"][number]): Partial<Row> => ({
     assetId: machine.id,
+    vehicleCategory: machine.id === row.assetId ? row.vehicleCategory : "",
+    purpose: "",
     registration: machine.registration,
-    vehicleTypeId: str(machine.typeId) || row.vehicleTypeId,
+    vehicleTypeId: str(machine.typeId),
     startMeter: row.startMeter || str(lastClose[meterKeyFor(machine.registration, machine.id)]),
   });
   const pick = (row: Row, id: number) => {
@@ -211,9 +216,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {fields.lines.length > 0 && (
         <div className="card vehicles">
           <div className="vehicles__head" aria-hidden="true">
-            {["S.No", "Vehicle", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
+            {["S.No", "Vehicle", "Vehicle Category", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
           </div>
       {fields.lines.map((row, index) => {
+        const hasVehicle = row.assetId !== null || row.vehicleTypeId !== "";
+        const legacy = !hasVehicle && row.id !== null && Boolean(row.purpose);
         const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
         const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
@@ -231,14 +238,19 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
             <div className="vehicles__vehicle">
               <select
                 aria-label="Vehicle"
-                value={row.assetId !== null ? `a${row.assetId}` : row.vehicleTypeId ? `t${row.vehicleTypeId}` : ""}
+                required
+                value={row.assetId !== null ? `a${row.assetId}` : row.vehicleTypeId ? `t${row.vehicleTypeId}` : legacy ? "legacy" : ""}
                 onChange={(e) => {
                   const [kind, id] = [e.target.value[0], e.target.value.slice(1)];
                   if (kind === "a") pick(row, Number(id));
-                  else setRow(row.key, { assetId: null, vehicleTypeId: id, registration: row.assetId === null ? row.registration : "" });
+                  else if (kind === "t") setRow(row.key, { assetId: null, vehicleTypeId: id, vehicleCategory: row.assetId === null && id === row.vehicleTypeId ? row.vehicleCategory : "", purpose: "", registration: row.assetId === null ? row.registration : "" });
                 }}
               >
-                <option value="">Not a machine</option>
+                <option value="" disabled>Select vehicle</option>
+                {legacy && <option value="legacy">{row.purpose} (existing entry)</option>}
+                {row.assetId !== null && !machines.some((m) => m.id === row.assetId) && (
+                  <option value={`a${row.assetId}`}>{[report?.lines.find((l) => l.id === row.id)?.vehicle ?? "Saved machine", row.registration].filter(Boolean).join(" ")}</option>
+                )}
                 {machines.length > 0 && (
                   <optgroup label="From the register">
                     {machines.map((m) => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
@@ -248,11 +260,19 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                   {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={`t${t.id}`}>{t.label}</option>)}
                 </optgroup>
               </select>
-              {row.assetId === null && (row.vehicleTypeId === ""
-                ? <input aria-label="Purpose" placeholder="Purpose" required maxLength={80} value={row.purpose} onChange={(e) => setRow(row.key, { purpose: e.target.value })} />
-                : <input aria-label="Registration" placeholder="Reg. no" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
-                    onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />)}
+              {row.assetId === null && row.vehicleTypeId !== "" && (
+                <input aria-label="Registration" placeholder="Reg. no" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
+                  onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />
+              )}
             </div>
+            <label>
+              <span className="vehicles__label">Vehicle Category</span>
+              <select required={hasVehicle} disabled={!hasVehicle} value={hasVehicle ? row.vehicleCategory ?? "" : ""} onChange={(e) => setRow(row.key, { vehicleCategory: e.target.value as Row["vehicleCategory"] })}>
+                <option value="" disabled={hasVehicle}>{legacy ? "—" : "Select"}</option>
+                <option value="own">Own</option>
+                <option value="hire">Hire</option>
+              </select>
+            </label>
             {cell("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }))}
             {cell("SMR", row.startMeter, (v) => setRow(row.key, { startMeter: v }), { placeholder: previous === undefined ? undefined : String(previous), title: previous === undefined ? undefined : `Last closing: ${previous}` })}
             {cell("CMR", row.closeMeter, (v) => setRow(row.key, { closeMeter: v }))}

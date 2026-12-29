@@ -3,10 +3,10 @@ import { record } from "@/features/audit/application/record";
 import { customFor, listFields } from "@/features/fields/application/fields";
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals } from "../domain/report";
+import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals, vehicleCategoryLabel } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
-import { reportInput, type ReportInput } from "./input";
+import { reportInput, requireVehicleEntries, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -54,7 +54,7 @@ async function requireUnlocked(db: PrismaClient, actor: AccessScope, date: strin
 }
 
 const withDetail = {
-  lines: { where: { deletedAt: null }, orderBy: { position: "asc" }, include: { vehicleType: true } },
+  lines: { where: { deletedAt: null }, orderBy: { position: "asc" }, include: { vehicleType: true, asset: { select: { make: true, model: true } } } },
   adjustments: { orderBy: { id: "asc" } },
 } satisfies Prisma.DailyReportInclude;
 
@@ -108,7 +108,8 @@ function present(report: StoredReport) {
         breakdown: l.breakdown,
         remarks: l.remarks,
         shift: l.shift,
-        vehicle: l.vehicleType?.label ?? l.purpose ?? "",
+        vehicleCategory: l.vehicleCategory,
+        vehicle: l.vehicleType?.label ?? (l.asset ? [l.asset.make, l.asset.model].filter(Boolean).join(" ") || "Machine" : l.purpose ?? ""),
       }),
     ),
   };
@@ -187,7 +188,7 @@ function snapshot(report: ReportView | null, fields: readonly FieldDefinition[])
     ...report.lines.map((l): [string, string] => [
       `Line ${l.id}`,
       [
-        l.vehicle, l.registration, `${l.litres} L`,
+        l.vehicle, l.registration, vehicleCategoryLabel(l.vehicleCategory), `${l.litres} L`,
         l.startMeter !== null && `start ${l.startMeter}`,
         l.closeMeter !== null && `close ${l.closeMeter}`,
         l.worked !== null && `${l.worked} ${l.meterUnit}`,
@@ -256,6 +257,9 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       if (live.status !== "draft" && isSupervisor(actor)) throw new Refused("This report is submitted. Send a change request instead.");
       requireChange(actor, live.status, input.reason);
     } else requirePermission(actor, "report.create");
+
+    // Already-pending requests from before the new fields remain approvable.
+    if (!options.approving) requireVehicleEntries(input.lines, live?.lines ?? []);
 
     const openingDate = site.openingDate?.toISOString().slice(0, 10);
     if (openingDate && date < openingDate) throw new Refused(`This site's stock starts on ${openingDate}. Earlier reports cannot be added.`);
@@ -327,7 +331,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       const { run, typed } = meterRun(line);
       const data = {
         ...line,
-        purpose: line.vehicleTypeId === null ? line.purpose : null,
+        purpose: line.vehicleTypeId === null && line.assetId === null ? line.purpose : null,
         custom: lineCustom[position],
         meterKey: meterKeyFor(line.registration, line.assetId),
         run,
@@ -369,6 +373,7 @@ export async function submitReport(db: PrismaClient, actor: AccessScope, siteId:
   await withReport(db, actor, siteId, date, async (tx, report) => {
     requireSameVersion(report, version);
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
+    requireVehicleEntries(report.lines, report.lines);
     await tx.dailyReport.update({
       where: { id: report.id },
       data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },

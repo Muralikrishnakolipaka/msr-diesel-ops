@@ -7,6 +7,7 @@ import { SEEDED_ROLES, ALL_PERMISSIONS, type Permission } from "@/features/ident
 import { timeNow } from "../domain/entry";
 import { addDays, today } from "../domain/report";
 import type { ReportInput } from "./input";
+import { reportSheet } from "./export";
 import { decideRequest, requestChange, requestsFor } from "./requests";
 import { saveSettings } from "@/features/settings/application/settings";
 import { ledger, sitesForDay, waitingForCheck } from "./overview";
@@ -30,7 +31,7 @@ describe.skipIf(!url)("daily reports", () => {
   const here = { lat: 15.5, lng: 78.5, accuracy: 20 };
 
   const line = (litres: number, over: Partial<ReportInput["lines"][number]> = {}): ReportInput["lines"][number] => ({
-    id: null, vehicleTypeId: vehicle, purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
+    id: null, vehicleTypeId: vehicle, vehicleCategory: "own", purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
     meterUnit: "hours", holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "", ...over,
   });
   const report = (over: Partial<ReportInput> = {}): ReportInput => ({
@@ -172,6 +173,57 @@ describe.skipIf(!url)("daily reports", () => {
     expect(history.map((h) => h.action)).toEqual(["report.changed", "report.verified", "report.submitted", "report.created"]);
     expect(history[0].before).toMatchObject({ "Diesel received": 0 });
     expect(history[0].after).toMatchObject({ "Diesel received": 5, Reason: "Correction" });
+  });
+
+  it("requires a vehicle and a daily category before saving or requesting approval", async () => {
+    const noCategory = report({ openingLitres: 100, lines: [line(5), line(6, { vehicleCategory: null })], reason: "Entry" });
+    await expect(saveReport(db, manager(), site, today(), noCategory)).rejects.toThrow("Line 2: Select Own or Hire");
+    await expect(requestChange(db, manager(), site, today(), noCategory, here)).rejects.toThrow("Line 2: Select Own or Hire");
+    const noVehicle = report({ openingLitres: 100, lines: [line(5, { vehicleTypeId: null, purpose: "Welding", vehicleCategory: null })], reason: "Entry" });
+    await expect(saveReport(db, manager(), site, today(), noVehicle)).rejects.toThrow("Select a vehicle");
+    await expect(requestChange(db, manager(), site, today(), noVehicle, here)).rejects.toThrow("Select a vehicle");
+    expect(await db.dailyReport.count()).toBe(0);
+    expect(await db.changeRequest.count()).toBe(0);
+  });
+
+  it("retains and exports the selected categories, including after submission and edits", async () => {
+    await saveReport(db, manager(), site, today(), report({ openingLitres: 100, lines: [line(5), line(6, { vehicleCategory: "hire" })] }));
+    const saved = await read(0);
+    await submitReport(db, manager(), site, today(), saved.version, here);
+    const submitted = await read(0);
+    expect(submitted.lines.map((l) => l.vehicleCategory)).toEqual(["own", "hire"]);
+    expect(submitted.used).toBe(11);
+    const rows = await reportSheet(db, manager(), site, today());
+    const category = rows[2].findIndex((cell) => cell?.value === "Vehicle Category");
+    expect(category).toBeGreaterThanOrEqual(0);
+    expect(rows.slice(3, 5).map((row) => row[category]?.value)).toEqual(["Own", "Hire"]);
+    await resave(0, { openingLitres: 100, lines: [{ ...saved.lines[0], vehicleCategory: "hire" }, saved.lines[1]] });
+    const updated = await read(0);
+    expect(updated.lines.map((l) => l.id)).toEqual(saved.lines.map((l) => l.id));
+    expect(updated.lines.map((l) => l.vehicleCategory)).toEqual(["hire", "hire"]);
+    expect(updated.closing).toBe(saved.closing);
+    const history = await reportHistory(db, admin(), site, saved.id);
+    expect(history[0].before).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Own") });
+    expect(history[0].after).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Hire") });
+  });
+
+  it("preserves a legacy purpose-only row and requires category for a legacy vehicle draft", async () => {
+    await saveReport(db, admin(), site, today(), report({ openingLitres: 100, lines: [line(5), line(6)] }));
+    const first = await read(0);
+    // Simulate rows saved before the new category/vehicle requirement.
+    await db.issueLine.update({ where: { id: first.lines[0].id! }, data: { vehicleCategory: null } });
+    await db.issueLine.update({ where: { id: first.lines[1].id! }, data: { vehicleTypeId: null, purpose: "Welding", vehicleCategory: null } });
+    const old = await read(0);
+    expect(old.lines.map((l) => l.vehicleCategory)).toEqual([null, null]);
+    expect(old.lines[1].vehicle).toBe("Welding");
+    await expect(submitReport(db, manager(), site, today(), old.version, here)).rejects.toThrow("Select Own or Hire");
+    const corrected = [{ ...old.lines[0], vehicleCategory: "own" as const }, old.lines[1]];
+    await resave(0, { openingLitres: 100, lines: corrected }, manager());
+    const saved = await read(0);
+    await submitReport(db, manager(), site, today(), saved.version, here);
+    const sent = await read(0);
+    expect(sent.lines[1]).toMatchObject({ id: old.lines[1].id, purpose: "Welding", litres: 6, vehicleCategory: null });
+    expect(sent.used).toBe(11);
   });
 
   it("refuses to save over someone else's change", async () => {

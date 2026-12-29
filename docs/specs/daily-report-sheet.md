@@ -4,7 +4,8 @@ One sheet per site per date, day and night shifts together. Source: a filled she
 
 | Paper column | Meaning | In the app |
 |---|---|---|
-| VEHICLE NO | Machine name or short registration | vehicle type + register entry |
+| VEHICLE NO | Machine name or short registration | choose a register machine or vehicle type |
+| Vehicle Category (new app field) | Own or Hire | required per vehicle per daily report |
 | HSD | Litres issued | `litres` |
 | SMR / CMR | Start and closing meter reading | `start_meter`, `close_meter` |
 | HRS/KLM | Closing minus start, hours or km | calculated `run` |
@@ -12,7 +13,9 @@ One sheet per site per date, day and night shifts together. Source: a filled she
 | REMARKS | Work done; drilling noted as holes x feet | `remarks`, `holes`, `hole_depth_ft` |
 | HSD DETAILS | Opening, received, used, balance | stock block, all but received calculated |
 
-## Worked example (use as a test case in M2)
+## Worked example (historical paper sheet; use as a stock calculation test case)
+
+The original paper sheet did not record Own/Hire, so no category is inferred. Its historical welding line remains readable; new entries require a vehicle.
 | Line | Litres | Start | Close | Run | Trips | Tonnes |
 |---|---|---|---|---|---|---|
 | Mobile crusher | 450 | 412.04 | 418.25 | 6.21 h | | |

@@ -14,7 +14,7 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `role_permission` | (role_id, permission) PK |
 | `user_site` | (user_id, site_id) PK |
 | `daily_report` | UQ (site_id, report_date); received, price_per_litre NULL, used, adjustment, opening, closing; status (draft, submitted, verified); submitted_by/at, verified_by/at; trips_day, trips_night, tonnage_day, tonnage_night; remarks; custom JSON; version; created_by |
-| `issue_line` | report_id; vehicle_type_id NULL; purpose NULL (required when there is no vehicle type); asset_id NULL; registration; litres; start_meter, close_meter, run NULL; meter_unit (hours, km); run_typed; holes, hole_depth_ft NULL; trips; tonnage; breakdown; remarks; custom JSON; position |
+| `issue_line` | report_id; vehicle_type_id NULL; purpose NULL (legacy non-vehicle rows only); asset_id NULL; registration; litres; start_meter, close_meter, run NULL; meter_unit (hours, km); run_typed; holes, hole_depth_ft NULL; trips; tonnage; breakdown; remarks; vehicleCategory NULL (own, hire; required for new report vehicle writes); custom JSON; position |
 | `stock_adjustment` | report_id; litres (signed); reason NOT NULL; created_by |
 | `asset` | type_id NULL; make; model; registration; chassis; engine; year; owner; site_id NULL; status_id NULL; status_reason; remarks; registered_on, insurance_on, fitness_on, tax_on, permit_on, pollution_on (DATE NULL); tax_lifetime; sold_on NULL; retired_at NULL; custom JSON; version |
 | `asset_assignment` | asset_id; site_id NULL; from_date; to_date NULL (NULL while it is there; closed on move, sale or retirement); moved_by |

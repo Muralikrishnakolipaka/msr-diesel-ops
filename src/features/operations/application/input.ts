@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { round3 } from "../domain/report";
+import { Refused } from "@/features/identity/domain/access";
+import { round3, type VehicleCategory } from "../domain/report";
 
 const amount = z.number().finite().min(0, "Numbers cannot be negative.").max(1_000_000_000).transform(round3);
 const count = z.number().int("Trips and holes are whole numbers.").min(0).max(1_000_000);
@@ -25,8 +26,9 @@ const lineInput = z
     breakdown: z.boolean(),
     remarks: text(500),
     shift: z.enum(["day", "night"]).nullable().default(null),
+    vehicleCategory: z.enum(["own", "hire"]).nullable().default(null),
   })
-  .refine((l) => l.vehicleTypeId !== null || Boolean(l.purpose), "Every line needs a machine, or a purpose if there is none.");
+  .refine((l) => l.vehicleTypeId !== null || l.assetId !== null || Boolean(l.purpose), "Select a vehicle.");
 
 export const reportInput = z.object({
   /** The version the form was opened with; null for a report that does not exist yet. */
@@ -48,3 +50,20 @@ export const reportInput = z.object({
 });
 
 export type ReportInput = z.input<typeof reportInput>;
+
+type VehicleSelection = { id: number | null; vehicleTypeId: number | null; assetId?: number | null; purpose: string | null; vehicleCategory?: VehicleCategory | null };
+const hasVehicle = (line: VehicleSelection) => line.vehicleTypeId !== null || line.assetId != null;
+
+/** Allow only already-stored purpose-only lines, never new ones. Every vehicle needs its daily category. */
+export function requireVehicleEntries(lines: readonly VehicleSelection[], existing: readonly VehicleSelection[] = []): void {
+  for (const [index, line] of lines.entries()) {
+    if (hasVehicle(line)) {
+      if (line.vehicleCategory !== "own" && line.vehicleCategory !== "hire") {
+        throw new Refused(`Line ${index + 1}: Select Own or Hire for Vehicle Category.`);
+      }
+      continue;
+    }
+    const legacy = line.id !== null && existing.some((old) => old.id === line.id && !hasVehicle(old) && Boolean(old.purpose) && old.purpose === line.purpose);
+    if (!legacy) throw new Refused(`Line ${index + 1}: Select a vehicle.`);
+  }
+}
