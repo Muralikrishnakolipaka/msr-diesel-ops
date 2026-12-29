@@ -6,7 +6,7 @@ import { CustomInputs } from "@/components/app/custom-inputs";
 import type { CustomValues, FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportInput } from "@/features/operations/application/input";
 import type { ReportView } from "@/features/operations/application/reports";
-import { meterKeyFor, meterRun, sum, totals, type VehicleCategory } from "@/features/operations/domain/report";
+import { meterKeyFor, meterKeyForLine, meterRun, sum, totals, vehicleKeys, hasDuplicateVehicles, duplicateVehicleMessage, hasSerial, crusherRoles, crusherRoleLabel, crusherNameKey, type CrusherRole, type VehicleCategory } from "@/features/operations/domain/report";
 import { closingStock } from "@/features/operations/domain/stock";
 import { requestChange, saveReport } from "../../actions";
 import { currentPlace } from "./place";
@@ -16,6 +16,7 @@ type NumberField = (typeof NUMBERS)[number];
 type Row = Record<NumberField, string> & {
   key: string; id: number | null; assetId: number | null; custom: CustomValues; vehicleTypeId: string; purpose: string; registration: string;
   vehicleCategory: "" | VehicleCategory;
+  manualMode: boolean; manualVehicleName: string; crusherGroup: string; crusherRole: CrusherRole | null; groupToken: string;
   meterUnit: "hours" | "km"; breakdown: boolean; remarks: string; shift: "" | "day" | "night";
 };
 const HEAD = ["openingLitres", "usedLitres", "balanceLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
@@ -25,7 +26,7 @@ const str = (value: number | null | undefined) => (value === null || value === u
 const num = (value: string) => (value.trim() === "" ? null : Number(value));
 
 const emptyRow = (): Row => ({
-  key: crypto.randomUUID(), id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
+  key: crypto.randomUUID(), manualMode: false, manualVehicleName: "", crusherGroup: "", crusherRole: null, groupToken: "", id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
   run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "", vehicleCategory: "",
 });
 
@@ -53,6 +54,11 @@ function fromReport(report: ReportView | null, firstDay: boolean): Fields {
       vehicleTypeId: str(line.vehicleTypeId),
       purpose: line.purpose ?? "",
       registration: line.registration,
+      manualMode: Boolean(line.manualVehicleName),
+      manualVehicleName: line.manualVehicleName ?? "",
+      crusherGroup: line.crusherGroup ?? "",
+      crusherRole: line.crusherRole ?? null,
+      groupToken: line.crusherGroup ? "group:" + crusherNameKey(line.crusherGroup) : "",
       meterUnit: line.meterUnit,
       breakdown: line.breakdown,
       remarks: line.remarks,
@@ -69,6 +75,9 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   vehicleTypeId: num(row.vehicleTypeId),
   purpose: row.vehicleTypeId || row.assetId !== null || row.id === null ? null : row.purpose || null,
   registration: row.registration,
+  manualVehicleName: row.manualMode ? row.manualVehicleName.trim() || null : null,
+  crusherGroup: row.crusherRole ? row.crusherGroup.trim() : null,
+  crusherRole: row.crusherRole,
   litres: num(row.litres) ?? 0,
   startMeter: num(row.startMeter),
   closeMeter: num(row.closeMeter),
@@ -81,7 +90,7 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   breakdown: row.breakdown,
   remarks: row.remarks,
   shift: row.shift || null,
-  vehicleCategory: row.vehicleTypeId || row.assetId !== null ? row.vehicleCategory || null : null,
+  vehicleCategory: row.vehicleTypeId || row.assetId !== null || row.manualMode || row.crusherRole ? row.vehicleCategory || null : null,
 });
 
 export interface ReportFormProps {
@@ -114,8 +123,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   useEffect(() => {
     const kept = localStorage.getItem(draftKey);
     if (!kept) return;
-    setFields({ ...fromReport(report, asksOpening), ...(JSON.parse(kept) as Fields) });
-    setRestored(true);
+    try {
+      const saved = JSON.parse(kept) as Fields;
+      setFields({ ...fromReport(report, asksOpening), ...saved, lines: saved.lines.map(row => ({ ...emptyRow(), ...row })) });
+      setRestored(true);
+    } catch { localStorage.removeItem(draftKey); }
     // `report` is fixed for as long as this editor lives: a new version remounts it under a new key.
   }, [draftKey, report, asksOpening]);
 
@@ -137,6 +149,14 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       custom: fields.custom,
       lines: fields.lines.map(toLine),
     };
+    if (hasDuplicateVehicles(input.lines, report?.lines ?? [])) {
+      onResult({ error: duplicateVehicleMessage });
+      return null;
+    }
+    if (fields.lines.some(row => row.manualMode && (!row.manualVehicleName.trim() || !hasSerial(row.registration)))) {
+      onResult({ error: "Enter a vehicle name and valid registration number for each manual vehicle." });
+      return null;
+    }
     try {
       const place = submit || asRequest ? await currentPlace() : null;
       const result = asRequest ? await requestChange(siteId, date, input, place) : await saveReport(siteId, date, input, submit, place);
@@ -152,11 +172,13 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   /** What choosing a machine from the register puts on a line. */
   const fromRegister = (row: Row, machine: ReportFormProps["machines"][number]): Partial<Row> => ({
     assetId: machine.id,
+    manualMode: false, manualVehicleName: "",
     vehicleCategory: machine.id === row.assetId ? row.vehicleCategory : "",
     purpose: "",
     registration: machine.registration,
     vehicleTypeId: str(machine.typeId),
-    startMeter: row.startMeter || str(lastClose[meterKeyFor(machine.registration, machine.id)]),
+    startMeter: machine.id === row.assetId ? row.startMeter : str(lastClose[meterKeyFor(machine.registration, machine.id)]),
+    ...(machine.id === row.assetId ? {} : { closeMeter: "", run: "" }),
   });
   const pick = (row: Row, id: number) => {
     const machine = machines.find((m) => m.id === id);
@@ -166,18 +188,39 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   const [ticked, setTicked] = useState<number[]>([]);
   /** Rows whose drilling and breakdown boxes are showing. */
   const [extra, setExtra] = useState<string[]>([]);
-  const notListed = machines.filter((m) => !fields.lines.some((line) => line.assetId === m.id));
+  const [search, setSearch] = useState<Record<string, string>>({});
+  const available = (machine: ReportFormProps["machines"][number], except?: string) => {
+    const keys = vehicleKeys({ assetId: machine.id, registration: machine.registration });
+    return !fields.lines.some(line => line.key !== except && vehicleKeys(toLine(line)).some(k => keys.includes(k)));
+  };
+  const notListed = machines.filter(m => available(m));
+  const matchesSearch = (machine: ReportFormProps["machines"][number], key: string) => {
+    const query = (search[key] ?? "").trim().toLowerCase();
+    const serialQuery = query.replace(/[^a-z0-9]/g, "");
+    return machine.label.toLowerCase().includes(query) ||
+      (serialQuery !== "" && machine.registration.replace(/[^a-z0-9]/gi, "").toLowerCase().includes(serialQuery));
+  };
   const chosen = notListed.filter((m) => ticked.includes(m.id));
   const addTicked = () => {
     const added = chosen.map((machine) => {
       const row = emptyRow();
       return { ...row, ...fromRegister(row, machine) };
     });
-    change({ ...fields, lines: [...fields.lines, ...added] });
+    const proposed = [...fields.lines, ...added];
+    if (hasDuplicateVehicles(proposed.map(toLine), report?.lines ?? [])) { onResult({ error: duplicateVehicleMessage }); return; }
+    change({ ...fields, lines: proposed });
     setTicked([]);
   };
 
   const lines = fields.lines.map(toLine);
+  const duplicate = hasDuplicateVehicles(lines, report?.lines ?? []);
+  const groups = fields.lines.filter(row => row.crusherRole === "fuel");
+  const setGroup = (token: string, part: Partial<Row>) =>
+    change({ ...fields, lines: fields.lines.map(row => row.groupToken === token ? { ...row, ...part } : row) });
+  const addGroup = () => {
+    const groupToken = crypto.randomUUID();
+    change({ ...fields, lines: [...fields.lines, ...crusherRoles.map(crusherRole => ({ ...emptyRow(), groupToken, crusherRole }))] });
+  };
   const all = totals(lines);
   const carried = opening ?? 0;
   const start = num(fields.openingLitres) ?? carried;
@@ -213,15 +256,15 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       )}
 
       <h2>Vehicle entries</h2>
-      {fields.lines.length > 0 && (
+      {fields.lines.some(row => !row.crusherRole) && (
         <div className="card vehicles" role="region" aria-label="Vehicle entries" tabIndex={0}>
           <div className="vehicles__head" aria-hidden="true">
             {["S.No", "Vehicle", "Vehicle Category", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
           </div>
-      {fields.lines.map((row, index) => {
-        const hasVehicle = row.assetId !== null || row.vehicleTypeId !== "";
+      {fields.lines.filter(row => !row.crusherRole).map((row, index) => {
+        const hasVehicle = row.assetId !== null || row.vehicleTypeId !== "" || row.manualMode;
         const legacy = !hasVehicle && row.id !== null && Boolean(row.purpose);
-        const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
+        const previous = lastClose[meterKeyForLine(toLine(row))];
         const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
         const more = extra.includes(row.key) || Boolean(row.holes || row.breakdown) || lineFields.some((f) => f.required && !f.archived);
@@ -236,32 +279,30 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
             <legend className="sr-only">Vehicle {index + 1}</legend>
             <strong className="vehicles__no"><span className="vehicles__no-label">Vehicle </span>{index + 1}</strong>
             <div className="vehicles__vehicle">
+              <input type="search" aria-label={`Search vehicles for row ${index + 1}`} placeholder="Search name / Reg. no" value={search[row.key] ?? ""} onChange={e => setSearch(prev => ({ ...prev, [row.key]: e.target.value }))} />
               <select
                 aria-label="Vehicle"
                 required
-                value={row.assetId !== null ? `a${row.assetId}` : row.vehicleTypeId ? `t${row.vehicleTypeId}` : legacy ? "legacy" : ""}
+                value={row.assetId !== null ? `a${row.assetId}` : row.manualMode ? "manual" : row.vehicleTypeId ? `t${row.vehicleTypeId}` : legacy ? "legacy" : ""}
                 onChange={(e) => {
-                  const [kind, id] = [e.target.value[0], e.target.value.slice(1)];
-                  if (kind === "a") pick(row, Number(id));
-                  else if (kind === "t") setRow(row.key, { assetId: null, vehicleTypeId: id, vehicleCategory: row.assetId === null && id === row.vehicleTypeId ? row.vehicleCategory : "", purpose: "", registration: row.assetId === null ? row.registration : "" });
+                  const value = e.target.value;
+                  if (value.startsWith("a")) pick(row, Number(value.slice(1)));
+                  else if (value === "manual") setRow(row.key, { assetId: null, vehicleTypeId: "", manualMode: true, manualVehicleName: "", purpose: "", registration: "", startMeter: "", closeMeter: "", run: "" });
+                  setSearch(prev => ({ ...prev, [row.key]: "" }));
                 }}
               >
                 <option value="" disabled>Select vehicle</option>
                 {legacy && <option value="legacy">{row.purpose} (existing entry)</option>}
-                {row.assetId !== null && !machines.some((m) => m.id === row.assetId) && (
-                  <option value={`a${row.assetId}`}>{[report?.lines.find((l) => l.id === row.id)?.vehicle ?? "Saved machine", row.registration].filter(Boolean).join(" ")}</option>
+                {row.assetId === null && row.vehicleTypeId && !row.manualMode && <option value={`t${row.vehicleTypeId}`}>{report?.lines.find(l => l.id === row.id)?.vehicle ?? vehicleTypes.find(t => String(t.id) === row.vehicleTypeId)?.label ?? "Saved vehicle type"} (existing entry)</option>}
+                {row.assetId !== null && !machines.some(m => m.id === row.assetId) && (
+                  <option value={`a${row.assetId}`}>{[report?.lines.find(l => l.id === row.id)?.vehicle ?? "Saved machine", row.registration].filter(Boolean).join(" — ")}</option>
                 )}
-                {machines.length > 0 && (
-                  <optgroup label="From the register">
-                    {machines.map((m) => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
-                  </optgroup>
-                )}
-                <optgroup label="Not in the register">
-                  {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={`t${t.id}`}>{t.label}</option>)}
-                </optgroup>
+                {machines.filter(m => m.id === row.assetId || (available(m, row.key) && matchesSearch(m, row.key))).map(m => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
+                <option value="manual">+ Add Manually</option>
               </select>
-              {row.assetId === null && row.vehicleTypeId !== "" && (
-                <input aria-label="Registration" placeholder="Reg. no" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
+              {row.manualMode && <input aria-label="Vehicle name" placeholder="Vehicle name" maxLength={80} required value={row.manualVehicleName} onChange={e => setRow(row.key, { manualVehicleName: e.target.value })} />}
+              {row.assetId === null && (row.manualMode || row.vehicleTypeId !== "") && (
+                <input aria-label="Registration" placeholder="Reg. no" maxLength={40} required={row.manualMode} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
                   onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />
               )}
             </div>
@@ -323,9 +364,39 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       })}
         </div>
       )}
-      <button type="button" className="button button--quiet vehicles__add" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>
-        + Add vehicle
-      </button>
+      {groups.map((group, index) => (
+        <fieldset className="card crusher-group" key={group.groupToken}>
+          <legend className="sr-only">Crusher group {index + 1}</legend>
+          <div className="crusher-group__heading"><h3>Crusher group {index + 1}</h3><button type="button" className="link link--danger" onClick={() => change({ ...fields, lines: fields.lines.filter(row => row.groupToken !== group.groupToken) })}>Remove group</button></div>
+          <div className="crusher-group__fields">
+            {input("Crusher group name", group.crusherGroup, v => setGroup(group.groupToken, { crusherGroup: v }), { ...words, maxLength: 80, required: true, placeholder: "e.g. Mobile Crusher (Raja Ghosh)" })}
+            {input("Shared HSD (L)", group.litres, v => setRow(group.key, { litres: v }), { required: true })}
+            <label>Vehicle Category<select required value={group.vehicleCategory} onChange={e => setGroup(group.groupToken, { vehicleCategory: e.target.value as Row["vehicleCategory"] })}><option value="">Select</option><option value="own">Own</option><option value="hire">Hire</option></select></label>
+            <label>Shift<select value={group.shift} onChange={e => setGroup(group.groupToken, { shift: e.target.value as Row["shift"] })}><option value="">—</option><option value="day">Day</option><option value="night">Night</option></select></label>
+          </div>
+          <p className="hint">HSD is counted once for the group. Use the same group name on later dates to carry forward meter readings.</p>
+          <div className="crusher-group__meters">
+            {fields.lines.filter(row => row.groupToken === group.groupToken && row.crusherRole !== "fuel").map(row => {
+              const previous = lastClose[meterKeyForLine(toLine(row))];
+              const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
+              return <div className="crusher-group__component" key={row.key}>
+                <strong>{crusherRoleLabel[row.crusherRole!]}</strong>
+                {input("SMR", row.startMeter, v => setRow(row.key, { startMeter: v }), { placeholder: previous === undefined ? undefined : String(previous) })}
+                {input("CMR", row.closeMeter, v => setRow(row.key, { closeMeter: v }))}
+                {row.startMeter && row.closeMeter ? <div><span className="hint">Hours worked</span><div>{meter.run ?? "Check readings"}</div></div> : input("Hours worked", row.run, v => setRow(row.key, { run: v }))}
+                {lineFields.length > 0 && <div className="crusher-group__custom"><CustomInputs fields={lineFields} values={row.custom} onChange={custom => setRow(row.key, { custom })} /></div>}
+              </div>;
+            })}
+          </div>
+          <label>Group remarks<textarea rows={2} maxLength={500} value={group.remarks} onChange={e => setRow(group.key, { remarks: e.target.value })} /></label>
+          <CustomInputs fields={lineFields} values={group.custom} onChange={custom => setRow(group.key, { custom })} />
+        </fieldset>
+      ))}
+      {duplicate && <p className="form__error" role="alert">{duplicateVehicleMessage}</p>}
+      <div className="crusher-group__buttons">
+        <button type="button" className="button button--quiet vehicles__add" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>+ Add vehicle</button>
+        <button type="button" className="button button--quiet vehicles__add" onClick={addGroup}>+ Add crusher group</button>
+      </div>
       {notListed.length > 0 && (
         <details className="more card">
           <summary>Add several vehicles at once</summary>
@@ -387,16 +458,16 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
           {result.message && <p className="form__done" role="status">{result.message}</p>}
         </div>
         {asRequest ? (
-          <button type="submit" className="button" disabled={pending}>
+          <button type="submit" className="button" disabled={pending || duplicate}>
             {pending ? "Sending…" : "Send for approval"}
           </button>
         ) : (
           <>
-            <button type="submit" className={canSubmit ? "button button--quiet" : "button"} disabled={pending}>
+            <button type="submit" className={canSubmit ? "button button--quiet" : "button"} disabled={pending || duplicate}>
               {pending ? "Saving…" : "Save"}
             </button>
             {canSubmit && (
-              <button type="submit" value="submit" className="button" disabled={pending}>Save and submit</button>
+              <button type="submit" value="submit" className="button" disabled={pending || duplicate}>Save and submit</button>
             )}
           </>
         )}

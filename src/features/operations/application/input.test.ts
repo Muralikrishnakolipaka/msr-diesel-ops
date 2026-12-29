@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requireVehicleEntries, reportInput } from "./input";
+import { requireVehicleEntries, reportInput, validateVehicleRows } from "./input";
 
 const row = {
   id: null, assetId: null, vehicleTypeId: 1, purpose: null, registration: "TEST", litres: 1,
@@ -12,6 +12,33 @@ const report = {
 };
 
 describe("daily vehicle entries", () => {
+  it("rejects duplicate normalized registrations and duplicate register ids", () => {
+    const parsed = reportInput.parse({ ...report, lines: [
+      { ...row, assetId: 4, registration: "AP 01 AB 1234", vehicleCategory: "own" },
+      { ...row, vehicleTypeId: null, manualVehicleName: "Tipper", registration: "ap-01-ab-1234", vehicleCategory: "hire" },
+    ] }).lines;
+    expect(() => validateVehicleRows(parsed)).toThrow("This vehicle has already been entered for the selected site and date.");
+    expect(() => validateVehicleRows([parsed[0], { ...parsed[0], registration: "OTHER" }])).toThrow("This vehicle has already been entered");
+    expect(() => validateVehicleRows([parsed[0]])).not.toThrow();
+    const legacy = parsed.map((l, i) => ({ ...l, id: i + 1 }));
+    expect(() => validateVehicleRows(legacy, legacy)).not.toThrow();
+    expect(() => validateVehicleRows([...legacy, parsed[0]], legacy)).toThrow("This vehicle has already been entered");
+  });
+
+  it("requires manual registration but not crusher component registrations", () => {
+    const manual = { ...row, vehicleTypeId: null, manualVehicleName: "Tipper", registration: "NA", vehicleCategory: "own" as const };
+    expect(() => requireVehicleEntries([manual])).toThrow("valid registration");
+    const group = reportInput.parse({ ...report, lines: (["fuel", "jaw", "cone", "screen"] as const).map(crusherRole => ({
+      ...row, vehicleTypeId: null, registration: "", crusherGroup: "Plant A", crusherRole, litres: crusherRole === "fuel" ? 600 : 0,
+      vehicleCategory: "own", startMeter: crusherRole === "fuel" ? null : 3, closeMeter: crusherRole === "fuel" ? null : 8,
+    })) }).lines;
+    expect(() => requireVehicleEntries(group)).not.toThrow();
+    expect(() => validateVehicleRows(group)).not.toThrow();
+    expect(() => validateVehicleRows(group.slice(0, 3))).toThrow("Each crusher group needs");
+    expect(() => validateVehicleRows(group.map(l => l.crusherRole === "jaw" ? { ...l, litres: 600 } : l))).toThrow("Enter HSD once");
+    expect(() => validateVehicleRows([...group, ...group])).toThrow("This vehicle has already been entered");
+  });
+
   it("requires the category on every selected vehicle", () => {
     const parsed = reportInput.parse({ ...report, lines: [{ ...row, vehicleCategory: "own" }, row] });
     expect(parsed.lines[1].vehicleCategory).toBeNull();

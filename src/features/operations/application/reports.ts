@@ -3,10 +3,10 @@ import { record } from "@/features/audit/application/record";
 import { customFor, listFields } from "@/features/fields/application/fields";
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals, vehicleCategoryLabel } from "../domain/report";
+import { flags, isDate, isLocked, type Line, type VehicleIdentity, meterKeyForLine, specialVehicleName, hasDuplicateVehicles, duplicateVehicleMessage, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals, vehicleCategoryLabel } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
-import { reportInput, requireVehicleEntries, type ReportInput } from "./input";
+import { reportInput, requireVehicleEntries, validateVehicleRows, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -94,6 +94,9 @@ function present(report: StoredReport) {
         vehicleTypeId: l.vehicleTypeId,
         purpose: l.purpose,
         registration: l.registration,
+        manualVehicleName: l.manualVehicleName,
+        crusherGroup: l.crusherGroup,
+        crusherRole: l.crusherRole,
         litres: Number(l.litres),
         startMeter: num(l.startMeter),
         closeMeter: num(l.closeMeter),
@@ -109,7 +112,7 @@ function present(report: StoredReport) {
         remarks: l.remarks,
         shift: l.shift,
         vehicleCategory: l.vehicleCategory,
-        vehicle: l.vehicleType?.label ?? (l.asset ? [l.asset.make, l.asset.model].filter(Boolean).join(" ") || "Machine" : l.purpose ?? ""),
+        vehicle: specialVehicleName(l) ?? l.vehicleType?.label ?? (l.asset ? [l.asset.make, l.asset.model].filter(Boolean).join(" ") || "Machine" : l.purpose ?? ""),
       }),
     ),
   };
@@ -158,7 +161,7 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     lastClose: Object.fromEntries(lastClose),
     machines: (
       await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })
-    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration ?? "", label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
+    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration ?? "", label: [a.type?.label || [a.make, a.model].filter(Boolean).join(" ") || "Machine", a.registration].filter(Boolean).join(" — ") })),
     fields: await listFields(db),
     flags: report
       ? [...flags(report.lines, report, lastClose), ...stockFlags(report, previous ? carried : null, totals(report.lines).used)]
@@ -227,6 +230,21 @@ function requireChange(actor: AccessScope, status: ReportStatus, reason: string)
   if (!reason) throw new Refused("Say why you are changing a submitted report.");
 }
 
+/** The existing row alone may retain a machine which has since moved; new selections must be at this site. */
+export async function validateSelections(tx: Tx, siteId: number, lines: ReturnType<typeof reportInput.parse>["lines"], existing: readonly (VehicleIdentity & { id: number; vehicleTypeId: number | null })[]) {
+  const picked = lines.flatMap(l => l.assetId === null ? [] : [l.assetId]);
+  const machines = await tx.asset.findMany({ where: { id: { in: picked }, siteId, soldOn: null, retiredAt: null }, select: { id: true, registration: true, typeId: true } });
+  for (const line of lines) {
+    if (line.assetId === null) continue;
+    const old = existing.find(l => l.id === line.id && l.assetId === line.assetId);
+    const machine = machines.find(m => m.id === line.assetId);
+    if (!machine && !old) throw new Refused("A chosen machine is not at this site. Reload the page.");
+    line.registration = old ? old.registration : machine!.registration ?? "";
+    line.vehicleTypeId = old ? old.vehicleTypeId : machine!.typeId;
+  }
+  validateVehicleRows(lines, existing);
+}
+
 export interface SaveOptions {
   /** An approved change request: checked by the approver's right to verify, not their right to enter. */
   approving?: (tx: Tx, reportId: number) => Promise<void>;
@@ -279,11 +297,8 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
       if (line.vehicleTypeId !== null && !types.some((t) => t.id === line.vehicleTypeId)) throw new Refused("Unknown vehicle type.");
     }
 
-    // A machine can be picked only where it is now. A line that already names one keeps it after the machine moves.
-    const picked = input.lines.flatMap((l) => (l.assetId === null ? [] : [l.assetId]));
-    const here = await tx.asset.findMany({ where: { id: { in: picked }, siteId, soldOn: null, retiredAt: null }, select: { id: true } });
-    const usable = new Set([...here.map((a) => a.id), ...(live?.lines.map((l) => l.assetId) ?? [])]);
-    if (picked.some((id) => !usable.has(id))) throw new Refused("A chosen machine is not at this site. Reload the page.");
+    // Canonicalize the selected machines and enforce site/day uniqueness.
+    await validateSelections(tx, siteId, input.lines, live?.lines ?? []);
 
     const definitions = await listFields(tx);
     const custom = customFor(definitions, "report", input.custom, live?.custom);
@@ -333,7 +348,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
         ...line,
         purpose: line.vehicleTypeId === null && line.assetId === null ? line.purpose : null,
         custom: lineCustom[position],
-        meterKey: meterKeyFor(line.registration, line.assetId),
+        meterKey: meterKeyForLine(line),
         run,
         runTyped: typed,
         position,
@@ -374,6 +389,7 @@ export async function submitReport(db: PrismaClient, actor: AccessScope, siteId:
     requireSameVersion(report, version);
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
     requireVehicleEntries(report.lines, report.lines);
+    if (hasDuplicateVehicles(report.lines, report.lines)) throw new Refused(duplicateVehicleMessage);
     await tx.dailyReport.update({
       where: { id: report.id },
       data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },

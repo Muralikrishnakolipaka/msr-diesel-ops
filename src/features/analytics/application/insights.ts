@@ -1,7 +1,7 @@
 /** The figures on the stock, usage and fleet screens. */
 import type { PrismaClient } from "@/generated/prisma/client";
 import { type AccessScope, requirePermission } from "@/features/identity/domain/access";
-import { addDays, registrationKey, round3, sum, today } from "@/features/operations/domain/report";
+import { addDays, crusherNameKey, registrationKey, round3, sum, today } from "@/features/operations/domain/report";
 import { listAssets } from "@/features/plant/application/assets";
 import { dueDocuments } from "@/features/plant/domain/expiry";
 import { getSettings } from "@/features/settings/application/settings";
@@ -47,14 +47,14 @@ export async function periodStock(db: PrismaClient, actor: AccessScope, range: R
   return { now: stockTotals(await reportDays(db, actor, range)), before: stockTotals(await reportDays(db, actor, before)) };
 }
 
-const vehicleKey = (l: IssueRow) => l.meterKey || (l.assetId ? `#${l.assetId}` : "");
-export const vehicleName = (l: IssueRow) => [l.type, l.registration].filter(Boolean).join(" ") || l.purpose || "Not named";
+const vehicleKey = (l: IssueRow) => l.crusherRole ? `crusher:${l.siteId}:${crusherNameKey(l.crusherGroup ?? "")}:${l.crusherRole}` : l.meterKey || (l.assetId ? `#${l.assetId}` : "");
+export const vehicleName = (l: IssueRow) => l.crusherRole ? l.purpose : [l.type || l.purpose, l.registration].filter(Boolean).join(" ") || "Not named";
 
 function consumption(lines: IssueRow[]) {
   const litres = sum(lines.map((l) => l.litres));
   // A rate only uses the fills that have something to divide by.
   const per = (value: (l: IssueRow) => number | null) => {
-    const measured = lines.filter((l) => (value(l) ?? 0) > 0);
+    const measured = lines.filter((l) => !l.crusherRole && (value(l) ?? 0) > 0);
     return ratio(sum(measured.map((l) => l.litres)), sum(measured.map(value)));
   };
   return {
@@ -93,11 +93,14 @@ export async function usage(db: PrismaClient, actor: AccessScope, range: Range, 
 
   return {
     total: consumption(lines), previous: consumption(before), entries: lines.length,
-    bySite: ranked(lines, (l) => l.site), byType: ranked(lines, (l) => l.type || "Not a machine"), vehicles, unusual,
+    bySite: ranked(lines, (l) => l.site), byType: ranked(lines, (l) => l.crusherRole ? "Crusher group" : l.type || "Not a machine"), vehicles, unusual,
   };
 }
 
-const rate = (lines: IssueRow[]) => (lines.length ? Math.round((lines.filter((l) => l.breakdown).length / lines.length) * 100) : null);
+const rate = (lines: IssueRow[]) => {
+  const machines = lines.filter(l => l.crusherRole !== "fuel");
+  return machines.length ? Math.round((machines.filter(l => l.breakdown).length / machines.length) * 100) : null;
+};
 const local = (at: Date) => today(at);
 
 export async function fleet(db: PrismaClient, actor: AccessScope, range: Range, now = today()) {

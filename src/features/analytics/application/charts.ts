@@ -26,9 +26,9 @@ async function rowsFor(db: PrismaClient, actor: AccessScope, def: ChartDefinitio
   if (def.source === "lines") {
     return (await issueLines(db, actor, range)).map((l) => ({
       date: l.date,
-      keys: { site: l.site, type: l.type || "Not a machine", vehicle: l.registration || l.type || l.purpose, ...customKeys(l.custom) },
+      keys: { site: l.site, type: l.crusherRole ? "Crusher group" : l.type || "Not a machine", vehicle: l.crusherRole ? l.purpose : l.registration || l.type || l.purpose, ...customKeys(l.custom) },
       values: {
-        litres: l.litres, run: l.run, trips: l.trips, tonnage: l.tonnage, feet: l.feet,
+        litres: l.crusherRole && l.crusherRole !== "fuel" ? null : l.litres, run: l.run, trips: l.trips, tonnage: l.tonnage, feet: l.feet,
         breakdowns: l.breakdown ? 1 : 0, rows: 1, ...customValues(l.custom),
       },
     }));

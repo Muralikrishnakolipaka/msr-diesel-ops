@@ -68,3 +68,6 @@ Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old 
 | `payment_notification` | Recipient, payment FK, message, unread/read timestamp |
 
 Indexes cover batch date/creator, site/status, payment history and recipient notifications. The application account receives SELECT/INSERT only for invoice revisions and events. Existing encrypted DB backups include these new tables; measure capacity and prove a restore before deployment. No migration alters diesel, plant or site records. The console diesel clean refuses if payment batches exist.
+
+## Site vehicles and crusher groups (0013)
+`issue_line.manualVehicleName` (nullable text) identifies new manually entered vehicles; their registration remains required. `crusherGroup` (nullable name) and `crusherRole` (nullable enum: fuel, jaw, cone, screen) distinguish shared HSD from component readings. The widened `meterKey` supports normalized crusher group/component identities; existing keys and records are unchanged. Existing report/site locking and version checks serialize duplicate validation and writes. See ADR 0012.

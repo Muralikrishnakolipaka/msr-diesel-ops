@@ -1,7 +1,7 @@
 /** Reads for analytics. The actor's sites are part of every query; a chosen site only narrows them. */
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { addDays, isDate, today } from "@/features/operations/domain/report";
+import { addDays, isDate, today, specialVehicleName } from "@/features/operations/domain/report";
 
 export interface Range {
   from: string;
@@ -55,7 +55,7 @@ export async function issueLines(db: PrismaClient, actor: AccessScope, range: Ra
   });
   const number = (value: { toString(): string } | null) => (value === null ? null : Number(value));
   return lines.map((l) => ({
-    assetId: l.assetId, meterKey: l.meterKey, registration: l.registration, type: l.vehicleType?.label ?? "", purpose: l.purpose ?? "",
+    assetId: l.assetId, meterKey: l.meterKey, registration: l.registration, type: l.vehicleType?.label ?? "", purpose: specialVehicleName(l) ?? l.purpose ?? "", crusherRole: l.crusherRole, crusherGroup: l.crusherGroup,
     siteId: l.report.siteId, site: l.report.site.name, date: day(l.report.reportDate),
     litres: Number(l.litres), run: number(l.run), meterUnit: l.meterUnit, trips: l.trips, tonnage: number(l.tonnage),
     feet: l.holes !== null && l.holeDepthFt !== null ? l.holes * Number(l.holeDepthFt) : null,
