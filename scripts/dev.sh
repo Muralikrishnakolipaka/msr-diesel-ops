@@ -12,6 +12,10 @@ export SERVER_IP="${SERVER_IP:-localhost}"
 # Settings files written before backups existed lack their key.
 grep -q '^BACKUP_SECRET_KEY=' .env || echo "BACKUP_SECRET_KEY=$(head -c 32 /dev/urandom | base64)" >> .env
 
+# Linux keeps file ownership inside containers, so run them as the owner of this folder. Kept in .env so
+# that other docker compose commands, and admin.sh, use it too.
+[ "$(uname)" != Linux ] || grep -q '^APP_USER=' .env || echo "APP_USER=$(id -u):$(id -g)" >> .env
+
 # Shell variables win over .env, so a localhost value there cannot break sign-in.
 PORT=$(sed -n 's/^WEB_PORT=//p' .env)
 URL="http://$SERVER_IP:${PORT:-3000}"

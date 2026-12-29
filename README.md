@@ -62,6 +62,8 @@ Microsoft Authenticator and the like) and keep the backup codes, or press **Skip
 | Stop (keeps the data) | `docker compose down` |
 | **Delete the local database** and start empty | `docker compose down -v` |
 
+This setup is for development. To run the app on a server, use `deploy.sh` (below).
+
 On a Mac the app answers on this computer only. On a Linux machine `dev.sh` uses the machine's own address and is
 reachable from its network; `SERVER_IP=localhost ./scripts/dev.sh` keeps it private.
 

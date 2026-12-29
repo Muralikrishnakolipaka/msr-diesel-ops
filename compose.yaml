@@ -3,6 +3,8 @@
 x-app: &app
   build: { context: ., target: dev }
   image: msr-diesel-ops-dev
+  # On Linux, dev.sh sets APP_USER to yours so the containers can write into this folder.
+  user: ${APP_USER:-node}
   volumes:
     - .:/app
     - /app/node_modules
