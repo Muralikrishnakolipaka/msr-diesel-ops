@@ -1,0 +1,111 @@
+import { randomUUID } from "node:crypto";
+import { afterAll,beforeEach,describe,expect,it } from "vitest";
+import { connect } from "@/infrastructure/connect";
+import { emptyTestDatabase } from "@/infrastructure/test-db";
+import { loadActor } from "@/features/identity/application/actor";
+import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
+import type { AccessScope } from "@/features/identity/domain/access";
+import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, readNotifications, saveDrafts, submitPayments } from "./payments";
+import { validateInvoice } from "@/infrastructure/payment-invoice";
+import type { SaveInput } from "./input";
+
+const url=process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
+  const db=url?connect(url):null as never,owner=url?connect(process.env.TEST_MIGRATE_DATABASE_URL!):null as never;
+  let a:number,b:number,user:AccessScope,director:AccessScope,other:AccessScope,admin:AccessScope;
+  const date="2026-12-29";
+  const row=(siteId:number,amount="12.10")=>({id:randomUUID(),version:null,siteId,supplier:"Sample supplier",amount,purpose:"Parts",reference:"TEST"});
+  const fixture=async(count=1,as=user)=>{
+    const input:SaveInput={batchId:randomUUID(),date,rows:Array.from({length:count},()=>row(a))};
+    const versions=await saveDrafts(db,as,input);
+    const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
+    const attached=[];
+    for(const version of versions)attached.push(await attachInvoice(db,as,version,invoice));
+    return {input,attached};
+  };
+  const submitted=async(count=1,as=user)=>{
+    const x=await fixture(count,as);await submitPayments(db,as,{rows:x.attached,response:""});
+    return Promise.all(x.attached.map(r=>getPayment(db,as,r.id).then(x=>x.payment)));
+  };
+  beforeEach(async()=>{
+    await emptyTestDatabase(owner);
+    a=(await db.site.create({data:{name:"Site A",code:"A1"}})).id;
+    b=(await db.site.create({data:{name:"Site B",code:"B1"}})).id;
+    const roles:Record<string,number>={};
+    for(const name of ["Administrator","Director","Payment user"])roles[name]=(await db.role.create({data:{name,isSystem:true,permissions:{create:SEEDED_ROLES[name].map(permission=>({permission}))}}})).id;
+    const make=async(name:string,role:string,siteId:number,phone:string,allSites=false)=>{
+      await db.user.create({data:{id:name,name,email:name+"@mobile.invalid",phoneNumber:phone,roleId:roles[role],allSites,sites:{create:allSites?[]:[{siteId}]}}});
+      return (await loadActor(db,name))!.scope;
+    };
+    user=await make("tester","Payment user",a,"+919000000001");
+    director=await make("director","Director",a,"+919000000002");
+    other=await make("other","Payment user",b,"+919000000003");
+    admin=await make("admin","Administrator",a,"+919000000004",true);
+  });
+  afterAll(async()=>{await db.$disconnect();await owner.$disconnect();});
+  it("saves incomplete drafts, does not expose them to other users, and refuses incomplete submission",async()=>{
+    const rows=[{...row(a),supplier:"",amount:"",purpose:""}];
+    const saved=await saveDrafts(db,user,{batchId:randomUUID(),date,rows});
+    expect((await listPayments(db,user,{})).count).toBe(1);
+    expect((await listPayments(db,director,{})).count).toBe(0);
+    await expect(getPayment(db,other,saved[0].id)).rejects.toThrow("access");
+    await expect(submitPayments(db,user,{rows:saved,response:""})).rejects.toThrow("supplier");
+  });
+  it("reviews individual payments, enforces remarks, versions, creator correction and approval lock",async()=>{
+    const [p,q,r]=await submitted(3);
+    expect((await listPayments(db,director,{},true)).count).toBe(3);
+    expect((await notifications(db,director)).unread).toBe(3);
+    await decidePayment(db,director,{id:p.id,version:p.version,decision:"approved",remark:""});
+    await expect(decidePayment(db,director,{id:q.id,version:q.version,decision:"held",remark:""})).rejects.toThrow("remarks");
+    await decidePayment(db,director,{id:q.id,version:q.version,decision:"held",remark:"Wait for confirmation"});
+    await decidePayment(db,director,{id:r.id,version:r.version,decision:"clarification",remark:"Correct invoice"});
+    const x=(await getPayment(db,user,r.id)).payment;
+    const [corrected]=await saveDrafts(db,user,{batchId:x.batchId,date,rows:[{id:x.id,version:x.version,siteId:a,supplier:x.supplier,amount:"13.20",purpose:x.purpose,reference:"Corrected"}]});
+    const invoice=await validateInvoice("corrected.pdf",new TextEncoder().encode("%PDF-1.7\n%%EOF"));
+    const newer=await attachInvoice(db,user,corrected,invoice);
+    await expect(submitPayments(db,user,{rows:[newer],response:""})).rejects.toThrow("response");
+    await submitPayments(db,user,{rows:[newer],response:"Invoice corrected"});
+    const result=await getPayment(db,user,r.id);
+    expect(result.payment.status).toBe("pending");expect(result.invoices).toHaveLength(2);
+    expect(result.events.map(e=>e.action)).toEqual(["draft_created","invoice_attached","submitted","clarification","correction_saved","invoice_attached","resubmitted"]);
+    expect((await getPayment(db,user,p.id)).payment.canEdit).toBe(false);
+    await expect(saveDrafts(db,user,{batchId:p.batchId,date,rows:[{id:p.id,version:p.version+1,siteId:a,supplier:"Change",amount:"1",purpose:"Parts",reference:""}]})).rejects.toThrow("editable");
+    await expect(attachInvoice(db,user,{id:p.id,version:p.version+1},invoice)).rejects.toThrow("editable");
+    expect((await listPayments(db,director,{},true)).count).toBe(2);
+    expect((await notifications(db,user)).unread).toBe(3);
+    await readNotifications(db,user);expect((await notifications(db,user)).unread).toBe(0);
+  });
+  it("refuses wrong sites, non-Director decisions, self-decisions, and unauthorized invoice/export access",async()=>{
+    const [p]=await submitted();
+    expect(directorAccess(admin)).toBe(false);expect(directorAccess(director)).toBe(true);
+    await expect(decidePayment(db,admin,{id:p.id,version:p.version,decision:"approved",remark:""})).rejects.toThrow("Director");
+    await expect(decidePayment(db,user,{id:p.id,version:p.version,decision:"approved",remark:""})).rejects.toThrow("Director");
+    const wrongDirector={...director,sites:[b]};
+    await expect(decidePayment(db,wrongDirector,{id:p.id,version:p.version,decision:"approved",remark:""})).rejects.toThrow("access");
+    await expect(getInvoice(db,other,p.invoice!.id)).rejects.toThrow("access");
+    await expect(exportPayments(db,other,{site:a})).rejects.toThrow();
+    expect((await listPayments(db,other,{})).rows).toHaveLength(0);
+    await expect(saveDrafts(db,user,{batchId:randomUUID(),date,rows:[row(b)]})).rejects.toThrow("site");
+    const creator={...director,permissions:new Set(ALL_PERMISSIONS)};
+    const [self]=await submitted(1,creator);
+    await expect(decidePayment(db,creator,{id:self.id,version:self.version,decision:"approved",remark:""})).rejects.toThrow("own");
+  });
+  it("does not double-decide a payment when concurrent requests use one version",async()=>{
+    const [p]=await submitted();
+    const results=await Promise.allSettled([decidePayment(db,director,{id:p.id,version:p.version,decision:"approved",remark:""}),decidePayment(db,director,{id:p.id,version:p.version,decision:"held",remark:"Check"})]);
+    expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+    expect((await getPayment(db,director,p.id)).events.filter(e=>["approved","held"].includes(e.action))).toHaveLength(1);
+  });
+  it("keeps immutable invoice/event grants, exact summary totals and soft-discard history",async()=>{
+    const [p,q]=await submitted(2);
+    const summary=(await listPayments(db,director,{})).summary.find(s=>s.status==="pending");
+    expect(summary?.amount).toBe("24.20");
+    expect((await exportPayments(db,user,{})).length).toBe(2);
+    expect((await getInvoice(db,user,p.invoice!.id)).size).toBeGreaterThan(0);
+    await expect(db.paymentInvoice.update({where:{id:p.invoice!.id},data:{filename:"change.pdf"}})).rejects.toThrow();
+    await expect(db.paymentEvent.updateMany({where:{paymentId:q.id},data:{remark:"changed"}})).rejects.toThrow();
+    const x=await fixture();await discardDraft(db,user,x.attached[0]);
+    expect(await db.payment.count({where:{id:x.attached[0].id,deletedAt:{not:null}}})).toBe(1);
+    await expect(getPayment(db,user,x.attached[0].id)).rejects.toThrow("access");
+  });
+});
