@@ -7,10 +7,13 @@ export const STATUS_LABEL: Record<PaymentStatus, string> = {
 export const MAX_INVOICE_BYTES = 5 * 1024 * 1024;
 export const MAX_BATCH_ROWS = 100;
 
-/** Accept decimal rupees only; never round a user's amount. */
+/** Accept plain decimal rupees or correctly grouped Indian/international commas. Never round. */
 export function toPaise(value: string): bigint | null {
-  if (!/^\d{1,12}(\.\d{1,2})?$/.test(value.trim())) return null;
-  const [whole, fraction = ""] = value.trim().split(".");
+  const match = /^(\d+|[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d?(?:,\d{2})*,\d{3})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const whole = match[1].replace(/,/g, "");
+  if (whole.length > 12) return null;
+  const fraction = match[2] ?? "";
   return BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
 }
 export function rupees(paise: bigint): string {
