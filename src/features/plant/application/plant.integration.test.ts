@@ -115,7 +115,7 @@ describe.skipIf(!url)("plant register", () => {
 
   it("lets a report name a machine only where it is", async () => {
     const id = await saveAsset(db, admin, null, machine({ registration: "New" }), { siteId: siteB });
-    const line = { id: null, assetId: id, vehicleTypeId: tipper, purpose: null, registration: "New", litres: 1, startMeter: 1, closeMeter: 2, run: null,
+    const line = { id: null, assetId: id, vehicleTypeId: tipper, ownershipType: "own" as const, purpose: null, registration: "New", litres: 1, startMeter: 1, closeMeter: 2, run: null,
       meterUnit: "hours" as const, holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "" };
     const report = { version: null, openingLitres: 10, received: 0, pricePerLitre: null, tripsDay: null, tripsNight: null,
       tonnageDay: null, tonnageNight: null, remarks: "", reason: "", lines: [line] };

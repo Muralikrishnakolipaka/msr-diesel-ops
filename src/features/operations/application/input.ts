@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { Refused } from "@/features/identity/domain/access";
+import type { OwnershipType } from "../domain/report";
 import { round3 } from "../domain/report";
 
 const amount = z.number().finite().min(0, "Numbers cannot be negative.").max(1_000_000_000).transform(round3);
@@ -49,3 +51,12 @@ export const reportInput = z.object({
 });
 
 export type ReportInput = z.input<typeof reportInput>;
+
+/** Historical records and old requests may lack a category, but a new entry must
+ * explicitly classify every vehicle. Diesel used for a purpose without a vehicle is exempt. */
+export function requireVehicleCategories(lines: readonly { vehicleTypeId: number | null; assetId?: number | null; ownershipType?: OwnershipType | null }[]): void {
+  const missing = lines.findIndex((line) =>
+    (line.vehicleTypeId !== null || line.assetId != null) && line.ownershipType !== "own" && line.ownershipType !== "hire",
+  );
+  if (missing !== -1) throw new Refused(`Line ${missing + 1}: Select Own or Hire for Vehicle Category.`);
+}

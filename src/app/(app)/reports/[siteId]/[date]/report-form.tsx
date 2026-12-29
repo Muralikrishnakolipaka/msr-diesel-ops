@@ -81,7 +81,7 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   breakdown: row.breakdown,
   remarks: row.remarks,
   shift: row.shift || null,
-  ownershipType: row.ownershipType || null,
+  ownershipType: row.vehicleTypeId ? row.ownershipType || null : null,
 });
 
 export interface ReportFormProps {
@@ -152,6 +152,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   /** What choosing a machine from the register puts on a line. */
   const fromRegister = (row: Row, machine: ReportFormProps["machines"][number]): Partial<Row> => ({
     assetId: machine.id,
+    ownershipType: machine.id === row.assetId ? row.ownershipType : "",
     registration: machine.registration,
     vehicleTypeId: str(machine.typeId) || row.vehicleTypeId,
     startMeter: row.startMeter || str(lastClose[meterKeyFor(machine.registration, machine.id)]),
@@ -214,7 +215,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {fields.lines.length > 0 && (
         <div className="card vehicles">
           <div className="vehicles__head" aria-hidden="true">
-            {["S.No", "Vehicle", "Ownership Type", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
+            {["S.No", "Vehicle", "Vehicle Category", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
           </div>
       {fields.lines.map((row, index) => {
         const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
@@ -238,7 +239,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                 onChange={(e) => {
                   const [kind, id] = [e.target.value[0], e.target.value.slice(1)];
                   if (kind === "a") pick(row, Number(id));
-                  else setRow(row.key, { assetId: null, vehicleTypeId: id, registration: row.assetId === null ? row.registration : "" });
+                  else setRow(row.key, { assetId: null, vehicleTypeId: id, ownershipType: id === row.vehicleTypeId && row.assetId === null ? row.ownershipType : "", registration: row.assetId === null ? row.registration : "" });
                 }}
               >
                 <option value="">Not a machine</option>
@@ -257,9 +258,9 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                     onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />)}
             </div>
             <label>
-              <span className="vehicles__label">Ownership Type</span>
-              <select value={row.ownershipType ?? ""} onChange={(e) => setRow(row.key, { ownershipType: e.target.value as Row["ownershipType"] })}>
-                <option value="">—</option>
+              <span className="vehicles__label">Vehicle Category</span>
+              <select required={row.vehicleTypeId !== "" || row.assetId !== null} disabled={row.vehicleTypeId === "" && row.assetId === null} value={row.ownershipType ?? ""} onChange={(e) => setRow(row.key, { ownershipType: e.target.value as Row["ownershipType"] })}>
+                <option value="" disabled={row.vehicleTypeId !== "" || row.assetId !== null}>Select</option>
                 <option value="own">Own</option>
                 <option value="hire">Hire</option>
               </select>

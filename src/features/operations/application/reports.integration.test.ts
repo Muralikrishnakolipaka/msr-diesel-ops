@@ -32,7 +32,7 @@ describe.skipIf(!url)("daily reports", () => {
   const here = { lat: 15.5, lng: 78.5, accuracy: 20 };
 
   const line = (litres: number, over: Partial<ReportInput["lines"][number]> = {}): ReportInput["lines"][number] => ({
-    id: null, vehicleTypeId: vehicle, purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
+    id: null, vehicleTypeId: vehicle, ownershipType: "own", purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
     meterUnit: "hours", holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "", ...over,
   });
   const report = (over: Partial<ReportInput> = {}): ReportInput => ({
@@ -195,16 +195,16 @@ describe.skipIf(!url)("daily reports", () => {
     expect((await read(0)).status).toBe("submitted");
   });
 
-  it("persists ownership per vehicle, keeps existing line ids and exports the labels", async () => {
+  it("persists daily vehicle categories, keeps existing line ids and exports the labels", async () => {
     await saveReport(db, admin(), site, today(), report({
       openingLitres: 100,
-      lines: [line(5, { ownershipType: "own" }), line(6, { ownershipType: "hire" }), line(7)],
+      lines: [line(5, { ownershipType: "own" }), line(6, { ownershipType: "hire" }), line(7, { vehicleTypeId: null, purpose: "Welding", ownershipType: null })],
     }));
     const saved = await read(0);
     expect(saved.lines.map((l) => l.ownershipType)).toEqual(["own", "hire", null]);
     expect(saved.used).toBe(18);
     const rows = await reportSheet(db, admin(), site, today());
-    const ownership = rows[2].findIndex((cell) => cell?.value === "Ownership Type");
+    const ownership = rows[2].findIndex((cell) => cell?.value === "Vehicle Category");
     expect(ownership).toBeGreaterThanOrEqual(0);
     expect(rows.slice(3, 6).map((row) => row[ownership]?.value)).toEqual(["Own", "Hire", ""]);
     await resave(0, { lines: [{ ...saved.lines[0], ownershipType: "hire" }, ...saved.lines.slice(1)] });
@@ -215,6 +215,31 @@ describe.skipIf(!url)("daily reports", () => {
     const history = await reportHistory(db, admin(), site, saved.id);
     expect(history[0].before).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Own") });
     expect(history[0].after).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Hire") });
+  });
+
+  it("requires Own or Hire on new vehicle saves and change requests", async () => {
+    const attempt = report({ openingLitres: 100, lines: [line(5), line(6, { ownershipType: null })], reason: "Entry" });
+    await expect(saveReport(db, manager(), site, today(), attempt)).rejects.toThrow("Line 2: Select Own or Hire");
+    await expect(requestChange(db, manager(), site, today(), attempt, here)).rejects.toThrow("Line 2: Select Own or Hire");
+    expect(await db.dailyReport.count()).toBe(0);
+    expect(await db.changeRequest.count()).toBe(0);
+    await saveReport(db, manager(), site, today(), { ...attempt, lines: [line(5), line(6, { ownershipType: "hire" })] });
+    const saved = await read(0);
+    await submitReport(db, manager(), site, today(), saved.version, here);
+    expect((await read(0)).lines.map((l) => l.ownershipType)).toEqual(["own", "hire"]);
+  });
+
+  it("keeps old blank categories readable but refuses to submit a legacy incomplete draft", async () => {
+    await saveReport(db, admin(), site, today(), report({ openingLitres: 100, lines: [line(5)] }));
+    const first = await read(0);
+    // Simulate a pre-migration row without guessing its vehicle category.
+    await db.issueLine.update({ where: { id: first.lines[0].id! }, data: { ownershipType: null } });
+    expect((await read(0)).lines[0].ownershipType).toBeNull();
+    await expect(submitReport(db, manager(), site, today(), first.version, here)).rejects.toThrow("Select Own or Hire");
+    await resave(0, { openingLitres: 100, lines: [{ ...first.lines[0], ownershipType: "hire" }] }, manager());
+    const saved = await read(0);
+    await submitReport(db, manager(), site, today(), saved.version, here);
+    expect((await read(0)).lines[0].ownershipType).toBe("hire");
   });
 
   it("refuses to save over someone else's change", async () => {

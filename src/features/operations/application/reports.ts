@@ -6,7 +6,7 @@ import { type AccessScope, coversSites, Refused, requirePermission } from "@/fea
 import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals, ownershipLabel } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
-import { reportInput, type ReportInput } from "./input";
+import { reportInput, requireVehicleCategories, type ReportInput } from "./input";
 import { requireSiteManagerWritable } from "./report-access";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
@@ -240,6 +240,8 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
   await requireUnlocked(db, actor, date);
   await requireOpen(db, actor);
   const input = reportInput.parse(raw);
+  // Requests created before this requirement remain approvable without inventing a category.
+  if (!options.approving) requireVehicleCategories(input.lines);
 
   return db.$transaction(async (tx) => {
     await lockSite(tx, siteId);
@@ -375,6 +377,7 @@ export async function submitReport(db: PrismaClient, actor: AccessScope, siteId:
     requireSiteManagerWritable(actor, date, report.status);
     requireSameVersion(report, version);
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
+    requireVehicleCategories(report.lines);
     await tx.dailyReport.update({
       where: { id: report.id },
       data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },

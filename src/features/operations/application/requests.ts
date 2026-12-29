@@ -5,7 +5,7 @@ import { type AccessScope, coversSites, Refused, requirePermission } from "@/fea
 import type { Place } from "../domain/entry";
 import { changes, isDate, type Snapshot, today, ownershipLabel } from "../domain/report";
 import { requireSiteManagerWritable } from "./report-access";
-import { reportInput, type ReportInput } from "./input";
+import { reportInput, requireVehicleCategories, type ReportInput } from "./input";
 import { placeColumns, requirePlace, saveReport } from "./reports";
 import { lockSite } from "./stock-ledger";
 
@@ -24,6 +24,7 @@ export async function requestChange(
   if (!isDate(date) || date > today()) throw new Refused("Choose today or an earlier day.");
   requireSiteManagerWritable(actor, date, null);
   const input = reportInput.parse(raw);
+  requireVehicleCategories(input.lines);
   if (input.reason.length < 3) throw new Refused("Say why this change is needed.");
   const place = requirePlace(actor, where);
 

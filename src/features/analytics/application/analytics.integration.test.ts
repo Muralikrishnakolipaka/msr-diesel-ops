@@ -29,7 +29,7 @@ describe.skipIf(!url)("analytics", () => {
       version: null, openingLitres: 1000, received: 500, pricePerLitre: 90, tripsDay: null, tripsNight: null, tonnageDay: null, tonnageNight: null,
       remarks: "", reason: "",
       lines: [{
-        id: null, vehicleTypeId: tipper, purpose: null, registration: "TEST-1", litres, startMeter: 10, closeMeter: 20, run: null, meterUnit: "hours",
+        id: null, vehicleTypeId: tipper, ownershipType: "hire", purpose: null, registration: "TEST-1", litres, startMeter: 10, closeMeter: 20, run: null, meterUnit: "hours",
         holes: null, holeDepthFt: null, trips: 4, tonnage: null, breakdown: true, remarks: "", custom: { [water]: "25" },
       }],
     });

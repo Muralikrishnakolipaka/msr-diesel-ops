@@ -10,7 +10,7 @@ export function Sheet({ report, fields }: { report: ReportView; fields: FieldDef
       <div className="scroll">
         <table className="table">
           <thead>
-            <tr><th>Vehicle</th><th>Ownership Type</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Shift</th><th>Remarks</th></tr>
+            <tr><th>Vehicle</th><th>Vehicle Category</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Shift</th><th>Remarks</th></tr>
           </thead>
           <tbody>
             {report.lines.map((l) => (

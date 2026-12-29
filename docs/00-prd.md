@@ -57,7 +57,7 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 
 ### 5.3 Daily operations
 - One **daily report** per site per date: diesel received, issue lines, remarks.
-- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), Ownership Type (Own or Hire, blank if unknown), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
+- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), Vehicle Category (Own or Hire, required for vehicle entries on every daily report; historical values may be blank), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
 - Diesel received may carry an optional price per litre, used for cost figures.
 - Opening = previous report's closing. The first report of a site takes an opening figure once.
 - A tank dip that disagrees with the books is recorded as a **stock adjustment** with a reason. Opening stock is never typed over.

@@ -71,7 +71,7 @@ describe("daily report saved entries", () => {
     expect(html.indexOf("</details>")).toBeLessThan(html.indexOf("TEST-1"));
     expect(html.match(/TEST-1/g)).toHaveLength(1);
     expect(html).toContain("Test remark");
-    expect(html).toContain("Ownership Type");
+    expect(html).toContain("Vehicle Category");
     expect(html).toContain("Hire");
   });
 

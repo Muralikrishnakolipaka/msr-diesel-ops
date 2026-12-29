@@ -16,7 +16,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
   requirePermission(actor, "report.export");
   const { site, report, fields } = await getReport(db, actor, siteId, date);
   if (!report) throw new Refused("There is no report for that day.");
-  const columns = ["Vehicle", "Registration", "Ownership Type", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks", "Shift"];
+  const columns = ["Vehicle", "Registration", "Vehicle Category", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks", "Shift"];
   const lineFields = fields.filter((f) => f.entity === "line");
   await record(db, { actor, action: "export.daily_report", subjectType: "daily_report", subjectId: String(report.id), siteId, after: { date } });
   return [
