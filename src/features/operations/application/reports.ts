@@ -145,6 +145,18 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     where: { siteId, deletedAt: null, reportDate: { lt: asDate(date) } },
     orderBy: { reportDate: "desc" },
   });
+  // Only new reports get a suggestion. If the previous report omitted its price,
+  // find the nearest earlier recorded price at this same site, ignoring removed days.
+  const lastPriced = !found && previous
+    ? previous.pricePerLitre !== null ? previous : await db.dailyReport.findFirst({
+        where: { siteId, deletedAt: null, reportDate: { lt: asDate(date) }, pricePerLitre: { not: null } },
+        orderBy: { reportDate: "desc" },
+        select: { reportDate: true, pricePerLitre: true },
+      })
+    : null;
+  const previousPrice = lastPriced?.pricePerLitre != null
+    ? { pricePerLitre: Number(lastPriced.pricePerLitre), date: lastPriced.reportDate.toISOString().slice(0, 10) }
+    : null;
   const lastClose = await lastReadings(db, siteId, date);
   const report = found ? present(found) : null;
 
@@ -158,6 +170,7 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     openingDate: site.openingDate?.toISOString().slice(0, 10) ?? null,
     /** The calculated opening; null when this would be the site's first report. */
     opening: carried,
+    previousPrice,
     lastClose: Object.fromEntries(lastClose),
     machines: (
       await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })

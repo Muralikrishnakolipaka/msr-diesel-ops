@@ -30,13 +30,13 @@ const emptyRow = (): Row => ({
   run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "", vehicleCategory: "",
 });
 
-function fromReport(report: ReportView | null, firstDay: boolean): Fields {
+function fromReport(report: ReportView | null, firstDay: boolean, previousPrice: ReportFormProps["previousPrice"]): Fields {
   return {
     openingLitres: str(firstDay ? report?.opening : report?.openingTyped),
     usedLitres: str(report?.usedTyped),
     balanceLitres: str(report?.balanceTyped),
     received: str(report?.received),
-    pricePerLitre: str(report?.pricePerLitre),
+    pricePerLitre: str(report ? report.pricePerLitre : previousPrice?.pricePerLitre),
     tripsDay: str(report?.tripsDay),
     tripsNight: str(report?.tripsNight),
     tonnageDay: str(report?.tonnageDay),
@@ -98,6 +98,7 @@ export interface ReportFormProps {
   date: string;
   report: ReportView | null;
   opening: number | null;
+  previousPrice: { pricePerLitre: number; date: string } | null;
   asksOpening: boolean;
   lastClose: Record<string, number>;
   vehicleTypes: { id: number; label: string; active: boolean }[];
@@ -111,11 +112,11 @@ export interface ReportFormProps {
 /** Keeps the "saved" message while the fields reload with the saved ids and version. */
 export function ReportForm(props: ReportFormProps) {
   const [result, setResult] = useState<FormState>({});
-  return <Editor key={props.report?.version ?? "new"} {...props} result={result} onResult={setResult} />;
+  return <Editor key={`${props.siteId}:${props.date}:${props.report?.version ?? "new"}`} {...props} result={result} onResult={setResult} />;
 }
 
-function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, result, onResult }: ReportFormProps & { result: FormState; onResult: (r: FormState) => void }) {
-  const [fields, setFields] = useState<Fields>(() => fromReport(report, asksOpening));
+function Editor({ siteId, date, report, opening, previousPrice, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, result, onResult }: ReportFormProps & { result: FormState; onResult: (r: FormState) => void }) {
+  const [fields, setFields] = useState<Fields>(() => fromReport(report, asksOpening, previousPrice));
   const [restored, setRestored] = useState(false);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
 
@@ -125,11 +126,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
     if (!kept) return;
     try {
       const saved = JSON.parse(kept) as Fields;
-      setFields({ ...fromReport(report, asksOpening), ...saved, lines: saved.lines.map(row => ({ ...emptyRow(), ...row })) });
+      setFields({ ...fromReport(report, asksOpening, previousPrice), ...saved, lines: saved.lines.map(row => ({ ...emptyRow(), ...row })) });
       setRestored(true);
     } catch { localStorage.removeItem(draftKey); }
     // `report` is fixed for as long as this editor lives: a new version remounts it under a new key.
-  }, [draftKey, report, asksOpening]);
+  }, [draftKey, report, asksOpening, previousPrice]);
 
   const change = (next: Fields) => {
     setFields(next);
@@ -242,7 +243,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {restored && (
         <p className="notice-line" role="status">
           Showing what you had typed and not saved.{" "}
-          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); setFields(fromReport(report, asksOpening)); setRestored(false); }}>
+          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); setFields(fromReport(report, asksOpening, previousPrice)); setRestored(false); }}>
             Discard it
           </button>
         </p>
@@ -415,7 +416,14 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
         {input("Received HSD (L)", fields.received, (v) => set("received", v))}
         {input("Used HSD (L)", fields.usedLitres, (v) => set("usedLitres", v), { placeholder: String(all.used) })}
         {input("Balance HSD (L)", fields.balanceLitres, (v) => set("balanceLitres", v), { placeholder: String(worked) })}
-        {input("Price per litre (optional)", fields.pricePerLitre, (v) => set("pricePerLitre", v))}
+        {input("Price per litre (optional)", fields.pricePerLitre, (v) => set("pricePerLitre", v), {
+          "aria-describedby": !report && previousPrice ? "previous-price-hint" : undefined,
+        })}
+        {!report && previousPrice && (
+          <p className="hint" id="previous-price-hint">
+            Last saved price for this site: ₹{previousPrice.pricePerLitre} on {previousPrice.date}. Confirm or edit for this report.
+          </p>
+        )}
         <p className="hint wide">Leave Opening, Used or Balance empty to use the figure shown in grey. Vehicles add up to {all.used} L.</p>
       </section>
 
