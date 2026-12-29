@@ -16,6 +16,10 @@ grep -q '^BACKUP_SECRET_KEY=' .env || echo "BACKUP_SECRET_KEY=$(head -c 32 /dev/
 # that other docker compose commands, and admin.sh, use it too.
 [ "$(uname)" != Linux ] || grep -q '^APP_USER=' .env || echo "APP_USER=$(id -u):$(id -g)" >> .env
 
+# MySQL reads db/ as its own user. A strict umask would leave it unreadable, and MySQL then creates no
+# database users.
+chmod -R a+rX db
+
 # Shell variables win over .env, so a localhost value there cannot break sign-in.
 PORT=$(sed -n 's/^WEB_PORT=//p' .env)
 URL="http://$SERVER_IP:${PORT:-3000}"

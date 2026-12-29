@@ -11,6 +11,10 @@ if [ ! -f .env.production ]; then
   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app -e DOMAIN -e LETSENCRYPT_EMAIL node:24-slim node scripts/setup-env.mjs production
 fi
 
+# MySQL and nginx read these folders as their own users. A strict umask would leave them unreadable, and
+# MySQL then creates no database users.
+chmod -R a+rX db deploy
+
 docker compose --env-file .env.production -f compose.prod.yaml up --build --detach --wait web worker nginx certbot
 domain=$(sed -n 's/^DOMAIN=//p' .env.production)
 echo "Running at https://$domain. No accounts are created: ./scripts/admin.sh --production create"
