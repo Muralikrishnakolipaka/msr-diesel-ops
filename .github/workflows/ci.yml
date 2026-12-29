@@ -36,6 +36,11 @@ jobs:
   production:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # CI runners can already have listeners on 80/443. Reserve free loopback ports
+    # instead; nginx still listens on its normal container ports and serves HTTPS.
+    env:
+      HTTP_PORT: "127.0.0.1:49152-65535"
+      HTTPS_PORT: "127.0.0.1:49152-65535"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +52,13 @@ jobs:
       - run: sed -i 's/^DOMAIN=.*/DOMAIN=localhost/' .env.production
       # Build and start exactly what a server runs, then ask it whether it is healthy.
       - run: docker compose --env-file .env.production -f compose.prod.yaml up -d --build --wait
-      - run: curl --fail --insecure --retry 10 --retry-delay 3 --retry-all-errors https://localhost/health
+      - name: Check production HTTPS health
+        run: |
+          address=$(docker compose --env-file .env.production -f compose.prod.yaml port nginx 443)
+          https_port=${address##*:}
+          [[ "$https_port" =~ ^[0-9]+$ ]]
+          [ "$https_port" -gt 0 ]
+          curl --fail --insecure --retry 10 --retry-delay 3 --retry-all-errors "https://localhost:$https_port/health"
       # The image must not carry settings files or run as root.
       - run: docker compose --env-file .env.production -f compose.prod.yaml exec -T web sh -c 'test "$(id -u)" != 0 && ! ls /app/.env* 2>/dev/null'
       - if: failure()
