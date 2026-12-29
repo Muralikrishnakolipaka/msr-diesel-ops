@@ -11,6 +11,11 @@ domain=$(setting DOMAIN)
 email=$(setting LETSENCRYPT_EMAIL)
 [ -n "$domain" ] && [ -n "$email" ] || { echo "Set DOMAIN and LETSENCRYPT_EMAIL in .env.production." >&2; exit 1; }
 
+if grep -q '^BEHIND_PROXY=yes$' .env.production; then
+  echo "Your own web server handles HTTPS here: certbot --nginx -d $domain" >&2
+  exit 1
+fi
+
 dc() { docker compose --env-file .env.production -f compose.prod.yaml "$@"; }
 
 dc run --rm --no-deps --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \

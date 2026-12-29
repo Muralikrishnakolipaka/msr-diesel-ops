@@ -1,0 +1,39 @@
+# For your own nginx, when it already serves other sites. Copy to /etc/nginx/conf.d/<domain>.conf, change
+# the domain (and 3100 if you set APP_PORT), run `nginx -t`, reload, then `certbot --nginx -d <domain>`.
+
+# Limits per client address, as in nginx.conf.template.
+map $request_method $msr_posting {
+    default "";
+    POST    $binary_remote_addr;
+}
+limit_req_zone $binary_remote_addr zone=msr_requests:10m rate=20r/s;
+limit_req_zone $msr_posting zone=msr_posts:10m rate=2r/s;
+
+server {
+    listen 80;
+    server_name diesel.example.com;
+
+    limit_req zone=msr_requests burst=100 nodelay;
+    limit_req zone=msr_posts burst=20 nodelay;
+    limit_req_status 429;
+    client_max_body_size 2m;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Replaced, never appended: the sign-in limit trusts this address.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_buffer_size 16k;
+    proxy_buffers 8 16k;
+    # Longer than the longest import.
+    proxy_read_timeout 90s;
+
+    location / {
+        proxy_pass http://127.0.0.1:3100;
+    }
+    # Room for the register import, and nowhere else.
+    location = /assets/import {
+        client_max_body_size 7m;
+        proxy_pass http://127.0.0.1:3100;
+    }
+}
