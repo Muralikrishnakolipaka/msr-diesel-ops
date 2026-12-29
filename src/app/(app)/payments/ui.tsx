@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { FileText, Download } from "lucide-react";
+import { Eye, Download } from "lucide-react";
+import { DirectorRowActions } from "./row-decision";
 import type { PaymentView } from "@/features/payments/application/payments";
 import { money, STATUS_LABEL, type PaymentStatus } from "@/features/payments/domain/payment";
 
@@ -16,8 +17,13 @@ export function queryString(tab:string,filters:Partial<Filters>={}){
 export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:number;name:string}[];queue:boolean;canExport:boolean}){
   const tab=queue?"director":"history",f=list.filters,pageCount=Math.max(1,Math.ceil(list.count/list.pageSize));
   const historyHref=(status:PaymentStatus)=>`/payments?${queryString(queue&&status!=="pending"&&status!=="held"?"history":tab,{...f,status:f.status===status?"":status,page:1})}`;
-  const rowAction=(p:PaymentView)=><div className="pay-links">{p.canDecide&&queue?<Link className="button button--small" href={`/payments/${p.id}`}>Review payment</Link>:<><Link className="button button--quiet button--small" href={`/payments/${p.id}`}>Details</Link>{p.canEdit&&<Link className="button button--small" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond":"Edit draft"}</Link>}</>}</div>;
-  const inv=(p:PaymentView)=>p.invoice?<a className="pay-invoice-link" href={`/payments/invoice/${p.invoice.id}`} target="_blank" rel="noopener noreferrer"><FileText size={16}/> Preview</a>:<span className="hint">—</span>;
+  const rowAction=(p:PaymentView)=>queue
+    ? p.canDecide
+      ? <DirectorRowActions key={`${p.id}-${p.version}`} id={p.id} version={p.version} supplier={p.supplier} amount={p.amount} site={p.site}/>
+      : <span className="hint">—</span>
+    : <div className="pay-links"><Link className="button button--quiet button--small" href={`/payments/${p.id}`}>Details</Link>{p.canEdit&&<Link className="button button--small" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond":"Edit draft"}</Link>}</div>;
+  const inv=(p:PaymentView)=>p.invoice?<a className="pay-icon-button pay-invoice-link" href={`/payments/invoice/${p.invoice.id}`} target="_blank" rel="noopener noreferrer" aria-label="Preview invoice" title="Preview invoice"><Eye size={20} aria-hidden="true"/></a>:<span className="hint">—</span>;
+  const code=(p:PaymentView)=>queue?<Link className="pay-id-link" href={`/payments/${p.id}`} title="Payment details">{paymentCode(p.id)}</Link>:paymentCode(p.id);
   return <>
     <div className="pay-summary">{list.summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card ${f.status===s.status?"pay-selected":""}`}><Status status={s.status}/><strong>{s.count}</strong><span>{money(s.amount)}</span></Link>)}</div>
     <section className="card pay-panel">
@@ -34,9 +40,9 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
       {list.rows.length===0?<p className="pay-empty hint">No payments match these filters.</p>:<>
       <div className="pay-table-scroll" role="region" aria-label="Payment records" tabIndex={0}><table className="table pay-history-table">
         <thead><tr>{["Payment / Date","Supplier","Amount (₹)","Site","Purpose / Reference","Invoice","Status","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{list.rows.map(p=><tr key={p.id}><td><strong>{paymentCode(p.id)}</strong><small>{p.date}</small></td><td><strong>{p.supplier||"Untitled draft"}</strong><small>{p.creator}</small></td><td className="pay-money">{money(p.amount||null)}</td><td>{p.site||"—"}</td><td>{p.purpose||"—"}<small>{p.reference||"—"}</small></td><td>{inv(p)}</td><td><Status status={p.status}/></td><td>{rowAction(p)}</td></tr>)}</tbody>
+        <tbody>{list.rows.map(p=><tr key={p.id}><td><strong>{code(p)}</strong><small>{p.date}</small></td><td><strong>{p.supplier||"Untitled draft"}</strong><small>{p.creator}</small></td><td className="pay-money">{money(p.amount||null)}</td><td>{p.site||"—"}</td><td>{p.purpose||"—"}<small>{p.reference||"—"}</small></td><td>{inv(p)}</td><td><Status status={p.status}/></td><td>{rowAction(p)}</td></tr>)}</tbody>
       </table></div>
-      <div className="pay-cards">{list.rows.map(p=><article key={p.id} className="pay-payment-card"><div className="pay-card-head"><div><strong>{p.supplier||"Untitled draft"}</strong><small>{paymentCode(p.id)} · {p.date}</small></div><div><strong className="pay-money">{money(p.amount||null)}</strong><Status status={p.status}/></div></div><dl className="pay-card-data"><div><dt>Site</dt><dd>{p.site||"—"}</dd></div><div><dt>Reference</dt><dd>{p.reference||"—"}</dd></div><div className="pay-wide"><dt>Purpose</dt><dd>{p.purpose||"—"}</dd></div></dl>{p.directorRemarks&&(p.status==="held"||p.status==="clarification")&&<div className="pay-note pay-note--blue"><strong>Director remarks</strong><p>{p.directorRemarks}</p></div>}<div className="pay-card-actions">{inv(p)}{rowAction(p)}</div></article>)}</div></>}
+      <div className="pay-cards">{list.rows.map(p=><article key={p.id} className="pay-payment-card"><div className="pay-card-head"><div><strong>{p.supplier||"Untitled draft"}</strong><small>{code(p)} · {p.date}</small></div><div><strong className="pay-money">{money(p.amount||null)}</strong><Status status={p.status}/></div></div><dl className="pay-card-data"><div><dt>Site</dt><dd>{p.site||"—"}</dd></div><div><dt>Reference</dt><dd>{p.reference||"—"}</dd></div><div className="pay-wide"><dt>Purpose</dt><dd>{p.purpose||"—"}</dd></div></dl>{p.directorRemarks&&(p.status==="held"||p.status==="clarification")&&<div className="pay-note pay-note--blue"><strong>Director remarks</strong><p>{p.directorRemarks}</p></div>}<div className={`pay-card-actions${queue?" pay-card-actions--queue":""}`}>{inv(p)}{rowAction(p)}</div></article>)}</div></>}
       <div className="pay-pagination"><span>{list.count} payments · Page {f.page} / {pageCount}</span><div>{f.page>1&&<Link className="button button--quiet button--small" href={`/payments?${queryString(tab,{...f,page:f.page-1})}`}>Previous</Link>}{f.page<pageCount&&<Link className="button button--quiet button--small" href={`/payments?${queryString(tab,{...f,page:f.page+1})}`}>Next</Link>}</div></div>
     </section>
   </>;

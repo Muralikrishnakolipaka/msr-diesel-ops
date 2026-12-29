@@ -1,0 +1,51 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { PaymentView } from "@/features/payments/application/payments";
+import { PaymentList } from "./ui";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("./actions", () => ({ decide: vi.fn() }));
+
+const payment: PaymentView = {
+  id: "test-payment-01", version: 2, batchId: "test-batch", date: "2026-12-29", siteId: 1,
+  site: "Test site", supplier: "Sample supplier", amount: "210200.00", purpose: "Parts",
+  reference: "Invoice 100", status: "pending", directorRemarks: "", creator: "User",
+  submittedAt: "2026-12-29T00:00:00.000Z", decidedAt: null, decidedBy: "",
+  canEdit: false, canDecide: true,
+  invoice: { id: 1, revision: 1, filename: "bill.pdf", contentType: "application/pdf", size: 99, sha256: "test", createdAt: "2026-12-29T00:00:00.000Z" },
+};
+const render = (p: PaymentView, queue = true) => renderToStaticMarkup(
+  <PaymentList list={{ rows: [p], count: 1, pageSize: 20, summary: [], filters: { q: "", site: 0, status: "", from: "", to: "", page: 1 } }} sites={[{ id: 1, name: "Test site" }]} queue={queue} canExport />,
+);
+
+describe("Director approval controls", () => {
+  it("shows an eye-only invoice link and three icon actions in both desktop rows and mobile cards", () => {
+    const html = render(payment);
+    expect(html).not.toContain("Review payment");
+    expect(html).not.toContain("> Preview</a>");
+    expect(html).toContain("pay-card-actions--queue");
+    for (const name of ["Preview invoice", "Approve", "Hold", "Clarification"]) {
+      expect(html.match(new RegExp(`aria-label="${name}"`, "g"))).toHaveLength(2);
+    }
+    expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(6);
+    expect(html.match(/<dialog\b/g)).toHaveLength(2);
+    expect(html).toContain('href="/payments/invoice/1"');
+    expect(html).toContain('href="/payments/test-payment-01"');
+  });
+
+  it("does not expose director actions to non-eligible records", () => {
+    const html = render({ ...payment, canDecide: false });
+    expect(html).not.toContain("Director actions");
+    expect(html).not.toContain("aria-haspopup");
+    expect(html).toContain('href="/payments/test-payment-01"');
+  });
+
+  it("preserves history details, correction links and export instead of direct decisions", () => {
+    const html = render({ ...payment, status: "clarification", canEdit: true, canDecide: false, directorRemarks: "Correct the bill" }, false);
+    expect(html).toContain("Respond");
+    expect(html).toContain("Details");
+    expect(html).toContain("Download Excel");
+    expect(html).not.toContain("Director actions");
+    expect(html).toContain("Correct the bill");
+  });
+});

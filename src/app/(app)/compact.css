@@ -1,13 +1,31 @@
-/* Working density for signed-in screens, in Cadra's sizes: 14px text and one header row,
-   so a 1366×768 laptop, or 1920×1080 at 150%, shows data without scrolling first. */
+/* Working density for signed-in screens. Keep the full brand readable, even at browser zoom. */
 html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 
-.app-header { gap: 16px; min-height: 60px; padding-block: 8px; }
-.app-header .app-brand img { width: 36px; height: 36px; border-radius: 12px; }
-.app-header .app-nav--desktop { flex: 0 1 auto; width: auto; min-height: 0; margin: 0 auto; padding: 4px; gap: 4px; }
-.app-header .app-nav__item, .app-header .app-nav__more > summary { min-height: 34px; padding: 0 14px; font-size: 13px; }
-.app-header__right { gap: 10px; }
-.app-header .theme-toggle { width: 40px; height: 40px; }
+.app-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; min-height: 60px; padding-block: 8px; }
+.app-header .app-brand { min-width: 0; gap: 10px; grid-column: 1; grid-row: 1; justify-self: start; }
+.app-header .app-brand img { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 12px; }
+.app-header .app-brand__copy strong { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
+.app-header .app-brand__copy small { line-height: 1.3; overflow-wrap: anywhere; }
+.app-header .app-nav--desktop { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: max-content; max-width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 4px; gap: 4px; flex-wrap: wrap; }
+.app-header .app-nav--desktop .app-nav__primary { min-width: 0; flex: 1 1 auto; flex-wrap: wrap; justify-content: center; }
+.app-header .app-nav--desktop .app-nav__more { flex: 0 0 auto; }
+.app-header .app-nav__item, .app-header .app-nav__more > summary { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.app-header__right { grid-column: 2; grid-row: 1; justify-self: end; gap: 10px; }
+.app-header .theme-toggle { flex: 0 0 auto; width: 40px; height: 40px; }
+
+/* One row only when there is room for the entire company name, navigation and account. */
+@media (min-width: 1400px) {
+  .app-header { grid-template-columns: minmax(200px, max-content) minmax(0, 1fr) auto; }
+  .app-header .app-nav--desktop { grid-column: 2; grid-row: 1; }
+  .app-header__right { grid-column: 3; }
+}
+@media (max-width: 760px) {
+  .app-header { gap: 8px; }
+  .app-header__right { gap: 6px; }
+  .app-header .app-brand img { flex: 0 0 32px; width: 32px; height: 32px; }
+  .app-header .app-brand__copy strong { font-size: 12px; }
+  .app-header .app-brand__copy small { font-size: 11px; }
+}
 
 .page { gap: 12px; padding-block: 12px 56px; }
 .page > h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
@@ -72,12 +90,6 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
   .page .tiles--eight { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .page .tiles--eight .tile__icon { display: none; }
   .page .tiles--eight .tile__label { min-height: 2.5em; align-items: flex-start; }
-}
-
-/* Between phone and laptop the tabs take their own row. */
-@media (min-width: 761px) and (max-width: 1099px) {
-  .app-header { flex-wrap: wrap; }
-  .app-header .app-nav--desktop { order: 3; flex: 1 0 100%; }
 }
 
 /* Fingers need bigger targets than a mouse does. */
