@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
+import { FileField } from "@/components/app/file-field";
 import { runImport, type ImportState } from "./actions";
 
 export function ImportForm() {
@@ -9,6 +10,7 @@ export function ImportForm() {
   const selectedFile = useRef<File | null>(null);
   const [state, setState] = useState<ImportState>({});
   const [pending, start] = useTransition();
+  const [chosen, setChosen] = useState(false);
 
   const run = (commit: boolean) => {
     const data = new FormData(form.current!);
@@ -40,18 +42,17 @@ export function ImportForm() {
         }}
         onChange={() => setState({})}
       >
-        <label>
-          Excel (.xlsx) or CSV file
-          <input
-            type="file"
-            name="file"
-            accept=".xlsx,.csv"
-            required
-            onChange={(e) => {
-              selectedFile.current = e.currentTarget.files?.[0] ?? null;
-            }}
-          />
-        </label>
+        <FileField
+          label="Excel or CSV file"
+          hint="or drag it here (.xlsx or .csv, at most 5 MB)"
+          name="file"
+          accept=".xlsx,.csv"
+          required
+          onFile={(file) => {
+            selectedFile.current = file;
+            setChosen(Boolean(file));
+          }}
+        />
 
         {summary && summary.sheets.length > 1 && (
           <label>
@@ -77,7 +78,7 @@ export function ImportForm() {
         <button
           type="button"
           className="button button--quiet"
-          disabled={pending}
+          disabled={pending || !chosen}
           onClick={() => run(false)}
         >
           {pending ? "Reading…" : "Preview"}
