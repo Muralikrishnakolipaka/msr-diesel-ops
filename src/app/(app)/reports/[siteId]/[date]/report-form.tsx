@@ -188,18 +188,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   const [ticked, setTicked] = useState<number[]>([]);
   /** Rows whose drilling and breakdown boxes are showing. */
   const [extra, setExtra] = useState<string[]>([]);
-  const [search, setSearch] = useState<Record<string, string>>({});
   const available = (machine: ReportFormProps["machines"][number], except?: string) => {
     const keys = vehicleKeys({ assetId: machine.id, registration: machine.registration });
     return !fields.lines.some(line => line.key !== except && vehicleKeys(toLine(line)).some(k => keys.includes(k)));
   };
   const notListed = machines.filter(m => available(m));
-  const matchesSearch = (machine: ReportFormProps["machines"][number], key: string) => {
-    const query = (search[key] ?? "").trim().toLowerCase();
-    const serialQuery = query.replace(/[^a-z0-9]/g, "");
-    return machine.label.toLowerCase().includes(query) ||
-      (serialQuery !== "" && machine.registration.replace(/[^a-z0-9]/gi, "").toLowerCase().includes(serialQuery));
-  };
   const chosen = notListed.filter((m) => ticked.includes(m.id));
   const addTicked = () => {
     const added = chosen.map((machine) => {
@@ -279,7 +272,6 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
             <legend className="sr-only">Vehicle {index + 1}</legend>
             <strong className="vehicles__no"><span className="vehicles__no-label">Vehicle </span>{index + 1}</strong>
             <div className="vehicles__vehicle">
-              <input type="search" aria-label={`Search vehicles for row ${index + 1}`} placeholder="Search name / Reg. no" value={search[row.key] ?? ""} onChange={e => setSearch(prev => ({ ...prev, [row.key]: e.target.value }))} />
               <select
                 aria-label="Vehicle"
                 required
@@ -288,7 +280,6 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                   const value = e.target.value;
                   if (value.startsWith("a")) pick(row, Number(value.slice(1)));
                   else if (value === "manual") setRow(row.key, { assetId: null, vehicleTypeId: "", manualMode: true, manualVehicleName: "", purpose: "", registration: "", startMeter: "", closeMeter: "", run: "" });
-                  setSearch(prev => ({ ...prev, [row.key]: "" }));
                 }}
               >
                 <option value="" disabled>Select vehicle</option>
@@ -297,7 +288,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                 {row.assetId !== null && !machines.some(m => m.id === row.assetId) && (
                   <option value={`a${row.assetId}`}>{[report?.lines.find(l => l.id === row.id)?.vehicle ?? "Saved machine", row.registration].filter(Boolean).join(" — ")}</option>
                 )}
-                {machines.filter(m => m.id === row.assetId || (available(m, row.key) && matchesSearch(m, row.key))).map(m => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
+                {machines.filter(m => m.id === row.assetId || available(m, row.key)).map(m => <option key={m.id} value={`a${m.id}`}>{m.label}</option>)}
                 <option value="manual">+ Add Manually</option>
               </select>
               {row.manualMode && <input aria-label="Vehicle name" placeholder="Vehicle name" maxLength={80} required value={row.manualVehicleName} onChange={e => setRow(row.key, { manualVehicleName: e.target.value })} />}

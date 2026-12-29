@@ -1,6 +1,6 @@
 # Site vehicles and shared crusher fuel
 
-Daily reports offer active register machines at the selected site, showing machine name/type and registration. Search by name or registration; select + Add Manually for an unregistered vehicle, supplying its name, registration and daily Own/Hire category. Existing entries remain editable according to current report permissions and retain their historical identity even if the asset is moved later.
+Daily reports offer active register machines at the selected site, showing machine name/type and registration. Choose a vehicle directly from the dropdown; select + Add Manually for an unregistered vehicle, supplying its name, registration and daily Own/Hire category. Existing entries remain editable according to current report permissions and retain their historical identity even if the asset is moved later.
 
 A report has one active line for a vehicle on a given site/day. Compare normalized registration (case, spaces and punctuation ignored) and register asset ID. Selection excludes vehicles in other rows, including saved lines. Removing a row makes its vehicle selectable again. On the next day the vehicle is available again. Saves and change requests use the same validation under the existing site lock, with registered identities resolved from the database. The error is “This vehicle has already been entered for the selected site and date.” Historical duplicates are not rewritten; unchanged historical duplicate identities may remain, but additional duplicates are refused.
 

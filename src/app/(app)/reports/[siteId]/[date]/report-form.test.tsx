@@ -54,7 +54,8 @@ describe("vehicle entry form", () => {
     expect(html).toContain('aria-label="Vehicle" required=""');
     expect(html).toContain("Select vehicle");
     expect(html).toContain("+ Add Manually");
-    expect(html).toContain("Search name / Reg. no");
+    expect(html).not.toContain("Search name / Reg. no");
+    expect(html).not.toContain('type="search"');
     expect(html).not.toContain("Not a machine");
     expect(html).not.toContain('aria-label="Purpose"');
     expect(html).not.toContain('placeholder="Purpose"');
