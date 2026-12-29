@@ -195,6 +195,10 @@ model DailyReport {
   adjustment    Decimal      @db.Decimal(14, 3)
   opening       Decimal      @db.Decimal(14, 3)
   closing       Decimal      @db.Decimal(14, 3)
+  /// Typed over the calculated figure by whoever entered the day; null means calculated.
+  openingTyped  Decimal?     @db.Decimal(14, 3)
+  usedTyped     Decimal?     @db.Decimal(14, 3)
+  balanceTyped  Decimal?     @db.Decimal(14, 3)
   status        ReportStatus @default(draft)
   tripsDay      Int?
   tripsNight    Int?
@@ -231,6 +235,11 @@ enum MeterUnit {
   km
 }
 
+enum LineShift {
+  day
+  night
+}
+
 model IssueLine {
   id            Int         @id @default(autoincrement())
   reportId      Int
@@ -257,6 +266,7 @@ model IssueLine {
   tonnage       Decimal?    @db.Decimal(14, 3)
   breakdown     Boolean     @default(false)
   remarks       String      @db.VarChar(500)
+  shift         LineShift?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?

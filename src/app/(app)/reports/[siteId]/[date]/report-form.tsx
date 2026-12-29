@@ -15,9 +15,9 @@ const NUMBERS = ["litres", "startMeter", "closeMeter", "run", "holes", "holeDept
 type NumberField = (typeof NUMBERS)[number];
 type Row = Record<NumberField, string> & {
   key: string; id: number | null; assetId: number | null; custom: CustomValues; vehicleTypeId: string; purpose: string; registration: string;
-  meterUnit: "hours" | "km"; breakdown: boolean; remarks: string;
+  meterUnit: "hours" | "km"; breakdown: boolean; remarks: string; shift: "" | "day" | "night";
 };
-const HEAD = ["openingLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
+const HEAD = ["openingLitres", "usedLitres", "balanceLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
 type Fields = Record<(typeof HEAD)[number], string> & { remarks: string; reason: string; custom: CustomValues; lines: Row[] };
 
 const str = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
@@ -25,12 +25,14 @@ const num = (value: string) => (value.trim() === "" ? null : Number(value));
 
 const emptyRow = (): Row => ({
   key: crypto.randomUUID(), id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
-  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "",
+  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "",
 });
 
-function fromReport(report: ReportView | null): Fields {
+function fromReport(report: ReportView | null, firstDay: boolean): Fields {
   return {
-    openingLitres: str(report?.opening),
+    openingLitres: str(firstDay ? report?.opening : report?.openingTyped),
+    usedLitres: str(report?.usedTyped),
+    balanceLitres: str(report?.balanceTyped),
     received: str(report?.received),
     pricePerLitre: str(report?.pricePerLitre),
     tripsDay: str(report?.tripsDay),
@@ -53,6 +55,7 @@ function fromReport(report: ReportView | null): Fields {
       meterUnit: line.meterUnit,
       breakdown: line.breakdown,
       remarks: line.remarks,
+      shift: line.shift ?? "",
     })),
   };
 }
@@ -75,6 +78,7 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   tonnage: num(row.tonnage),
   breakdown: row.breakdown,
   remarks: row.remarks,
+  shift: row.shift || null,
 });
 
 export interface ReportFormProps {
@@ -105,7 +109,7 @@ export function ReportForm(props: ReportFormProps) {
 }
 
 function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, onResult }: ReportFormProps & { onResult: (r: FormState) => void }) {
-  const [fields, setFields] = useState<Fields>(() => fromReport(report));
+  const [fields, setFields] = useState<Fields>(() => fromReport(report, asksOpening));
   const [restored, setRestored] = useState(false);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
 
@@ -113,10 +117,10 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
   useEffect(() => {
     const kept = localStorage.getItem(draftKey);
     if (!kept) return;
-    setFields({ ...fromReport(report), ...(JSON.parse(kept) as Fields) });
+    setFields({ ...fromReport(report, asksOpening), ...(JSON.parse(kept) as Fields) });
     setRestored(true);
     // `report` is fixed for as long as this editor lives: a new version remounts it under a new key.
-  }, [draftKey, report]);
+  }, [draftKey, report, asksOpening]);
 
   const change = (next: Fields) => {
     setFields(next);
@@ -131,7 +135,6 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       version: report?.version ?? null,
       ...(Object.fromEntries(HEAD.map((name) => [name, num(fields[name])])) as Record<(typeof HEAD)[number], number | null>),
       received: num(fields.received) ?? 0,
-      openingLitres: asksOpening ? num(fields.openingLitres) : null,
       remarks: fields.remarks,
       reason: fields.reason,
       custom: fields.custom,
@@ -175,8 +178,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
 
   const lines = fields.lines.map(toLine);
   const all = totals(lines);
-  const start = asksOpening ? (num(fields.openingLitres) ?? 0) : (opening ?? 0);
-  const left = closingStock({ opening: start, received: sum([num(fields.received), report?.adjustment ?? 0]), used: all.used });
+  const carried = opening ?? 0;
+  const start = num(fields.openingLitres) ?? carried;
+  const used = num(fields.usedLitres) ?? all.used;
+  const worked = closingStock({ opening: start, received: sum([num(fields.received), report?.adjustment ?? 0]), used });
+  const left = num(fields.balanceLitres) ?? worked;
 
   const input = (label: string, value: string, onChange: (value: string) => void, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
     <label>
@@ -199,72 +205,84 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {restored && (
         <p className="notice-line" role="status">
           Showing what you had typed and not saved.{" "}
-          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); setFields(fromReport(report)); setRestored(false); }}>
+          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); setFields(fromReport(report, asksOpening)); setRestored(false); }}>
             Discard it
           </button>
         </p>
       )}
 
-      <section className="card grid2">
-        {asksOpening && input("Diesel in tank at start (L)", fields.openingLitres, (v) => set("openingLitres", v), { required: true })}
-        {input("HSD received (L)", fields.received, (v) => set("received", v))}
-        {input("Price per litre (optional)", fields.pricePerLitre, (v) => set("pricePerLitre", v))}
-      </section>
-
-      <h2>Issued to machines</h2>
+      <h2>Vehicle entries</h2>
+      {fields.lines.length > 0 && (
+        <div className="vehicles__head" aria-hidden="true">
+          {["S.No", "Vehicle", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", ""].map((h, i) => <span key={i}>{h}</span>)}
+        </div>
+      )}
       {fields.lines.map((row, index) => {
         const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
-        const worked = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
+        const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
+        const cell = (label: string, value: string, onChange: (value: string) => void, extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
+          <label>
+            <span className="vehicles__label">{label}</span>
+            <input type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => onChange(e.target.value)} {...extra} />
+          </label>
+        );
         return (
-          <fieldset key={row.key} className="card grid2">
-            <legend className="sr-only">Line {index + 1}</legend>
-            {machines.length > 0 && (
-              <label className="wide">
-                From the register
-                <select value={row.assetId ?? ""} onChange={(e) => pick(row, Number(e.target.value))}>
+          <fieldset key={row.key} className="card vehicles__row">
+            <legend className="sr-only">Vehicle {index + 1}</legend>
+            <strong className="vehicles__no">{index + 1}</strong>
+            <div className="vehicles__vehicle">
+              {machines.length > 0 && (
+                <select aria-label="Vehicle from the register" value={row.assetId ?? ""} onChange={(e) => pick(row, Number(e.target.value))}>
                   <option value="">Not in the list</option>
                   {machines.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
-              </label>
-            )}
-            <label>
-              Machine
-              <select value={row.vehicleTypeId} onChange={(e) => setRow(row.key, { vehicleTypeId: e.target.value })}>
-                <option value="">No machine</option>
-                {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </select>
-            </label>
-            {row.vehicleTypeId === ""
-              ? input("Purpose (welding, …)", row.purpose, (v) => setRow(row.key, { purpose: v }), { ...words, required: true, maxLength: 80 })
-              : input("Registration", row.registration, (v) => setRow(row.key, { registration: v }), {
-                  ...words,
-                  maxLength: 40,
-                  readOnly: row.assetId !== null,
-                  onBlur: () => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); },
-                })}
-            {input("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }), { required: true })}
-            <label>
-              Meter in
-              <select value={row.meterUnit} onChange={(e) => setRow(row.key, { meterUnit: e.target.value as Row["meterUnit"] })}>
-                <option value="hours">Hours</option>
+              )}
+              {row.assetId === null && (
+                <>
+                  <select aria-label="Machine type" value={row.vehicleTypeId} onChange={(e) => setRow(row.key, { vehicleTypeId: e.target.value })}>
+                    <option value="">No machine</option>
+                    {vehicleTypes.filter((t) => t.active || String(t.id) === row.vehicleTypeId).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                  {row.vehicleTypeId === ""
+                    ? <input aria-label="Purpose" placeholder="Purpose (welding, …)" required maxLength={80} value={row.purpose} onChange={(e) => setRow(row.key, { purpose: e.target.value })} />
+                    : <input aria-label="Registration" placeholder="Registration" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
+                        onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />}
+                </>
+              )}
+              {previous !== undefined && <span className="hint">Last closing: {previous}</span>}
+            </div>
+            {cell("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }))}
+            {cell("SMR", row.startMeter, (v) => setRow(row.key, { startMeter: v }))}
+            {cell("CMR", row.closeMeter, (v) => setRow(row.key, { closeMeter: v }))}
+            <div className="vehicles__run">
+              {needsTyped
+                ? cell(row.meterUnit === "km" ? "Km worked" : "Hours worked", row.run, (v) => setRow(row.key, { run: v }))
+                : <span className="vehicles__worked">{meter.run === null ? "CMR is below SMR" : meter.run}</span>}
+              <select aria-label="Meter in" value={row.meterUnit} onChange={(e) => setRow(row.key, { meterUnit: e.target.value as Row["meterUnit"] })}>
+                <option value="hours">Hrs</option>
                 <option value="km">Km</option>
               </select>
+            </div>
+            {cell("Trips", row.trips, (v) => setRow(row.key, { trips: v }), { step: 1 })}
+            {cell("Tonnage", row.tonnage, (v) => setRow(row.key, { tonnage: v }))}
+            <label>
+              <span className="vehicles__label">Shift</span>
+              <select value={row.shift} onChange={(e) => setRow(row.key, { shift: e.target.value as Row["shift"] })}>
+                <option value="">—</option>
+                <option value="day">Day</option>
+                <option value="night">Night</option>
+              </select>
             </label>
-            {input("Start (SMR)", row.startMeter, (v) => setRow(row.key, { startMeter: v }))}
-            {input("Closing (CMR)", row.closeMeter, (v) => setRow(row.key, { closeMeter: v }))}
-            {needsTyped
-              ? input(`${row.meterUnit === "km" ? "Km" : "Hours"} worked, if no reading`, row.run, (v) => setRow(row.key, { run: v }))
-              : <p className="hint">{worked.run === null ? "Closing is below start." : `${worked.run} ${row.meterUnit}`}</p>}
-            {previous !== undefined && <p className="hint">Last closing: {previous}</p>}
-            <details className="more" open={Boolean(row.trips || row.tonnage || row.holes || row.remarks || row.breakdown) || lineFields.some((f) => f.required && !f.archived)}>
-              <summary>Trips, drilling, remarks</summary>
+            {cell("Remarks", row.remarks, (v) => setRow(row.key, { remarks: v }), { ...words, maxLength: 500 })}
+            <button type="button" className="link link--danger" aria-label={`Remove vehicle ${index + 1}`} onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
+              Remove
+            </button>
+            <details className="more vehicles__more" open={Boolean(row.holes || row.breakdown) || lineFields.some((f) => f.required && !f.archived)}>
+              <summary>Drilling, breakdown</summary>
               <div className="grid2">
-                {input("Trips", row.trips, (v) => setRow(row.key, { trips: v }), { step: 1 })}
-                {input("Tonnage", row.tonnage, (v) => setRow(row.key, { tonnage: v }))}
                 {input("Holes drilled", row.holes, (v) => setRow(row.key, { holes: v }), { step: 1 })}
                 {input("Depth per hole (ft)", row.holeDepthFt, (v) => setRow(row.key, { holeDepthFt: v }))}
-                {input("Remarks", row.remarks, (v) => setRow(row.key, { remarks: v }), { ...words, maxLength: 500 })}
                 <label className="check">
                   <input type="checkbox" checked={row.breakdown} onChange={(e) => setRow(row.key, { breakdown: e.target.checked })} />
                   Breakdown
@@ -272,14 +290,11 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                 <CustomInputs fields={lineFields} values={row.custom} onChange={(custom) => setRow(row.key, { custom })} />
               </div>
             </details>
-            <button type="button" className="link link--danger" onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
-              Remove line {index + 1}
-            </button>
           </fieldset>
         );
       })}
       <button type="button" className="button button--quiet" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>
-        Add a line
+        + Add vehicle
       </button>
       {notListed.length > 0 && (
         <details className="more card">
@@ -296,11 +311,21 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
               </label>
             ))}
             <button type="button" className="button button--quiet" disabled={chosen.length === 0} onClick={addTicked}>
-              Add {chosen.length || ""} {chosen.length === 1 ? "line" : "lines"}
+              Add {chosen.length || ""} {chosen.length === 1 ? "vehicle" : "vehicles"}
             </button>
           </div>
         </details>
       )}
+
+      <h2>Diesel stock</h2>
+      <section className="card grid2">
+        {input("Opening HSD (L)", fields.openingLitres, (v) => set("openingLitres", v), { placeholder: opening === null ? "Required on the first day" : String(carried), required: opening === null })}
+        {input("Received HSD (L)", fields.received, (v) => set("received", v))}
+        {input("Used HSD (L)", fields.usedLitres, (v) => set("usedLitres", v), { placeholder: String(all.used) })}
+        {input("Balance HSD (L)", fields.balanceLitres, (v) => set("balanceLitres", v), { placeholder: String(worked) })}
+        {input("Price per litre (optional)", fields.pricePerLitre, (v) => set("pricePerLitre", v))}
+        <p className="hint wide">Leave Opening, Used or Balance empty to use the figure shown in grey. Vehicles add up to {all.used} L.</p>
+      </section>
 
       <h2>Day and night totals</h2>
       <section className="card grid2">
@@ -316,9 +341,9 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       </label>
 
       <dl className="stock card" aria-live="polite">
-        <div><dt>Opening</dt><dd>{asksOpening || opening !== null ? start : "—"}</dd></div>
+        <div><dt>Opening</dt><dd>{start}</dd></div>
         <div><dt>Received</dt><dd>{num(fields.received) ?? 0}</dd></div>
-        <div><dt>Used</dt><dd>{all.used}</dd></div>
+        <div><dt>Used</dt><dd>{used}</dd></div>
         <div className={left < 0 ? "stock__short" : undefined}><dt>Balance</dt><dd>{left}</dd></div>
       </dl>
       <p className="hint">Lines: {all.trips} trips, {all.tonnage} tonnes.</p>

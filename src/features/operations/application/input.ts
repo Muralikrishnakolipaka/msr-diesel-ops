@@ -24,6 +24,7 @@ const lineInput = z
     tonnage: amount.nullable(),
     breakdown: z.boolean(),
     remarks: text(500),
+    shift: z.enum(["day", "night"]).nullable().default(null),
   })
   .refine((l) => l.vehicleTypeId !== null || Boolean(l.purpose), "Every line needs a machine, or a purpose if there is none.");
 
@@ -31,6 +32,9 @@ export const reportInput = z.object({
   /** The version the form was opened with; null for a report that does not exist yet. */
   version: z.number().int().nullable(),
   openingLitres: amount.nullable(),
+  /** Typed over the calculated figures; null leaves them calculated. */
+  usedLitres: amount.nullable().default(null),
+  balanceLitres: amount.nullable().default(null),
   received: amount,
   pricePerLitre: amount.nullable(),
   tripsDay: count.nullable(),

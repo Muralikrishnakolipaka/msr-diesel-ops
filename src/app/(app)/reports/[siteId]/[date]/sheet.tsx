@@ -10,7 +10,7 @@ export function Sheet({ report, fields }: { report: ReportView; fields: FieldDef
       <div className="scroll">
         <table className="table">
           <thead>
-            <tr><th>Vehicle</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Remarks</th></tr>
+            <tr><th>Vehicle</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Shift</th><th>Remarks</th></tr>
           </thead>
           <tbody>
             {report.lines.map((l) => (
@@ -22,6 +22,7 @@ export function Sheet({ report, fields }: { report: ReportView; fields: FieldDef
                 <td>{l.worked !== null && `${l.worked} ${l.meterUnit}`}</td>
                 <td>{l.trips}</td>
                 <td>{l.tonnage}</td>
+                <td>{l.shift === "day" ? "Day" : l.shift === "night" ? "Night" : ""}</td>
                 <td>{[l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft = ${drilledFeet(l) ?? "?"} ft`, l.breakdown && "Breakdown", l.remarks, ...named(l.custom)].filter(Boolean).join("; ")}</td>
               </tr>
             ))}

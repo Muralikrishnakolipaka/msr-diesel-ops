@@ -64,9 +64,21 @@ describe.skipIf(!url)("daily reports", () => {
     await expect(saveReport(db, admin(), site, day(1), report())).rejects.toThrow("start of this site's first day");
     await threeDays();
     expect(await chain()).toEqual([[500, 560], [560, 620], [620, 680]]);
+    // A later day's opening can be typed over the calculated one, and emptied again.
     await resave(0, { openingLitres: 9999 });
+    expect((await read(0)).opening).toBe(9999);
+    await resave(0, { openingLitres: null });
     expect((await read(0)).opening).toBe(620);
     await expect(saveReport(db, admin(), site, day(3), report({ openingLitres: 1 }))).rejects.toThrow("stock starts on");
+  });
+
+  it("keeps a typed balance, carries it forward and refuses to adjust that day", async () => {
+    await threeDays();
+    await resave(2, { balanceLitres: 1000 });
+    expect(await chain()).toEqual([[500, 1000], [1000, 1060], [1060, 1120]]);
+    expect((await read(2)).balanceTyped).toBe(1000);
+    await resave(2, { balanceLitres: null });
+    expect(await chain()).toEqual([[500, 560], [560, 620], [620, 680]]);
   });
 
   it("carries a back-dated correction forward and keeps line ids", async () => {

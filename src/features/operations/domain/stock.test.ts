@@ -1,3 +1,4 @@
+import { chainStock, stockFlags } from "./report";
 import { describe, expect, it } from "vitest";
 import { closingStock, daysOfCover } from "./stock";
 
@@ -26,5 +27,24 @@ describe("daysOfCover", () => {
 
   it("is zero when the tank is short", () => {
     expect(daysOfCover(-50, 300)).toBe(0);
+  });
+});
+
+describe("typed stock figures", () => {
+  const day = { date: "2026-01-01", received: 100, used: 40, adjustment: 0 };
+
+  it("keeps a typed balance and carries it to the next day", () => {
+    const [first, second] = chainStock(500, [{ ...day, usedTyped: 60, closingTyped: 700 }, { ...day, date: "2026-01-02" }]);
+    expect(first).toMatchObject({ opening: 500, used: 60, closing: 700 });
+    expect(second).toMatchObject({ opening: 700, used: 40, closing: 760 });
+  });
+
+  it("flags what was typed differently from the calculation", () => {
+    const flagged = stockFlags(
+      { openingTyped: 500, usedTyped: 1650, balanceTyped: 500, opening: 500, received: 1650, adjustment: 0, used: 1650 },
+      500,
+      100,
+    );
+    expect(flagged).toEqual(["Used 1650 L was typed; the vehicles add up to 100 L."]);
   });
 });
