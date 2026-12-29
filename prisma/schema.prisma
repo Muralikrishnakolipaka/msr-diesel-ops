@@ -248,6 +248,13 @@ enum VehicleCategory {
   hire
 }
 
+enum CrusherRole {
+  fuel
+  jaw
+  cone
+  screen
+}
+
 model IssueLine {
   id            Int         @id @default(autoincrement())
   reportId      Int
@@ -259,9 +266,12 @@ model IssueLine {
   vehicleTypeId Int?
   vehicleType   ListItem?   @relation(fields: [vehicleTypeId], references: [id], onDelete: Restrict)
   purpose       String?     @db.VarChar(80)
+  manualVehicleName String? @db.VarChar(80)
+  crusherGroup String? @db.VarChar(80)
+  crusherRole CrusherRole?
   registration  String      @db.VarChar(40)
-  /// Registration without spaces or punctuation, to find a machine's last reading.
-  meterKey      String      @db.VarChar(40)
+  /// Registration, asset ID, or crusher group/component identity for previous readings.
+  meterKey      String      @db.VarChar(128)
   litres        Decimal     @db.Decimal(14, 3)
   startMeter    Decimal?    @db.Decimal(14, 3)
   closeMeter    Decimal?    @db.Decimal(14, 3)

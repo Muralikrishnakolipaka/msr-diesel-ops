@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { ReportView } from "@/features/operations/application/reports";
-import { ReportForm } from "./report-form";
+import { ReportForm, type ReportFormProps } from "./report-form";
 
 vi.mock("../../actions", () => ({ requestChange: vi.fn(), saveReport: vi.fn() }));
 vi.mock("./place", () => ({ currentPlace: vi.fn() }));
@@ -19,17 +19,42 @@ const report: ReportView = {
   tripsDay: null, tripsNight: null, tonnageDay: null, tonnageNight: null,
   remarks: "", custom: {}, submittedBy: null, verifiedBy: null, place: null, adjustments: [], lines: [vehicle],
 };
-const render = (lines: ReportView["lines"]) => renderToStaticMarkup(
+const render = (lines: ReportView["lines"], machines: ReportFormProps["machines"] = []) => renderToStaticMarkup(
   <ReportForm siteId={1} date="2026-01-01" report={{ ...report, lines }} opening={50} asksOpening={false}
     lastClose={{}} vehicleTypes={[{ id: 1, label: "Test vehicle", active: true }]} canSubmit asRequest={false}
-    machines={[]} customFields={[]} />,
+    machines={machines} customFields={[]} />,
 );
 
 describe("vehicle entry form", () => {
+  it("excludes a vehicle already saved in another row, including matching manual registration", () => {
+    const machines = [{ id: 5, typeId: 1, label: "Tipper — AP01AB1234", registration: "AP01AB1234" }];
+    const other = { ...vehicle, id: 2, registration: "TEST-2" };
+    const registered = render([{ ...vehicle, assetId: 5, registration: "AP01AB1234" }, other], machines);
+    expect(registered.match(/value="a5"/g)).toHaveLength(1);
+    const manual = render([{ ...vehicle, vehicleTypeId: null, manualVehicleName: "Tipper", registration: "ap-01-ab-1234" }, other], machines);
+    expect(manual.match(/value="a5"/g)).toHaveLength(1);
+    expect(render([other], machines)).toContain('value="a5"');
+  });
+
+  it("renders group HSD once and three components without registration controls", () => {
+    const html = render((["fuel", "jaw", "cone", "screen"] as const).map((crusherRole, i) => ({
+      ...vehicle, id: i + 10, vehicleTypeId: null, registration: "", crusherGroup: "Mobile Crusher", crusherRole,
+      litres: i === 0 ? 600 : 0, startMeter: i === 0 ? null : 100, closeMeter: i === 0 ? null : 108,
+    })));
+    expect(html).toContain("Shared HSD (L)");
+    expect(html).toContain("Jaw Crusher");
+    expect(html).toContain("Cone Crusher");
+    expect(html).toContain("Screen");
+    expect(html).not.toContain('aria-label="Registration"');
+    expect(html.match(/class="crusher-group__component"/g)).toHaveLength(3);
+  });
+
   it("renders a required vehicle selector and category, with no purpose control", () => {
     const html = render([vehicle]);
     expect(html).toContain('aria-label="Vehicle" required=""');
     expect(html).toContain("Select vehicle");
+    expect(html).toContain("+ Add Manually");
+    expect(html).toContain("Search name / Reg. no");
     expect(html).not.toContain("Not a machine");
     expect(html).not.toContain('aria-label="Purpose"');
     expect(html).not.toContain('placeholder="Purpose"');

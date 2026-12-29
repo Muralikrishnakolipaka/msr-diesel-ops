@@ -30,8 +30,9 @@ describe.skipIf(!url)("daily reports", () => {
   const manager = () => actor(SEEDED_ROLES["Site manager"]);
   const here = { lat: 15.5, lng: 78.5, accuracy: 20 };
 
+  let serial = 0;
   const line = (litres: number, over: Partial<ReportInput["lines"][number]> = {}): ReportInput["lines"][number] => ({
-    id: null, vehicleTypeId: vehicle, vehicleCategory: "own", purpose: null, registration: "", litres, startMeter: null, closeMeter: null, run: null,
+    id: null, vehicleTypeId: vehicle, vehicleCategory: "own", purpose: null, registration: `TEST-${++serial}`, litres, startMeter: null, closeMeter: null, run: null,
     meterUnit: "hours", holes: null, holeDepthFt: null, trips: null, tonnage: null, breakdown: false, remarks: "", ...over,
   });
   const report = (over: Partial<ReportInput> = {}): ReportInput => ({
@@ -59,6 +60,50 @@ describe.skipIf(!url)("daily reports", () => {
   afterAll(async () => {
     await db.$disconnect();
     await owner.$disconnect();
+  });
+
+  it("filters the site register, rejects duplicate registrations on save, and allows them tomorrow", async () => {
+    const asset = (registration: string, siteId: number) => db.asset.create({ data: {
+      registration, siteId, typeId: vehicle, make: "Maker", model: "Tipper", chassis: "", engine: "", owner: "", statusReason: "", remarks: "",
+    } });
+    const a = await asset("AP 01 AB 1234", site);
+    const b = await asset("AP01XY9999", other);
+    const listed = await getReport(db, admin(), site, day(1));
+    expect(listed.machines.map(m => m.id)).toEqual([a.id]);
+    expect(listed.machines[0].label).toContain("AP 01 AB 1234");
+    const registered = line(10, { assetId: a.id, registration: "spoof" });
+    const manual = line(5, { vehicleTypeId: null, manualVehicleName: "Tipper", registration: "ap-01-ab-1234" });
+    const message = "This vehicle has already been entered for the selected site and date.";
+    await expect(saveReport(db, admin(), site, day(1), report({ openingLitres: 1000, lines: [line(1, { assetId: b.id })] }))).rejects.toThrow("not at this site");
+    await expect(saveReport(db, admin(), site, day(1), report({ openingLitres: 1000, lines: [registered, manual] }))).rejects.toThrow(message);
+    await saveReport(db, admin(), site, day(1), report({ openingLitres: 1000, lines: [registered] }));
+    const saved = await read(1);
+    expect(saved.lines[0].registration).toBe("AP 01 AB 1234");
+    await expect(resave(1, { lines: [...saved.lines, manual] })).rejects.toThrow(message);
+    await resave(1, { lines: [manual] });
+    expect((await read(1)).lines[0].vehicle).toBe("Tipper");
+    await saveReport(db, admin(), site, today(), report({ lines: [registered] }));
+    expect((await read(0)).lines[0].assetId).toBe(a.id);
+  });
+
+  it("stores shared crusher HSD once and keeps independent meter readings without registration", async () => {
+    const group = [
+      line(600, { vehicleTypeId: null, crusherGroup: "Mobile Crusher (Raja Ghosh)", crusherRole: "fuel", registration: "", shift: "night" }),
+      ...([["jaw", 6394.2, 6402.6], ["cone", 7410.3, 7419], ["screen", 729.37, 738.9]] as const).map(([crusherRole, startMeter, closeMeter]) =>
+        line(0, { vehicleTypeId: null, crusherGroup: "Mobile Crusher (Raja Ghosh)", crusherRole, registration: "", shift: "night", startMeter, closeMeter })),
+    ];
+    await saveReport(db, admin(), site, day(1), report({ openingLitres: 1000, lines: group }));
+    const saved = await read(1);
+    expect(saved.used).toBe(600);
+    expect(saved.lines.map(l => l.worked)).toEqual([null, 8.4, 8.7, 9.53]);
+    expect(saved.lines.every(l => l.registration === "")).toBe(true);
+    const next = await getReport(db, admin(), site, today());
+    expect(next.lastClose["crusher:mobile crusher (raja ghosh):jaw"]).toBe(6402.6);
+    const sheet = await reportSheet(db, admin(), site, day(1));
+    expect(sheet[3][3]).toMatchObject({ value: 600 });
+    expect(sheet[4][3]).toBeNull();
+    await expect(resave(1, { lines: saved.lines.map(l => l.crusherRole === "jaw" ? { ...l, litres: 600 } : l) })).rejects.toThrow("Enter HSD once");
+    expect((await read(1)).used).toBe(600);
   });
 
   it("asks for an opening once, then carries the closing forward", async () => {

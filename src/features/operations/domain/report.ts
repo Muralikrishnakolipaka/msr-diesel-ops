@@ -5,6 +5,14 @@ export const LOCK_DAYS = 3;
 export type MeterUnit = "hours" | "km";
 export type VehicleCategory = "own" | "hire";
 export const vehicleCategoryLabel = (value: VehicleCategory | null | undefined) => value === "own" ? "Own" : value === "hire" ? "Hire" : "";
+export const crusherRoles = ["fuel", "jaw", "cone", "screen"] as const;
+export type CrusherRole = typeof crusherRoles[number];
+export const crusherRoleLabel = { fuel: "Shared HSD", jaw: "Jaw Crusher", cone: "Cone Crusher", screen: "Screen" } as const;
+export type VehicleIdentity = { id: number | null; assetId?: number | null; registration: string; manualVehicleName?: string | null; crusherGroup?: string | null; crusherRole?: CrusherRole | null };
+export const crusherNameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
+export const specialVehicleName = (line: Pick<VehicleIdentity, "manualVehicleName" | "crusherGroup" | "crusherRole">) =>
+  line.crusherGroup && line.crusherRole ? (line.crusherRole === "fuel" ? line.crusherGroup : `${line.crusherGroup} — ${crusherRoleLabel[line.crusherRole]}`) : line.manualVehicleName || undefined;
+export const duplicateVehicleMessage = "This vehicle has already been entered for the selected site and date.";
 export type ReportStatus = "draft" | "submitted" | "verified";
 
 export interface Line {
@@ -14,6 +22,9 @@ export interface Line {
   custom?: Record<string, string>;
   vehicleTypeId: number | null;
   purpose: string | null;
+  manualVehicleName?: string | null;
+  crusherGroup?: string | null;
+  crusherRole?: CrusherRole | null;
   registration: string;
   litres: number;
   startMeter: number | null;
@@ -44,6 +55,33 @@ export const hasSerial = (registration: string) => !NOT_SERIALS.has(registration
 /** What ties a machine's readings from day to day: its registration, or its place in the register without one. */
 export const meterKeyFor = (registration: string, assetId?: number | null) =>
   hasSerial(registration) ? registrationKey(registration) : assetId ? `#${assetId}` : "";
+
+export const meterKeyForLine = (line: Omit<VehicleIdentity, "id">) =>
+  line.crusherRole ? (line.crusherRole === "fuel" || !line.crusherGroup ? "" : `crusher:${crusherNameKey(line.crusherGroup)}:${line.crusherRole}`) : meterKeyFor(line.registration, line.assetId);
+
+export function vehicleKeys(line: Omit<VehicleIdentity, "id">): string[] {
+  if (line.crusherRole && line.crusherGroup) return [`crusher:${crusherNameKey(line.crusherGroup)}:${line.crusherRole}`];
+  return [...(line.assetId != null ? [`asset:${line.assetId}`] : []), ...(hasSerial(line.registration) ? [`reg:${registrationKey(line.registration)}`] : [])];
+}
+
+/** Existing historical duplicates may remain unchanged, but no additional duplicate may be introduced. */
+export function hasDuplicateVehicles(lines: readonly VehicleIdentity[], existing: readonly VehicleIdentity[] = []) {
+  const ids = new Set<number>();
+  const seen = new Map<string, VehicleIdentity[]>();
+  const old = new Map(existing.filter(l => l.id !== null).map(l => [l.id, new Set(vehicleKeys(l))]));
+  for (const line of lines) {
+    if (line.id !== null) {
+      if (ids.has(line.id)) return true;
+      ids.add(line.id);
+    }
+    for (const key of vehicleKeys(line)) {
+      const prior = seen.get(key) ?? [];
+      if (prior.some(other => line.id === null || other.id === null || !old.get(line.id)?.has(key) || !old.get(other.id)?.has(key))) return true;
+      seen.set(key, [...prior, line]);
+    }
+  }
+  return false;
+}
 
 export function meterRun(line: Pick<Line, "startMeter" | "closeMeter" | "run">): { run: number | null; typed: boolean } {
   if (line.startMeter !== null && line.closeMeter !== null) {
@@ -81,7 +119,7 @@ export function flags(lines: readonly Line[], shifts: ShiftTotals, lastClose: Re
   const last = new Map(lastClose);
   lines.forEach((line, index) => {
     const name = `Line ${index + 1}${line.registration ? ` (${line.registration})` : ""}`;
-    const key = meterKeyFor(line.registration, line.assetId);
+    const key = meterKeyForLine(line);
     const previous = key ? last.get(key) : undefined;
     if (line.startMeter !== null && line.closeMeter !== null && line.closeMeter < line.startMeter) {
       found.push(`${name}: closing reading is below the start.`);

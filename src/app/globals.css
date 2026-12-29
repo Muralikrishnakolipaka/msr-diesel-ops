@@ -1665,3 +1665,17 @@ label.filefield .filefield__box input[type="file"] {
   .report-actions__said { flex-basis: 100%; }
   .page .report-actions .button { flex: 1 1 auto; min-height: 44px; padding-inline: 10px; }
 }
+
+/* Shared crusher fuel, with independent component readings on all screen sizes. */
+.crusher-group { min-width: 0; display: grid; gap: 14px; }
+.crusher-group__heading, .crusher-group__buttons { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.crusher-group__heading h3 { margin: 0; }
+.crusher-group__fields { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+.crusher-group__meters { display: grid; gap: 8px; }
+.crusher-group__component { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rim); }
+.crusher-group__custom { grid-column: 1 / -1; }
+.crusher-group__buttons > button { flex: 1 1 200px; }
+@media (max-width: 760px) {
+  .crusher-group__fields, .crusher-group__component { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crusher-group__fields > :first-child, .crusher-group__component > strong { grid-column: 1 / -1; }
+}

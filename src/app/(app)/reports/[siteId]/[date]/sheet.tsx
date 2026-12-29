@@ -17,7 +17,7 @@ export function Sheet({ report, fields }: { report: ReportView; fields: FieldDef
               <tr key={l.id}>
                 <td>{l.vehicle} {l.registration}</td>
                 <td>{vehicleCategoryLabel(l.vehicleCategory)}</td>
-                <td>{l.litres}</td>
+                <td>{l.crusherRole && l.crusherRole !== "fuel" ? "Shared" : l.litres}</td>
                 <td>{l.startMeter}</td>
                 <td>{l.closeMeter}</td>
                 <td>{l.worked !== null && `${l.worked} ${l.meterUnit}`}</td>

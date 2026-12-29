@@ -24,7 +24,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
     [],
     [...columns, ...lineFields.map((f) => f.label)].map(heading),
     ...report.lines.map((l) => [
-      text(l.vehicle), text(l.registration), text(vehicleCategoryLabel(l.vehicleCategory)), number(l.litres), number(l.startMeter), number(l.closeMeter), number(l.worked), text(l.meterUnit),
+      text(l.vehicle), text(l.registration), text(vehicleCategoryLabel(l.vehicleCategory)), number(l.crusherRole && l.crusherRole !== "fuel" ? null : l.litres), number(l.startMeter), number(l.closeMeter), number(l.worked), text(l.meterUnit),
       number(l.holes), number(l.holeDepthFt), number(drilledFeet(l)), number(l.trips), number(l.tonnage), text(l.breakdown ? "Yes" : ""), text(l.remarks), text(l.shift ?? ""), ...lineFields.map((f) => text(l.custom[f.id] ?? "")),
     ]),
     [],
