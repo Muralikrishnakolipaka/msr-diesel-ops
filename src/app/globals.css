@@ -1494,3 +1494,52 @@ select:not([multiple]):not([size]) {
     white-space: normal;
   }
 }
+
+/* File picker (components/app/file-field.tsx). */
+.filefield__box {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 84px;
+  padding: 18px;
+  border: 2px dashed var(--line-2);
+  border-radius: 14px;
+  background: var(--well);
+  transition: border-color 160ms var(--ease), background 160ms var(--ease);
+}
+.filefield__box:hover,
+.filefield__box[data-over],
+.filefield__box:focus-within {
+  border-color: var(--iris);
+}
+.filefield__box[data-over] {
+  background: color-mix(in srgb, var(--iris) 10%, transparent);
+}
+.filefield__box:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--iris) 20%, transparent);
+}
+.filefield__box[data-chosen] {
+  border-style: solid;
+}
+/* Invisible but on top: it takes the click, the drop and the focus. Outranks the text-field rules. */
+label.filefield .filefield__box input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.filefield__box .button {
+  gap: 8px;
+}
+.filefield__text {
+  color: var(--muted);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.filefield__text strong {
+  color: var(--text);
+}
