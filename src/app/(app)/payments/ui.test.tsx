@@ -9,13 +9,13 @@ vi.mock("./actions", () => ({ decide: vi.fn() }));
 const payment: PaymentView = {
   id: "test-payment-01", version: 2, batchId: "test-batch", date: "2026-12-29", siteId: 1,
   site: "Test site", supplier: "Sample supplier", amount: "210200.00", purpose: "Parts",
-  reference: "Invoice 100", status: "pending", directorRemarks: "", creator: "User",
+  reference: "Invoice 100", status: "pending", directorRemarks: "", creator: "Test creator",
   submittedAt: "2026-12-29T00:00:00.000Z", decidedAt: null, decidedBy: "",
   canEdit: false, canDecide: true,
   invoice: { id: 1, revision: 1, filename: "bill.pdf", contentType: "application/pdf", size: 99, sha256: "test", createdAt: "2026-12-29T00:00:00.000Z" },
 };
-const render = (p: PaymentView, queue = true) => renderToStaticMarkup(
-  <PaymentList list={{ rows: [p], count: 1, pageSize: 20, summary: [], filters: { q: "", site: 0, status: "", from: "", to: "", page: 1 } }} sites={[{ id: 1, name: "Test site" }]} queue={queue} canExport />,
+const render = (p: PaymentView, queue = true, page = 1) => renderToStaticMarkup(
+  <PaymentList list={{ rows: [p], count: page === 1 ? 1 : 21, pageSize: 20, summary: [], filters: { q: "", site: 0, status: "", from: "", to: "", page } }} sites={[{ id: 1, name: "Test site" }]} queue={queue} canExport />,
 );
 
 describe("Director approval controls", () => {
@@ -33,6 +33,19 @@ describe("Director approval controls", () => {
     expect(html).toContain('href="/payments/test-payment-01"');
   });
 
+  it("uses serial numbers across pages and hides payment code, date and creator only in the queue", () => {
+    const html = render(payment, true, 2);
+    expect(html).toContain("<th>S.No.</th>");
+    expect(html).toContain('class="pay-queue-number">21</strong>');
+    expect(html).toContain('aria-label="Payment number 21">21.</span>');
+    expect(html).not.toContain("Payment / Date");
+    expect(html).not.toContain("PAY-TEST-PAY");
+    expect(html).not.toContain("2026-12-29");
+    expect(html).not.toContain("Test creator");
+    expect(html).toContain('title="Payment details" href="/payments/test-payment-01"');
+    expect(html).toContain("Sample supplier");
+  });
+
   it("does not expose director actions to non-eligible records", () => {
     const html = render({ ...payment, canDecide: false });
     expect(html).not.toContain("Director actions");
@@ -47,5 +60,8 @@ describe("Director approval controls", () => {
     expect(html).toContain("Download Excel");
     expect(html).not.toContain("Director actions");
     expect(html).toContain("Correct the bill");
+    expect(html).toContain("Payment / Date");
+    expect(html).toContain("2026-12-29");
+    expect(html).toContain("Test creator");
   });
 });
