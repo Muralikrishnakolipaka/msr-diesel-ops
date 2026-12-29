@@ -14,7 +14,7 @@ const TOPICS: Topic[] = [
       "On Home, press your site. Use Previous day and Next day to change the date.",
       "Enter the diesel received. The first report for a site also asks for the diesel already in the tank.",
       "Press Add a line for each issue. Pick the machine from the register, then enter litres and the meter readings. For diesel not used by a machine, choose No machine and write the purpose.",
-      "Check the Balance at the bottom. It is worked out for you.",
+      "Check the Balance at the bottom. It is worked out for you; type Opening, Used or Balance only when the tank says otherwise.",
       "Press Save to finish later, or Save and submit to send it to the office. What you typed is kept on your device if the network drops.",
     ],
   },

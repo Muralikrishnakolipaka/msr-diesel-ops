@@ -25,6 +25,7 @@ export interface Line {
   tonnage: number | null;
   breakdown: boolean;
   remarks: string;
+  shift?: "day" | "night" | null;
 }
 
 // Three decimal places, added as whole numbers so totals never drift.
@@ -106,6 +107,10 @@ export interface DayMovement {
   received: number;
   used: number;
   adjustment: number;
+  /** Figures typed by hand. Each replaces the calculated one and is carried forward. */
+  openingTyped?: number | null;
+  usedTyped?: number | null;
+  closingTyped?: number | null;
 }
 export type ChainedDay = DayMovement & { opening: number; closing: number };
 
@@ -113,11 +118,39 @@ export type ChainedDay = DayMovement & { opening: number; closing: number };
 export function chainStock(opening: number, days: readonly DayMovement[]): ChainedDay[] {
   let carried = opening;
   return days.map((day) => {
-    const closing = closingStock({ opening: carried, received: sum([day.received, day.adjustment]), used: day.used });
-    const chained = { ...day, opening: carried, closing };
+    const start = day.openingTyped ?? carried;
+    const used = day.usedTyped ?? day.used;
+    const closing = day.closingTyped ?? closingStock({ opening: start, received: sum([day.received, day.adjustment]), used });
+    const chained = { ...day, opening: start, used, closing };
     carried = closing;
     return chained;
   });
+}
+
+export interface TypedStock {
+  openingTyped: number | null;
+  usedTyped: number | null;
+  balanceTyped: number | null;
+  opening: number;
+  received: number;
+  adjustment: number;
+  used: number;
+}
+
+/** Where a typed stock figure disagrees with what the app would have worked out. */
+export function stockFlags(day: TypedStock, carried: number | null, lineTotal: number): string[] {
+  const found: string[] = [];
+  if (day.openingTyped !== null && carried !== null && day.openingTyped !== carried) {
+    found.push(`Opening ${day.openingTyped} L was typed; the day before closed at ${carried} L.`);
+  }
+  if (day.usedTyped !== null && day.usedTyped !== lineTotal) {
+    found.push(`Used ${day.usedTyped} L was typed; the vehicles add up to ${lineTotal} L.`);
+  }
+  const worked = closingStock({ opening: day.opening, received: sum([day.received, day.adjustment]), used: day.used });
+  if (day.balanceTyped !== null && day.balanceTyped !== worked) {
+    found.push(`Balance ${day.balanceTyped} L was typed; the figures give ${worked} L.`);
+  }
+  return found;
 }
 
 /** Today's date at the sites, as YYYY-MM-DD. */

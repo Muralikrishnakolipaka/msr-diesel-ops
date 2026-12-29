@@ -141,28 +141,25 @@ export function ImportForm({ addSites }: { addSites: boolean }) {
 
           {committed && <p><Link href="/assets">Open the register</Link></p>}
 
-          {summary.problems.length > 0 && (
-            <div className="scroll">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Row</th>
-                    <th>Machine</th>
-                    <th>Problem</th>
+          <div className="scroll">
+            <table className="table">
+              <thead>
+                <tr><th>Row</th><th>Machine</th><th>Site</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                {summary.rows.map((r) => (
+                  <tr key={r.row}>
+                    <td>{r.row}</td>
+                    <td>{r.machine}</td>
+                    <td>{r.site}</td>
+                    <td className={r.result === "left out" ? "form__error" : undefined}>
+                      {[r.result === "add" ? (committed ? "Imported" : "Will be added") : r.result === "left out" ? "Left out" : "Already there", ...r.problems].join(". ")}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {summary.problems.map((p) => (
-                    <tr key={p.row}>
-                      <td>{p.row}</td>
-                      <td>{p.machine}</td>
-                      <td>{p.problems.join(" ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </>

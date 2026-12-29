@@ -1543,3 +1543,29 @@ label.filefield .filefield__box input[type="file"] {
 .filefield__text strong {
   color: var(--text);
 }
+
+/* Vehicle entries: one sheet, a line per vehicle on a wide screen; labelled boxes on a phone. */
+.vehicles__head { display: none; }
+.form .vehicles__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; min-width: 0; margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--line-2); }
+.form .vehicles__row:first-of-type { border-top: 0; }
+.vehicles__row input:not([type="checkbox"]), .vehicles__row select { width: 100%; min-width: 0; }
+.vehicles__vehicle, .vehicles__more, .vehicles__no, .vehicles__actions { grid-column: 1 / -1; }
+.vehicles__vehicle { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.vehicles__actions { display: flex; gap: 16px; }
+.vehicles__run { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 4px; align-items: end; }
+.vehicles__worked { align-self: center; font-variant-numeric: tabular-nums; }
+.page .form .vehicles__run select { padding-inline: 6px 0; }
+@media (min-width: 1100px) {
+  .page .card.vehicles { padding: 6px 10px; }
+  .vehicles__head, .form .vehicles__row {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 0.9fr) minmax(0, 1.3fr) 104px;
+    gap: 6px;
+  }
+  .vehicles__head { padding-block: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .form .vehicles__row, .form .vehicles__row:first-of-type { padding: 4px 0; align-items: center; border-top: 1px solid var(--line-2); }
+  .vehicles__vehicle, .vehicles__no, .vehicles__actions { grid-column: auto; }
+  .vehicles__actions { gap: 10px; }
+  .vehicles__actions .link { min-height: 36px; padding: 0; font-size: 13px; }
+  .vehicles__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

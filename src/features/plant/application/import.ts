@@ -81,8 +81,9 @@ export async function importRegister(db: PrismaClient, actor: AccessScope, book:
         newSites, newTypes,
         /** Left out only until their sites are added. */
         needSites: options.createSites || options.withProblems ? 0 : skipped.filter((r) => r.site && !siteOf(r.site)).length,
-        problems: [...ready, ...skipped, ...present].filter((r) => r.problems.length).sort((a, b) => a.row - b.row)
-          .map((r) => ({ row: r.row, machine: [r.type, r.registration].filter(Boolean).join(" "), problems: r.problems })),
+        rows: ([[ready, "add"], [skipped, "left out"], [present, "already there"]] as const)
+          .flatMap(([rows, result]) => rows.map((r) => ({ row: r.row, machine: [r.type, r.registration].filter(Boolean).join(" "), site: r.site, result, problems: r.problems })))
+          .sort((a, b) => a.row - b.row),
       };
       if (!options.commit) return summary;
 

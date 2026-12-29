@@ -25,6 +25,9 @@ export async function recalculate(tx: Tx, siteId: number) {
       received: Number(r.received),
       used: sum(r.lines.map((l) => Number(l.litres))),
       adjustment: sum(r.adjustments.map((a) => Number(a.litres))),
+      openingTyped: r.openingTyped === null ? null : Number(r.openingTyped),
+      usedTyped: r.usedTyped === null ? null : Number(r.usedTyped),
+      closingTyped: r.balanceTyped === null ? null : Number(r.balanceTyped),
     })),
   );
 

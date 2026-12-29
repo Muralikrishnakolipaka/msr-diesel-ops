@@ -87,10 +87,12 @@ export async function decideRequest(db: PrismaClient, actor: AccessScope, id: nu
   });
 }
 
-type Current = Summarised & { opening: number };
+type Current = Summarised & { opening: number; openingTyped: number | null; usedTyped: number | null; balanceTyped: number | null };
 
 type Summarised = Pick<ReportInput, "received" | "pricePerLitre" | "tripsDay" | "tripsNight" | "tonnageDay" | "tonnageNight" | "remarks"> & {
   openingLitres?: number | null;
+  usedLitres?: number | null;
+  balanceLitres?: number | null;
   lines: ReportInput["lines"];
 };
 
@@ -98,7 +100,7 @@ type Summarised = Pick<ReportInput, "received" | "pricePerLitre" | "tripsDay" | 
 export function summarise(report: Summarised | null, types: ReadonlyMap<number, string>): Snapshot {
   if (!report) return {};
   const entries: [string, string | number | null | undefined][] = [
-    ["Diesel in tank at start", report.openingLitres],
+    ["Diesel in tank at start", report.openingLitres], ["Used, typed", report.usedLitres], ["Balance, typed", report.balanceLitres],
     ["Diesel received", report.received], ["Price per litre", report.pricePerLitre], ["Day trips", report.tripsDay],
     ["Night trips", report.tripsNight], ["Day tonnage", report.tonnageDay], ["Night tonnage", report.tonnageNight], ["Remarks", report.remarks || null],
     ...report.lines.map((l, i): [string, string] => [
@@ -107,7 +109,7 @@ export function summarise(report: Summarised | null, types: ReadonlyMap<number, 
         l.vehicleTypeId === null ? l.purpose : types.get(l.vehicleTypeId), l.registration, `${l.litres} L`,
         l.startMeter !== null && `start ${l.startMeter}`, l.closeMeter !== null && `close ${l.closeMeter}`,
         l.run !== null && `${l.run} ${l.meterUnit}`, l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft`,
-        l.trips !== null && `${l.trips} trips`, l.tonnage !== null && `${l.tonnage} t`, l.breakdown && "breakdown", l.remarks,
+        l.trips !== null && `${l.trips} trips`, l.tonnage !== null && `${l.tonnage} t`, l.breakdown && "breakdown", l.shift && `${l.shift} shift`, l.remarks,
       ].filter(Boolean).join(", "),
     ]),
   ];
@@ -125,9 +127,14 @@ export async function requestsFor(db: PrismaClient, actor: AccessScope, siteId: 
     return {
       id: r.id, status: r.status, reason: r.reason, by: r.requestedByName, at: r.createdAt, note: r.decisionNote, decidedBy: r.decidedByName,
       place: r.lat === null || r.lng === null ? null : { lat: Number(r.lat), lng: Number(r.lng), accuracy: r.accuracy ?? 0 },
-      // The opening is only sent for a site's first day; compare it only then.
+      // Stock figures are only sent when typed (the opening also on a site's first day).
       changes: r.status === "pending"
-        ? changes(summarise(current && { ...current, openingLitres: asked.openingLitres === null ? null : current.opening }, types), summarise(asked, types))
+        ? changes(summarise(current && {
+          ...current,
+          openingLitres: asked.openingLitres === null ? current.openingTyped : current.opening,
+          usedLitres: current.usedTyped,
+          balanceLitres: current.balanceTyped,
+        }, types), summarise(asked, types))
         : [],
     };
   });

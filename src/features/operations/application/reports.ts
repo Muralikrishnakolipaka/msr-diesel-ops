@@ -3,7 +3,7 @@ import { record } from "@/features/audit/application/record";
 import { customFor, listFields } from "@/features/fields/application/fields";
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today } from "../domain/report";
+import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
 import { reportInput, type ReportInput } from "./input";
@@ -71,6 +71,9 @@ function present(report: StoredReport) {
     adjustment: Number(report.adjustment),
     opening: Number(report.opening),
     closing: Number(report.closing),
+    openingTyped: num(report.openingTyped),
+    usedTyped: num(report.usedTyped),
+    balanceTyped: num(report.balanceTyped),
     tripsDay: report.tripsDay,
     tripsNight: report.tripsNight,
     tonnageDay: num(report.tonnageDay),
@@ -104,6 +107,7 @@ function present(report: StoredReport) {
         tonnage: num(l.tonnage),
         breakdown: l.breakdown,
         remarks: l.remarks,
+        shift: l.shift,
         vehicle: l.vehicleType?.label ?? l.purpose ?? "",
       }),
     ),
@@ -140,19 +144,24 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
   const lastClose = await lastReadings(db, siteId, date);
   const report = found ? present(found) : null;
 
+  /** What the day before left, or the site's own opening on its first day. */
+  const carried = previous ? Number(previous.closing) : num(site.openingLitres);
+
   return {
     site: { id: site.id, name: site.name, code: site.code, active: site.active },
     date,
     report,
     openingDate: site.openingDate?.toISOString().slice(0, 10) ?? null,
-    /** Null when this would be the site's first report and the opening must be given. */
-    opening: report?.opening ?? (previous ? Number(previous.closing) : num(site.openingLitres)),
+    /** The calculated opening; null when this would be the site's first report. */
+    opening: carried,
     lastClose: Object.fromEntries(lastClose),
     machines: (
       await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })
     ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration ?? "", label: [a.type?.label, a.registration || a.model].filter(Boolean).join(" ") })),
     fields: await listFields(db),
-    flags: report ? flags(report.lines, report, lastClose) : [],
+    flags: report
+      ? [...flags(report.lines, report, lastClose), ...stockFlags(report, previous ? carried : null, totals(report.lines).used)]
+      : [],
     locked: isLocked(date, today(), (await getSettings(db)).lockDays) && !actor.permissions.has("report.edit_locked"),
   };
 }
@@ -165,6 +174,8 @@ function snapshot(report: ReportView | null, fields: readonly FieldDefinition[])
     ["Status", report.status],
     ["Opening", report.opening],
     ["Diesel received", report.received],
+    ["Used, typed", report.usedTyped],
+    ["Balance, typed", report.balanceTyped],
     ["Price per litre", report.pricePerLitre],
     ["Day trips", report.tripsDay],
     ["Night trips", report.tripsNight],
@@ -184,6 +195,7 @@ function snapshot(report: ReportView | null, fields: readonly FieldDefinition[])
         l.trips !== null && `${l.trips} trips`,
         l.tonnage !== null && `${l.tonnage} t`,
         l.breakdown && "breakdown",
+        l.shift && `${l.shift} shift`,
         l.remarks,
         ...named(l.custom),
       ].filter(Boolean).join(", "),
@@ -247,8 +259,10 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
 
     const openingDate = site.openingDate?.toISOString().slice(0, 10);
     if (openingDate && date < openingDate) throw new Refused(`This site's stock starts on ${openingDate}. Earlier reports cannot be added.`);
-    // The first report gives the opening, and may correct it. No other report can.
-    if (!openingDate || date === openingDate) {
+    // The first report gives the site's opening. On later days a typed opening replaces the calculated one.
+    const firstDay = !openingDate || date === openingDate;
+    if (firstDay) {
+      // The one figure that cannot be worked out or guessed.
       const openingLitres = input.openingLitres ?? num(site.openingLitres);
       if (openingLitres === null) throw new Refused("Enter the diesel in the tank at the start of this site's first day.");
       await tx.site.update({ where: { id: siteId }, data: { openingLitres, openingDate: asDate(date) } });
@@ -276,6 +290,9 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     const fields = {
       custom,
       received: input.received,
+      openingTyped: firstDay ? null : input.openingLitres,
+      usedTyped: input.usedLitres,
+      balanceTyped: input.balanceLitres,
       pricePerLitre: input.pricePerLitre,
       tripsDay: input.tripsDay,
       tripsNight: input.tripsNight,
@@ -387,6 +404,7 @@ export async function adjustStock(db: PrismaClient, actor: AccessScope, siteId: 
     // An adjustment changes a verified report like any other correction: the office checks it again.
     const verified = report.status === "verified";
     if (verified) requirePermission(actor, "report.edit_verified");
+    if (report.balanceTyped !== null) throw new Refused("This day's balance was typed. Correct the balance on the report instead.");
     const before = snapshot(present(report), await listFields(tx));
     await tx.stockAdjustment.create({ data: { reportId: report.id, litres, reason, createdBy: actor.userId } });
     await tx.dailyReport.update({

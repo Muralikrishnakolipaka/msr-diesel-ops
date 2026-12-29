@@ -3,7 +3,7 @@
 Breaking one is a bug even if tests pass.
 
 1. Every data query takes an `AccessScope`. Site ids never come from the client without being checked against it.
-2. Opening and closing stock are calculated, never accepted as input (except a site's first opening).
+2. Stock figures are calculated. The person entering a day may type opening, used or balance over the calculated one (owner's decision, 29 Dec 2026): a typed figure is kept, carried forward and flagged when it differs.
 3. Stock writes for a site happen in one transaction with that site row locked.
 4. Saving a report changes lines by id. Never delete-and-reinsert.
 5. Business data is soft-deleted. `audit_log` is append-only.

@@ -52,7 +52,7 @@ describe.skipIf(!url)("plant register", () => {
   it("previews every problem and writes nothing", async () => {
     const preview = await run({ commit: false });
     expect(preview).toMatchObject({ total: 3, adding: 1, skipped: 2, newSites: ["Camp Z"], newTypes: ["Excavator"] });
-    expect(preview.problems.map((p) => p.row)).toEqual([3, 4]);
+    expect(preview.rows.filter((r) => r.problems.length).map((r) => r.row)).toEqual([3, 4]);
     expect(await db.asset.count()).toBe(0);
     expect(await db.site.count()).toBe(2);
   });
