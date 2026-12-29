@@ -3,10 +3,11 @@ import { record } from "@/features/audit/application/record";
 import { customFor, listFields } from "@/features/fields/application/fields";
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
-import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals } from "../domain/report";
+import { flags, isDate, isLocked, type Line, meterKeyFor, meterRun, type ReportStatus, type Snapshot, today, stockFlags, totals, ownershipLabel } from "../domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
 import { reportInput, type ReportInput } from "./input";
+import { requireSiteManagerWritable } from "./report-access";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
 
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
@@ -108,6 +109,7 @@ function present(report: StoredReport) {
         breakdown: l.breakdown,
         remarks: l.remarks,
         shift: l.shift,
+        ownershipType: l.ownershipType,
         vehicle: l.vehicleType?.label ?? l.purpose ?? "",
       }),
     ),
@@ -187,7 +189,7 @@ function snapshot(report: ReportView | null, fields: readonly FieldDefinition[])
     ...report.lines.map((l): [string, string] => [
       `Line ${l.id}`,
       [
-        l.vehicle, l.registration, `${l.litres} L`,
+        l.vehicle, l.registration, ownershipLabel(l.ownershipType), `${l.litres} L`,
         l.startMeter !== null && `start ${l.startMeter}`,
         l.closeMeter !== null && `close ${l.closeMeter}`,
         l.worked !== null && `${l.worked} ${l.meterUnit}`,
@@ -234,6 +236,7 @@ export interface SaveOptions {
 export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput, options: SaveOptions = {}) {
   requireSite(actor, siteId);
   requireDate(date);
+  requireSiteManagerWritable(actor, date, null);
   await requireUnlocked(db, actor, date);
   await requireOpen(db, actor);
   const input = reportInput.parse(raw);
@@ -245,6 +248,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
 
     const stored = await tx.dailyReport.findUnique({ where: { siteId_reportDate: { siteId, reportDate: asDate(date) } }, include: withDetail });
     const live = stored && !stored.deletedAt ? stored : null;
+    requireSiteManagerWritable(actor, date, live?.status ?? null);
 
     if ((live?.version ?? null) !== input.version) {
       throw new Refused("Someone else saved this report after you opened it. Reload the page and enter your change again.");
@@ -364,9 +368,11 @@ function requireSameVersion(report: StoredReport, version: number) {
 
 export async function submitReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number, where: Place | null = null) {
   requirePermission(actor, "report.create");
+  requireSiteManagerWritable(actor, date, null);
   await requireOpen(db, actor);
   const place = requirePlace(actor, where);
   await withReport(db, actor, siteId, date, async (tx, report) => {
+    requireSiteManagerWritable(actor, date, report.status);
     requireSameVersion(report, version);
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
     await tx.dailyReport.update({

@@ -240,6 +240,11 @@ enum LineShift {
   night
 }
 
+enum OwnershipType {
+  own
+  hire
+}
+
 model IssueLine {
   id            Int         @id @default(autoincrement())
   reportId      Int
@@ -267,6 +272,7 @@ model IssueLine {
   breakdown     Boolean     @default(false)
   remarks       String      @db.VarChar(500)
   shift         LineShift?
+  ownershipType OwnershipType?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?

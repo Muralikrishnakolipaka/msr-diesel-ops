@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversPermissions, coversSites, Refused, requirePermission } from "../domain/access";
 import { normalizeMobile, placeholderEmail, temporaryPassword } from "../domain/credentials";
-import { ADMINISTRATOR } from "../domain/permissions";
+import { ADMINISTRATOR, SITE_MANAGER } from "../domain/permissions";
 
 const assignment = z.object({
   name: z.string().trim().min(2, "Enter the person's name.").max(80),
@@ -49,6 +49,9 @@ async function checkAssignment(tx: Prisma.TransactionClient, actor: AccessScope,
   if (!role) throw new Refused("That role no longer exists.");
   if (!coversPermissions(actor, role.permissions.map((p) => p.permission))) {
     throw new Refused("You cannot give a role with more access than your own.");
+  }
+  if (role.name === SITE_MANAGER && (input.allSites || input.siteIds.length === 0)) {
+    throw new Refused("A Site manager must have assigned sites. Choose a site instead of All sites.");
   }
   if (!coversSites(actor, input.allSites ? "all" : input.siteIds)) throw new Refused("You can only give access to your own sites.");
   if (!input.allSites && input.siteIds.length === 0) throw new Refused("Choose at least one site, or all sites.");

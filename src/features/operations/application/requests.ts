@@ -3,7 +3,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import type { Place } from "../domain/entry";
-import { changes, isDate, type Snapshot, today } from "../domain/report";
+import { changes, isDate, type Snapshot, today, ownershipLabel } from "../domain/report";
+import { requireSiteManagerWritable } from "./report-access";
 import { reportInput, type ReportInput } from "./input";
 import { placeColumns, requirePlace, saveReport } from "./reports";
 import { lockSite } from "./stock-ledger";
@@ -21,6 +22,7 @@ export async function requestChange(
   requirePermission(actor, "report.create");
   requireSite(actor, siteId);
   if (!isDate(date) || date > today()) throw new Refused("Choose today or an earlier day.");
+  requireSiteManagerWritable(actor, date, null);
   const input = reportInput.parse(raw);
   if (input.reason.length < 3) throw new Refused("Say why this change is needed.");
   const place = requirePlace(actor, where);
@@ -31,6 +33,7 @@ export async function requestChange(
     if (!site.active) throw new Refused("This site is closed.");
     if (site.openingDate && date < day(site.openingDate)) throw new Refused("This is before the site's stock starts.");
     const live = await tx.dailyReport.findFirst({ where: { siteId, reportDate: asDate(date), deletedAt: null }, include: { lines: true } });
+    requireSiteManagerWritable(actor, date, live?.status ?? null);
     if ((live?.version ?? null) !== input.version) throw new Refused("This report changed after you opened it. Reload and try again.");
     if (input.lines.some((l) => l.id !== null && !live?.lines.some((own) => own.id === l.id && !own.deletedAt))) {
       throw new Refused("A line does not belong to this report. Reload the page.");
@@ -106,7 +109,7 @@ export function summarise(report: Summarised | null, types: ReadonlyMap<number, 
     ...report.lines.map((l, i): [string, string] => [
       l.id === null ? `New line ${i + 1}` : `Line ${l.id}`,
       [
-        l.vehicleTypeId === null ? l.purpose : types.get(l.vehicleTypeId), l.registration, `${l.litres} L`,
+        l.vehicleTypeId === null ? l.purpose : types.get(l.vehicleTypeId), l.registration, ownershipLabel(l.ownershipType), `${l.litres} L`,
         l.startMeter !== null && `start ${l.startMeter}`, l.closeMeter !== null && `close ${l.closeMeter}`,
         l.run !== null && `${l.run} ${l.meterUnit}`, l.holes !== null && `${l.holes} holes x ${l.holeDepthFt ?? "?"} ft`,
         l.trips !== null && `${l.trips} trips`, l.tonnage !== null && `${l.tonnage} t`, l.breakdown && "breakdown", l.shift && `${l.shift} shift`, l.remarks,

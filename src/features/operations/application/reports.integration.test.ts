@@ -3,10 +3,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
-import { SEEDED_ROLES, ALL_PERMISSIONS, type Permission } from "@/features/identity/domain/permissions";
+import { SEEDED_ROLES, ALL_PERMISSIONS, SITE_MANAGER, type Permission } from "@/features/identity/domain/permissions";
 import { timeNow } from "../domain/entry";
 import { addDays, today } from "../domain/report";
 import type { ReportInput } from "./input";
+import { reportSheet } from "./export";
 import { decideRequest, requestChange, requestsFor } from "./requests";
 import { saveSettings } from "@/features/settings/application/settings";
 import { ledger, sitesForDay, waitingForCheck } from "./overview";
@@ -26,7 +27,8 @@ describe.skipIf(!url)("daily reports", () => {
     userId: "u", userName: "Person", permissions: new Set(permissions), sites,
   });
   const admin = () => actor(ALL_PERMISSIONS, "all");
-  const manager = () => actor(SEEDED_ROLES["Site manager"]);
+  const supervisor = () => actor(SEEDED_ROLES[SITE_MANAGER]);
+  const manager = (): AccessScope => ({ ...supervisor(), roleName: SITE_MANAGER });
   const here = { lat: 15.5, lng: 78.5, accuracy: 20 };
 
   const line = (litres: number, over: Partial<ReportInput["lines"][number]> = {}): ReportInput["lines"][number] => ({
@@ -158,7 +160,7 @@ describe.skipIf(!url)("daily reports", () => {
     await expect(submitReport(db, manager(), site, today(), await version())).rejects.toThrow("location is needed");
     await submitReport(db, manager(), site, today(), await version(), here);
     expect((await read(0)).place).toEqual(here);
-    await expect(resave(0, {}, manager())).rejects.toThrow("Send a change request");
+    await expect(resave(0, {}, manager())).rejects.toThrow("read-only");
     await expect(verifyReport(db, manager(), site, today(), await version())).rejects.toThrow(Refused);
 
     const office = actor(SEEDED_ROLES["Office checker"], "all");
@@ -172,6 +174,47 @@ describe.skipIf(!url)("daily reports", () => {
     expect(history.map((h) => h.action)).toEqual(["report.changed", "report.verified", "report.submitted", "report.created"]);
     expect(history[0].before).toMatchObject({ "Diesel received": 0 });
     expect(history[0].after).toMatchObject({ "Diesel received": 5, Reason: "Correction" });
+  });
+
+  it("keeps older and submitted reports read-only for Site managers, even through direct actions", async () => {
+    await threeDays();
+    const prior = await read(1);
+    const input = report({ version: prior.version, received: 99, lines: prior.lines, reason: "Correction" });
+    expect((await getReport(db, manager(), site, day(1))).report?.id).toBe(prior.id);
+    await expect(saveReport(db, manager(), site, day(1), input)).rejects.toThrow("read-only");
+    await expect(submitReport(db, manager(), site, day(1), prior.version, here)).rejects.toThrow("read-only");
+    await expect(requestChange(db, manager(), site, day(1), input, here)).rejects.toThrow("read-only");
+    await expect(removeReport(db, manager(), site, day(1), "Wrong day")).rejects.toThrow(Refused);
+    await expect(reportSheet(db, manager(), other, today())).rejects.toThrow(Refused);
+    await resave(0, { received: 101 }, manager());
+    await submitReport(db, manager(), site, today(), (await read(0)).version, here);
+    const sent = await read(0);
+    await expect(requestChange(db, manager(), site, today(), report({ version: sent.version, reason: "Correction" }), here))
+      .rejects.toThrow("read-only");
+    expect(await read(1)).toMatchObject({ version: prior.version, received: prior.received });
+    expect((await read(0)).status).toBe("submitted");
+  });
+
+  it("persists ownership per vehicle, keeps existing line ids and exports the labels", async () => {
+    await saveReport(db, admin(), site, today(), report({
+      openingLitres: 100,
+      lines: [line(5, { ownershipType: "own" }), line(6, { ownershipType: "hire" }), line(7)],
+    }));
+    const saved = await read(0);
+    expect(saved.lines.map((l) => l.ownershipType)).toEqual(["own", "hire", null]);
+    expect(saved.used).toBe(18);
+    const rows = await reportSheet(db, admin(), site, today());
+    const ownership = rows[2].findIndex((cell) => cell?.value === "Ownership Type");
+    expect(ownership).toBeGreaterThanOrEqual(0);
+    expect(rows.slice(3, 6).map((row) => row[ownership]?.value)).toEqual(["Own", "Hire", ""]);
+    await resave(0, { lines: [{ ...saved.lines[0], ownershipType: "hire" }, ...saved.lines.slice(1)] });
+    const updated = await read(0);
+    expect(updated.lines.map((l) => l.id)).toEqual(saved.lines.map((l) => l.id));
+    expect(updated.lines.map((l) => l.ownershipType)).toEqual(["hire", "hire", null]);
+    expect(updated.closing).toBe(saved.closing);
+    const history = await reportHistory(db, admin(), site, saved.id);
+    expect(history[0].before).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Own") });
+    expect(history[0].after).toMatchObject({ [`Line ${saved.lines[0].id}`]: expect.stringContaining("Hire") });
   });
 
   it("refuses to save over someone else's change", async () => {
@@ -203,19 +246,19 @@ describe.skipIf(!url)("daily reports", () => {
 
   it("changes a submitted report only when the office approves the request", async () => {
     const office = actor(SEEDED_ROLES["Office checker"], "all");
-    await saveReport(db, manager(), site, today(), report({ openingLitres: 100, lines: [line(10)] }));
-    await submitReport(db, manager(), site, today(), (await read(0)).version, here);
+    await saveReport(db, supervisor(), site, today(), report({ openingLitres: 100, lines: [line(10)] }));
+    await submitReport(db, supervisor(), site, today(), (await read(0)).version, here);
     const before = await read(0);
     const asked = report({ version: before.version, reason: "Wrong litres", lines: [{ ...line(25), id: before.lines[0].id }] });
 
-    await expect(requestChange(db, manager(), site, today(), asked, null)).rejects.toThrow("location is needed");
-    await expect(requestChange(db, manager(), other, today(), asked, here)).rejects.toThrow(Refused);
-    await requestChange(db, manager(), site, today(), asked, here);
-    await expect(requestChange(db, manager(), site, today(), asked, here)).rejects.toThrow("already waiting");
+    await expect(requestChange(db, supervisor(), site, today(), asked, null)).rejects.toThrow("location is needed");
+    await expect(requestChange(db, supervisor(), other, today(), asked, here)).rejects.toThrow(Refused);
+    await requestChange(db, supervisor(), site, today(), asked, here);
+    await expect(requestChange(db, supervisor(), site, today(), asked, here)).rejects.toThrow("already waiting");
     expect((await read(0)).used).toBe(10);
 
     const { id } = await db.changeRequest.findFirstOrThrow();
-    await expect(decideRequest(db, manager(), id, true)).rejects.toThrow(Refused);
+    await expect(decideRequest(db, supervisor(), id, true)).rejects.toThrow(Refused);
     await decideRequest(db, office, id, true);
     expect(await read(0)).toMatchObject({ used: 25, closing: 75, status: "submitted", place: here });
     await expect(decideRequest(db, office, id, false)).rejects.toThrow("already been decided");

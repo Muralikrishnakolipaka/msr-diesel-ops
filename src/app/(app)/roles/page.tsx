@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/app/action-form";
 import { listRoles } from "@/features/identity/application/roles";
-import { ADMINISTRATOR, ALL_PERMISSIONS, PERMISSIONS } from "@/features/identity/domain/permissions";
+import { ADMINISTRATOR, ALL_PERMISSIONS, PERMISSIONS, SEEDED_ROLES, SITE_MANAGER } from "@/features/identity/domain/permissions";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
 import { storeRole } from "../actions";
@@ -17,7 +17,7 @@ function RoleFields({ name, held, locked }: { name?: string; held: string[]; loc
       </label>
       <fieldset>
         <legend>What this role can do</legend>
-        {ALL_PERMISSIONS.map((permission) => (
+        {(name === SITE_MANAGER ? SEEDED_ROLES[SITE_MANAGER] : ALL_PERMISSIONS).map((permission) => (
           <label key={permission} className="check">
             <input type="checkbox" name="permissions" value={permission} defaultChecked={held.includes(permission)} />
             {PERMISSIONS[permission]}

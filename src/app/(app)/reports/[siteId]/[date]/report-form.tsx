@@ -6,7 +6,7 @@ import { CustomInputs } from "@/components/app/custom-inputs";
 import type { CustomValues, FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportInput } from "@/features/operations/application/input";
 import type { ReportView } from "@/features/operations/application/reports";
-import { meterKeyFor, meterRun, sum, totals } from "@/features/operations/domain/report";
+import { meterKeyFor, meterRun, sum, totals, type OwnershipType } from "@/features/operations/domain/report";
 import { closingStock } from "@/features/operations/domain/stock";
 import { requestChange, saveReport } from "../../actions";
 import { currentPlace } from "./place";
@@ -15,6 +15,7 @@ const NUMBERS = ["litres", "startMeter", "closeMeter", "run", "holes", "holeDept
 type NumberField = (typeof NUMBERS)[number];
 type Row = Record<NumberField, string> & {
   key: string; id: number | null; assetId: number | null; custom: CustomValues; vehicleTypeId: string; purpose: string; registration: string;
+  ownershipType: "" | OwnershipType;
   meterUnit: "hours" | "km"; breakdown: boolean; remarks: string; shift: "" | "day" | "night";
 };
 const HEAD = ["openingLitres", "usedLitres", "balanceLitres", "received", "pricePerLitre", "tripsDay", "tripsNight", "tonnageDay", "tonnageNight"] as const;
@@ -25,7 +26,7 @@ const num = (value: string) => (value.trim() === "" ? null : Number(value));
 
 const emptyRow = (): Row => ({
   key: crypto.randomUUID(), id: null, assetId: null, custom: {}, vehicleTypeId: "", purpose: "", registration: "", litres: "", startMeter: "", closeMeter: "",
-  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "",
+  run: "", meterUnit: "hours", holes: "", holeDepthFt: "", trips: "", tonnage: "", breakdown: false, remarks: "", shift: "", ownershipType: "",
 });
 
 function fromReport(report: ReportView | null, firstDay: boolean): Fields {
@@ -56,6 +57,7 @@ function fromReport(report: ReportView | null, firstDay: boolean): Fields {
       breakdown: line.breakdown,
       remarks: line.remarks,
       shift: line.shift ?? "",
+      ownershipType: line.ownershipType ?? "",
     })),
   };
 }
@@ -79,6 +81,7 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   breakdown: row.breakdown,
   remarks: row.remarks,
   shift: row.shift || null,
+  ownershipType: row.ownershipType || null,
 });
 
 export interface ReportFormProps {
@@ -211,7 +214,7 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
       {fields.lines.length > 0 && (
         <div className="card vehicles">
           <div className="vehicles__head" aria-hidden="true">
-            {["S.No", "Vehicle", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
+            {["S.No", "Vehicle", "Ownership Type", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
           </div>
       {fields.lines.map((row, index) => {
         const previous = lastClose[meterKeyFor(row.registration, row.assetId)];
@@ -253,6 +256,14 @@ function Editor({ siteId, date, report, opening, asksOpening, lastClose, vehicle
                 : <input aria-label="Registration" placeholder="Reg. no" maxLength={40} value={row.registration} onChange={(e) => setRow(row.key, { registration: e.target.value })}
                     onBlur={() => { if (previous !== undefined && row.startMeter === "") setRow(row.key, { startMeter: String(previous) }); }} />)}
             </div>
+            <label>
+              <span className="vehicles__label">Ownership Type</span>
+              <select value={row.ownershipType ?? ""} onChange={(e) => setRow(row.key, { ownershipType: e.target.value as Row["ownershipType"] })}>
+                <option value="">—</option>
+                <option value="own">Own</option>
+                <option value="hire">Hire</option>
+              </select>
+            </label>
             {cell("HSD (L)", row.litres, (v) => setRow(row.key, { litres: v }))}
             {cell("SMR", row.startMeter, (v) => setRow(row.key, { startMeter: v }), { placeholder: previous === undefined ? undefined : String(previous), title: previous === undefined ? undefined : `Last closing: ${previous}` })}
             {cell("CMR", row.closeMeter, (v) => setRow(row.key, { closeMeter: v }))}

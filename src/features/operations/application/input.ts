@@ -25,6 +25,7 @@ const lineInput = z
     breakdown: z.boolean(),
     remarks: text(500),
     shift: z.enum(["day", "night"]).nullable().default(null),
+    ownershipType: z.enum(["own", "hire"]).nullable().default(null),
   })
   .refine((l) => l.vehicleTypeId !== null || Boolean(l.purpose), "Every line needs a machine, or a purpose if there is none.");
 

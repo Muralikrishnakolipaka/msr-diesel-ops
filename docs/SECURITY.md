@@ -11,13 +11,13 @@ Landing page, sign-in, health check. Everything else needs a session. MySQL and 
 | Seeded role | Permissions |
 |---|---|
 | Administrator | all; the last active administrator cannot be removed or demoted |
-| Site manager | report view, create, edit, export; asset view; dashboard view |
+| Site manager | report view, create, edit, export; asset view; dashboard view. Explicitly assigned sites only; today’s draft may be edited, previous/submitted reports read-only |
 | Office checker | all sites; report view, verify, edit, export; asset view; dashboard view |
 | Viewer | report view, export; asset view; dashboard view |
 
 **Accounts from the server console.** Setup creates none. `scripts/admin.sh` creates a super administrator, sets a password or removes two-step sign-in. It has no permission check: whoever can run Docker on the server already controls the database. Each use is written to the activity log, and nothing in it is reachable from the web.
 
-A user can never grant a permission they do not hold.
+A user can never grant a permission they do not hold. Site managers cannot be assigned all sites or permissions beyond the seeded site manager permissions. Legacy all-sites managers see only explicit assignments; an administrator must assign a site if none exists.
 
 ## Controls
 | Threat | Control |

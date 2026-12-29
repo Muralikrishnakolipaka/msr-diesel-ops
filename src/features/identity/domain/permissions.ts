@@ -28,10 +28,11 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 export const isPermission = (value: string): value is Permission => Object.hasOwn(PERMISSIONS, value);
 
 export const ADMINISTRATOR = "Administrator";
+export const SITE_MANAGER = "Site manager";
 
 export const SEEDED_ROLES: Record<string, readonly Permission[]> = {
   [ADMINISTRATOR]: ALL_PERMISSIONS,
-  "Site manager": ["report.view", "report.create", "report.edit", "report.export", "asset.view", "dashboard.view"],
+  [SITE_MANAGER]: ["report.view", "report.create", "report.edit", "report.export", "asset.view", "dashboard.view"],
   "Office checker": ["report.view", "report.verify", "report.edit", "report.export", "asset.view", "dashboard.view"],
   Viewer: ["report.view", "report.export", "asset.view", "dashboard.view"],
 };

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
 import { listItems } from "@/features/operations/application/lists";
+import { siteManagerReadOnly } from "@/features/operations/application/report-access";
 import { requestsFor } from "@/features/operations/application/requests";
 import { isSupervisor, mayChange, reportHistory } from "@/features/operations/application/reports";
 import { timeNow, windowOpen } from "@/features/operations/domain/entry";
@@ -33,10 +34,11 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
   const beforeStart = view.openingDate !== null && date < view.openingDate;
   const { entryFrom, entryTo } = await getSettings(db());
   const supervisor = isSupervisor(scope);
-  const closed = supervisor && !windowOpen(timeNow(), entryFrom, entryTo);
-  const asRequest = supervisor && scope.permissions.has("report.create") && site.active && !beforeStart
+  const readOnly = siteManagerReadOnly(scope, date, report?.status ?? null);
+  const closed = !readOnly && supervisor && !windowOpen(timeNow(), entryFrom, entryTo);
+  const asRequest = !readOnly && supervisor && scope.permissions.has("report.create") && site.active && !beforeStart
     && (closed || view.locked || (report !== null && report.status !== "draft"));
-  const editable = !asRequest && site.active && !beforeStart && mayChange(scope, view.locked, report?.status ?? null);
+  const editable = !readOnly && !asRequest && site.active && !beforeStart && mayChange(scope, view.locked, report?.status ?? null);
   const requests = await requestsFor(db(), scope, site.id, date, report && { ...report, lines: report.lines });
   const waiting = requests.some((r) => r.status === "pending");
   const history = report ? await reportHistory(db(), scope, site.id, report.id) : [];
@@ -74,6 +76,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
       )}
 
       {report?.place && <Where place={report.place} />}
+      {readOnly && report && <p role="status">This report is read-only. Ask the office if a correction is needed.</p>}
       {closed && <p role="status">Entry is open from {entryFrom} to {entryTo}. Outside those hours, send a change request.</p>}
       <Requests requests={requests} canDecide={scope.permissions.has("report.verify")} />
 
@@ -105,7 +108,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
           {report.status === "submitted" && can.has("report.verify") && (
             <ActionForm action={verifyReport.bind(null, site.id, date, report.version)} submit="Verify" />
           )}
-          {report.status === "draft" && !editable && !asRequest && can.has("report.create") && (
+          {report.status === "draft" && !readOnly && !editable && !asRequest && can.has("report.create") && (
             <SubmitButton siteId={site.id} date={date} version={report.version} />
           )}
           <Link className="button button--quiet" href={`${base}/${date}/print`}>Print view</Link>

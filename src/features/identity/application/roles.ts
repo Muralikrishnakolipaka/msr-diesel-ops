@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversPermissions, Refused, requirePermission } from "../domain/access";
-import { ADMINISTRATOR, isPermission } from "../domain/permissions";
+import { ADMINISTRATOR, isPermission, SEEDED_ROLES, SITE_MANAGER } from "../domain/permissions";
 
 export const roleInput = z.object({
   name: z.string().trim().min(2, "Enter a role name.").max(60),
@@ -23,6 +23,9 @@ export async function saveRole(db: PrismaClient, actor: AccessScope, roleId: num
     const existing = roleId ? await tx.role.findUniqueOrThrow({ where: { id: roleId }, include: { permissions: true } }) : null;
     const held = existing?.permissions.map((p) => p.permission) ?? [];
     if (existing?.name === ADMINISTRATOR) throw new Refused("The Administrator role always has everything.");
+    if ((existing?.isSystem ? existing.name : name) === SITE_MANAGER && permissions.some((p) => !SEEDED_ROLES[SITE_MANAGER].some((allowed) => allowed === p))) {
+      throw new Refused("A Site manager cannot have permissions beyond site entry and viewing.");
+    }
     if (!coversPermissions(actor, held)) throw new Refused("This role has more access than you do.");
 
     const role = existing

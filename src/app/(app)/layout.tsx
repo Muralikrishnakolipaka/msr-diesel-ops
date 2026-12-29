@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <header className="app-header wrap">
         <Link href="/home" className="app-brand">
           <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
-          <span className="app-brand__copy"><strong>{companyName}</strong><small>Diesel operations</small></span>
+          <span className="app-brand__copy"><strong>{companyName}</strong><small>Assert Management Group</small></span>
         </Link>
         <AppNavigation links={links} />
         <div className="app-header__right">

@@ -29,11 +29,11 @@ A code review of the current app (25 December 2026, by reading the code; not run
 | Role (seeded) | Does |
 |---|---|
 | Administrator | Everything: users, roles, sites, lists, fields, charts, backups, settings |
-| Site manager | Enters and corrects daily data for assigned sites; views their reports and charts |
+| Site manager | Enters and corrects today’s draft for explicitly assigned sites; views previous and submitted reports read-only, and their charts |
 | Office checker | Sees all sites; verifies submitted reports, follows up missing ones, exports |
 | Viewer | Read-only dashboards, reports and exports for assigned sites |
 
-Administrators can create more roles from a fixed list of permissions (see `SECURITY.md`). A user belongs to one role and to one or more sites, or to all sites.
+Administrators can create more roles from a fixed list of permissions (see `SECURITY.md`). A user belongs to one role and to one or more sites, or to all sites (except Site managers, who must have explicit assignments).
 
 ## 4. Product principles (design of everyday things)
 1. **The screen shows the consequence before saving.** Closing balance updates as you type; a balance below zero is explained next to the field that caused it.
@@ -57,11 +57,11 @@ Mobile number and password, then a second step. No public sign-up, no email, no 
 
 ### 5.3 Daily operations
 - One **daily report** per site per date: diesel received, issue lines, remarks.
-- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
+- Issue line: vehicle type (from a list), registration (optional, can pick from the plant register), Ownership Type (Own or Hire, blank if unknown), litres, start meter (SMR), closing meter (CMR), hours or km run (calculated from the two readings when both are given), trips, tonnage, remarks, breakdown yes/no.
 - Diesel received may carry an optional price per litre, used for cost figures.
 - Opening = previous report's closing. The first report of a site takes an opening figure once.
 - A tank dip that disagrees with the books is recorded as a **stock adjustment** with a reason. Opening stock is never typed over.
-- Supervisors (people who cannot verify) enter only during the hours set in Settings, give their location when submitting, and cannot change a submitted report. Outside those limits they send a change request with a reason, which someone who can verify approves or rejects.
+- Supervisors (people who cannot verify) enter only during the hours set in Settings, give their location when submitting, and cannot change a submitted report. Outside those limits they send a change request with a reason, which someone who can verify approves or rejects. Site managers may request approval only for today’s unsent report outside entry hours; previous and submitted reports are read-only for them.
 - Reports older than the lock period (default 3 days, admin setting) need the `report.edit_locked` permission.
 - A half-filled form survives a refresh or a dropped connection (kept in the browser until saved).
 - The form follows the order of the paper report. All totals are calculated.

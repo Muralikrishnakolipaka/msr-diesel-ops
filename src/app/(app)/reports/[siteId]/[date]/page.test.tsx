@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { today, addDays } from "@/features/operations/domain/report";
+import { SITE_MANAGER } from "@/features/identity/domain/permissions";
 import type { AccessScope } from "@/features/identity/domain/access";
 import type { ReportView } from "@/features/operations/application/reports";
 import { load } from "./load";
@@ -40,19 +42,19 @@ const report: ReportView = {
     id: 1, assetId: null, custom: {}, vehicleTypeId: 1, purpose: null, registration: "TEST-1",
     vehicle: "Test vehicle", litres: 15, startMeter: 10, closeMeter: 12, run: null, worked: 2, typed: false,
     meterUnit: "hours", holes: null, holeDepthFt: null, trips: 2, tonnage: 3,
-    breakdown: false, remarks: "Test remark", shift: "day",
+    breakdown: false, remarks: "Test remark", shift: "day", ownershipType: "hire",
   }],
 };
 
-async function render(saved: ReportView | null) {
+async function render(saved: ReportView | null, actor = scope, date = "2026-01-01") {
   vi.mocked(load).mockResolvedValue({
-    scope, refused: null,
+    scope: actor, refused: null,
     view: {
-      site: { id: 1, name: "Test site", code: "TEST", active: true }, date: "2026-01-01", report: saved,
+      site: { id: 1, name: "Test site", code: "TEST", active: true }, date, report: saved,
       openingDate: null, opening: 50, lastClose: {}, machines: [], fields: [], flags: [], locked: false,
     },
   });
-  return renderToStaticMarkup(await ReportPage({ params: Promise.resolve({ siteId: "1", date: "2026-01-01" }), searchParams: Promise.resolve({}) }));
+  return renderToStaticMarkup(await ReportPage({ params: Promise.resolve({ siteId: "1", date }), searchParams: Promise.resolve({}) }));
 }
 
 describe("daily report saved entries", () => {
@@ -69,6 +71,8 @@ describe("daily report saved entries", () => {
     expect(html.indexOf("</details>")).toBeLessThan(html.indexOf("TEST-1"));
     expect(html.match(/TEST-1/g)).toHaveLength(1);
     expect(html).toContain("Test remark");
+    expect(html).toContain("Ownership Type");
+    expect(html).toContain("Hire");
   });
 
   it("shows saved draft rows below the editable form", async () => {
@@ -101,6 +105,20 @@ describe("daily report saved entries", () => {
     expect(html).toContain("Your change is waiting for the office.");
     expect(html).not.toContain("Vehicle entry editor");
     expect(html.match(/TEST-1/g)).toHaveLength(1);
+  });
+
+  it("shows a Site manager older drafts and today's submitted report in read-only mode", async () => {
+    const manager: AccessScope = { ...scope, roleName: SITE_MANAGER, permissions: new Set(["report.view", "report.create", "report.edit"]) };
+    vi.mocked(isSupervisor).mockReturnValue(true);
+    for (const [saved, date] of [[{ ...report, status: "draft" as const }, addDays(today(), -1)], [report, today()]] as const) {
+      const html = await render(saved, manager, date);
+      expect(html).toContain("read-only");
+      expect(html).toContain("TEST-1");
+      expect(html).not.toContain("Vehicle entry editor");
+      expect(html).not.toContain("Request a change");
+      expect(html).not.toContain("Remove this report");
+    }
+    expect(await render({ ...report, status: "draft" }, manager, today())).toContain("Vehicle entry editor");
   });
 
   it("does not present an unsaved form as saved records", async () => {

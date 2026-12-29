@@ -6,7 +6,7 @@ import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { createSite, listSites, updateSite } from "@/features/sites/application/sites";
 import { Refused } from "../domain/access";
-import { SEEDED_ROLES } from "../domain/permissions";
+import { SEEDED_ROLES, SITE_MANAGER } from "../domain/permissions";
 import { loadActor } from "./actor";
 import { saveRole } from "./roles";
 import { isLockedOut, MAX_FAILURES, recordFailedSignIn } from "./sign-in-limit";
@@ -71,6 +71,29 @@ describe.skipIf(!url)("access rules", () => {
   it("shows only the person's own sites", async () => {
     const { id } = await add(ids.admin, "9000000002", "Site manager", [ids.siteB]);
     expect((await listSites(db, await scopeOf(id))).map((s) => s.name)).toEqual(["Site B"]);
+  });
+
+  it("refuses all-sites or empty assignments for Site managers when creating or updating", async () => {
+    const admin = await scopeOf(ids.admin);
+    await expect(add(ids.admin, "9000000002", SITE_MANAGER, [], true)).rejects.toThrow("assigned sites");
+    await expect(add(ids.admin, "9000000002", SITE_MANAGER, [])).rejects.toThrow("assigned sites");
+    const { id } = await add(ids.admin, "9000000002", SITE_MANAGER, [ids.siteB]);
+    await expect(updateUser(db, admin, id, { name: "Person", roleId: ids.role[SITE_MANAGER], allSites: true, siteIds: [] }))
+      .rejects.toThrow("assigned sites");
+    expect((await scopeOf(id)).sites).toEqual([ids.siteB]);
+    await expect(saveRole(db, admin, ids.role[SITE_MANAGER], { name: SITE_MANAGER, permissions: ["report.view", "report.delete"] }))
+      .rejects.toThrow("Site manager");
+  });
+
+  it("fails closed for legacy all-sites managers and ignores elevated permissions", async () => {
+    const { id } = await add(ids.admin, "9000000002", SITE_MANAGER, [ids.siteA]);
+    await db.user.update({ where: { id }, data: { allSites: true } });
+    await db.rolePermission.create({ data: { roleId: ids.role[SITE_MANAGER], permission: "report.delete" } });
+    const restricted = await scopeOf(id);
+    expect(restricted.sites).toEqual([ids.siteA]);
+    expect(restricted.permissions.has("report.delete")).toBe(false);
+    await db.userSite.deleteMany({ where: { userId: id } });
+    expect(await listSites(db, await scopeOf(id))).toEqual([]);
   });
 
   it("keeps a limited user manager inside their own sites and permissions", async () => {

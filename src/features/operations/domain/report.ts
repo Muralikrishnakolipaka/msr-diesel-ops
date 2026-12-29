@@ -3,6 +3,8 @@ import { closingStock } from "./stock";
 
 export const LOCK_DAYS = 3;
 export type MeterUnit = "hours" | "km";
+export type OwnershipType = "own" | "hire";
+export const ownershipLabel = (value: OwnershipType | null | undefined) => value === "own" ? "Own" : value === "hire" ? "Hire" : "";
 export type ReportStatus = "draft" | "submitted" | "verified";
 
 export interface Line {
@@ -26,6 +28,7 @@ export interface Line {
   breakdown: boolean;
   remarks: string;
   shift?: "day" | "night" | null;
+  ownershipType?: OwnershipType | null;
 }
 
 // Three decimal places, added as whole numbers so totals never drift.

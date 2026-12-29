@@ -1,12 +1,15 @@
-import type { Permission } from "./permissions";
+import { SITE_MANAGER, type Permission } from "./permissions";
 
 /** Who is acting, what they may do and where. Every use case receives one. */
 export interface AccessScope {
   userId: string;
   userName: string;
+  roleName?: string;
   permissions: ReadonlySet<Permission>;
   sites: "all" | readonly number[];
 }
+
+export const isSiteManager = (actor: AccessScope) => actor.roleName === SITE_MANAGER;
 
 export class Refused extends Error {
   constructor(message = "You do not have permission to do that.") {

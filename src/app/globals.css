@@ -1555,11 +1555,11 @@ label.filefield .filefield__box input[type="file"] {
 .vehicles__run { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 4px; align-items: end; }
 .vehicles__worked { align-self: center; font-variant-numeric: tabular-nums; }
 .page .form .vehicles__run select { padding-inline: 6px 0; }
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .page .card.vehicles { padding: 6px 10px; }
   .vehicles__head, .form .vehicles__row {
     display: grid;
-    grid-template-columns: 30px minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 0.9fr) minmax(0, 1.3fr) 104px;
+    grid-template-columns: 30px minmax(0, 2.2fr) minmax(94px, 1fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr)) minmax(0, 0.9fr) minmax(0, 1.3fr) 104px;
     gap: 6px;
   }
   .vehicles__head { padding-block: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }

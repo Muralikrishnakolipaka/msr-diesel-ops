@@ -1,6 +1,6 @@
 import type { FieldDefinition } from "@/features/fields/domain/custom";
 import type { ReportView } from "@/features/operations/application/reports";
-import { drilledFeet } from "@/features/operations/domain/report";
+import { drilledFeet, ownershipLabel } from "@/features/operations/domain/report";
 
 /** The report as the paper sheet lays it out. Used for reading and printing. */
 export function Sheet({ report, fields }: { report: ReportView; fields: FieldDefinition[] }) {
@@ -10,12 +10,13 @@ export function Sheet({ report, fields }: { report: ReportView; fields: FieldDef
       <div className="scroll">
         <table className="table">
           <thead>
-            <tr><th>Vehicle</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Shift</th><th>Remarks</th></tr>
+            <tr><th>Vehicle</th><th>Ownership Type</th><th>HSD</th><th>SMR</th><th>CMR</th><th>Hrs/Km</th><th>Trips</th><th>Tonnage</th><th>Shift</th><th>Remarks</th></tr>
           </thead>
           <tbody>
             {report.lines.map((l) => (
               <tr key={l.id}>
                 <td>{l.vehicle} {l.registration}</td>
+                <td>{ownershipLabel(l.ownershipType)}</td>
                 <td>{l.litres}</td>
                 <td>{l.startMeter}</td>
                 <td>{l.closeMeter}</td>

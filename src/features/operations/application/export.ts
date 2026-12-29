@@ -2,7 +2,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, Refused, requirePermission } from "@/features/identity/domain/access";
-import { drilledFeet } from "../domain/report";
+import { drilledFeet, ownershipLabel } from "../domain/report";
 import { ledger } from "./overview";
 import { getReport } from "./reports";
 
@@ -16,7 +16,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
   requirePermission(actor, "report.export");
   const { site, report, fields } = await getReport(db, actor, siteId, date);
   if (!report) throw new Refused("There is no report for that day.");
-  const columns = ["Vehicle", "Registration", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks", "Shift"];
+  const columns = ["Vehicle", "Registration", "Ownership Type", "HSD (L)", "SMR", "CMR", "Hrs/Km", "Unit", "Holes", "Depth (ft)", "Feet", "Trips", "Tonnage", "Breakdown", "Remarks", "Shift"];
   const lineFields = fields.filter((f) => f.entity === "line");
   await record(db, { actor, action: "export.daily_report", subjectType: "daily_report", subjectId: String(report.id), siteId, after: { date } });
   return [
@@ -24,7 +24,7 @@ export async function reportSheet(db: PrismaClient, actor: AccessScope, siteId: 
     [],
     [...columns, ...lineFields.map((f) => f.label)].map(heading),
     ...report.lines.map((l) => [
-      text(l.vehicle), text(l.registration), number(l.litres), number(l.startMeter), number(l.closeMeter), number(l.worked), text(l.meterUnit),
+      text(l.vehicle), text(l.registration), text(ownershipLabel(l.ownershipType)), number(l.litres), number(l.startMeter), number(l.closeMeter), number(l.worked), text(l.meterUnit),
       number(l.holes), number(l.holeDepthFt), number(drilledFeet(l)), number(l.trips), number(l.tonnage), text(l.breakdown ? "Yes" : ""), text(l.remarks), text(l.shift ?? ""), ...lineFields.map((f) => text(l.custom[f.id] ?? "")),
     ]),
     [],
