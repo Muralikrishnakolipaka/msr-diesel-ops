@@ -15,16 +15,16 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
   let a:number,b:number,user:AccessScope,director:AccessScope,other:AccessScope,admin:AccessScope;
   const date="2026-12-29";
   const row=(siteId:number,amount="12.10")=>({id:randomUUID(),version:null,siteId,supplier:"Sample supplier",amount,purpose:"Parts",reference:"TEST"});
-  const fixture=async(count=1,as=user)=>{
-    const input:SaveInput={batchId:randomUUID(),date,rows:Array.from({length:count},()=>row(a))};
+  const fixture=async(count=1,as=user,paymentDate=date)=>{
+    const input:SaveInput={batchId:randomUUID(),date:paymentDate,rows:Array.from({length:count},()=>row(a))};
     const versions=await saveDrafts(db,as,input);
     const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
     const attached=[];
     for(const version of versions)attached.push(await attachInvoice(db,as,version,invoice));
     return {input,attached};
   };
-  const submitted=async(count=1,as=user)=>{
-    const x=await fixture(count,as);await submitPayments(db,as,{rows:x.attached,response:""});
+  const submitted=async(count=1,as=user,paymentDate=date)=>{
+    const x=await fixture(count,as,paymentDate);await submitPayments(db,as,{rows:x.attached,response:""});
     return Promise.all(x.attached.map(r=>getPayment(db,as,r.id).then(x=>x.payment)));
   };
   beforeEach(async()=>{
@@ -60,6 +60,19 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     expect((await getPayment(db,user,saved[0].id)).payment.amount).toBe("210200.00");
     expect((await getPayment(db,user,saved[1].id)).payment.amount).toBe("26400.25");
     expect((await listPayments(db,director,{})).summary.find(s=>s.status==="pending")?.amount).toBe("236600.25");
+  });
+  it("carries earlier pending and held payments into the queue, oldest first, without changing history order",async()=>{
+    const [today]=await submitted();
+    const [yesterday]=await submitted(1,user,"2026-12-28");
+    const [held,approved]=await submitted(2,user,"2026-12-27");
+    await decidePayment(db,director,{id:held.id,version:held.version,decision:"held",remark:"Awaiting confirmation"});
+    await decidePayment(db,director,{id:approved.id,version:approved.version,decision:"approved",remark:""});
+    const queue=await listPayments(db,director,{},true);
+    expect(queue.rows.map(p=>p.id)).toEqual([held.id,yesterday.id,today.id]);
+    expect(queue.count).toBe(3);
+    const onlyToday=await listPayments(db,director,{from:date,to:date},true);
+    expect(onlyToday.rows.map(p=>p.id)).toEqual([today.id]);
+    expect((await listPayments(db,director,{})).rows.map(p=>p.date)).toEqual([date,"2026-12-28","2026-12-27","2026-12-27"]);
   });
   it("reviews individual payments, enforces remarks, versions, creator correction and approval lock",async()=>{
     const [p,q,r]=await submitted(3);

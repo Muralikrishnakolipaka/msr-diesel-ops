@@ -213,8 +213,10 @@ export async function listPayments(db: PrismaClient, actor: AccessScope, raw: Fi
   requirePermission(actor,"payment.view");
   if (queue) requireDirector(actor);
   const f = filterInput.parse(raw), where = scopedFilter(actor,f,queue), pageSize=25;
+  // Carry older pending/held payments forward before today's requests. History stays newest first.
+  const direction = queue ? "asc" : "desc";
   const [list,count,totals] = await Promise.all([
-    db.payment.findMany({where,include:summaryInclude,orderBy:[{batch:{paymentDate:"desc"}},{createdAt:"desc"},{id:"desc"}],skip:(f.page-1)*pageSize,take:pageSize}),
+    db.payment.findMany({where,include:summaryInclude,orderBy:[{batch:{paymentDate:direction}},{createdAt:direction},{id:direction}],skip:(f.page-1)*pageSize,take:pageSize}),
     db.payment.count({where}),
     db.payment.groupBy({by:["status"],where:scopedFilter(actor,f,false,true),_count:{_all:true},_sum:{amount:true}}),
   ]);

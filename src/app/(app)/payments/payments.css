@@ -205,3 +205,9 @@
 @media (pointer: coarse) {
   .pay-icon-button { min-height: 44px; min-width: 44px; }
 }
+
+/* Serial numbers replace payment IDs in the approval queue, not in history. */
+.page .pay-queue-table th:first-child, .page .pay-queue-table td:first-child { width: 56px; white-space: nowrap; }
+.pay-queue-number { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 700; flex: none; }
+.pay-card-supplier { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pay-card-supplier strong { min-width: 0; overflow-wrap: anywhere; }
