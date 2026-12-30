@@ -57,12 +57,38 @@ describe("vehicle entry form", () => {
     expect(render([other], machines)).toContain('value="a5"');
   });
 
+  it("renders compact mobile summaries while retaining every saved input", () => {
+    const machines = [{ id: 5, typeId: 1, label: "Tipper — AP01AB1234", registration: "AP01AB1234" }];
+    const html = render([
+      { ...vehicle, assetId: 5, registration: "AP01AB1234" },
+      { ...vehicle, id: 2, vehicleTypeId: null, manualVehicleName: "Excavator", registration: "MAN-2", vehicleCategory: "own", litres: 25 },
+    ], machines);
+    expect(html).toContain("2 vehicles · 40 L HSD");
+    expect(html).toContain("1. Tipper — AP01AB1234");
+    expect(html).toContain("2. Excavator — MAN-2");
+    expect(html).toContain("<span>Own</span><span>HSD: 25 L</span>");
+    expect(html.match(/class="entry-summary" aria-expanded="false"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Vehicle" required=""/g)).toHaveLength(2);
+    expect(html).toContain("noValidate");
+  });
+
+  it("opens only the first incomplete saved entry", () => {
+    const html = render([vehicle, { ...vehicle, id: 2, vehicleCategory: null }, { ...vehicle, id: 3, vehicleCategory: null }]);
+    expect(html).toContain('data-entry-key="vehicle:1" data-collapsed="true"');
+    expect(html).toContain('data-entry-key="vehicle:2" data-collapsed="false"');
+    expect(html).toContain('data-entry-key="vehicle:3" data-collapsed="true"');
+    expect(html.match(/class="entry-summary" aria-expanded="true"/g)).toHaveLength(1);
+  });
+
   it("renders group HSD once and three components without registration controls", () => {
     const html = render((["fuel", "jaw", "cone", "screen"] as const).map((crusherRole, i) => ({
       ...vehicle, id: i + 10, vehicleTypeId: null, registration: "", crusherGroup: "Mobile Crusher", crusherRole,
       litres: i === 0 ? 600 : 0, startMeter: i === 0 ? null : 100, closeMeter: i === 0 ? null : 108,
     })));
     expect(html).toContain("Shared HSD (L)");
+    expect(html).toContain("Shared HSD: 600 L");
+    expect(html).toContain("0 vehicles · 1 crusher group · 600 L HSD");
+    expect(html.match(/class="entry-summary"/g)).toHaveLength(1);
     expect(html).toContain("Jaw Crusher");
     expect(html).toContain("Cone Crusher");
     expect(html).toContain("Screen");

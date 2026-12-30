@@ -1,6 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ChevronDown } from "lucide-react";
 import type { FormState } from "@/app/form-state";
 import { CustomInputs } from "@/components/app/custom-inputs";
 import type { CustomValues, FieldDefinition } from "@/features/fields/domain/custom";
@@ -93,6 +95,34 @@ const toLine = (row: Row): ReportInput["lines"][number] => ({
   vehicleCategory: row.vehicleTypeId || row.assetId !== null || row.manualMode || row.crusherRole ? row.vehicleCategory || null : null,
 });
 
+// A group is one mobile card, not four independent accordion entries.
+const entryKey = (row: Row) => row.crusherRole ? `crusher:${row.groupToken}` : `vehicle:${row.key}`;
+const entryId = (key: string) => `report-entry-${encodeURIComponent(key)}`;
+const requiredEntryMissing = (row: Row) => row.crusherRole
+  ? row.crusherRole === "fuel" && (!row.crusherGroup.trim() || row.litres === "" || !row.vehicleCategory)
+  : row.manualMode
+    ? !row.manualVehicleName.trim() || !hasSerial(row.registration) || !row.vehicleCategory
+    : row.assetId !== null || row.vehicleTypeId !== ""
+      ? !row.vehicleCategory
+      : !(row.id !== null && row.purpose);
+
+function EntrySummary({ label, category, litres, shared, expanded, onToggle }: {
+  label: string; category: Row["vehicleCategory"]; litres: string; shared?: boolean; expanded: boolean; onToggle: () => void;
+}) {
+  return (
+    <button type="button" className="entry-summary" aria-expanded={expanded} onClick={onToggle}>
+      <span className="entry-summary__info">
+        <strong>{label}</strong>
+        <span className="entry-summary__meta">
+          <span>{category === "own" ? "Own" : category === "hire" ? "Hire" : "Category not selected"}</span>
+          <span>{shared ? "Shared HSD" : "HSD"}: {litres === "" ? "—" : `${litres} L`}</span>
+        </span>
+      </span>
+      <ChevronDown size={20} aria-hidden="true" />
+    </button>
+  );
+}
+
 export interface ReportFormProps {
   siteId: number;
   date: string;
@@ -118,6 +148,26 @@ export function ReportForm(props: ReportFormProps) {
 function Editor({ siteId, date, report, opening, previousPrice, asksOpening, lastClose, vehicleTypes, canSubmit, asRequest, machines, customFields, result, onResult }: ReportFormProps & { result: FormState; onResult: (r: FormState) => void }) {
   const [fields, setFields] = useState<Fields>(() => fromReport(report, asksOpening, previousPrice));
   const [restored, setRestored] = useState(false);
+  const [activeEntry, setActiveEntry] = useState<string | null>(() => {
+    const incomplete = fields.lines.find(requiredEntryMissing);
+    return incomplete ? entryKey(incomplete) : null;
+  });
+  const scrollEntry = useRef<string | null>(null);
+
+  const openEntry = (key: string) => {
+    scrollEntry.current = key;
+    setActiveEntry(key);
+  };
+  const toggleEntry = (key: string) => setActiveEntry(current => current === key ? null : key);
+  useEffect(() => {
+    if (!activeEntry || scrollEntry.current !== activeEntry) return;
+    scrollEntry.current = null;
+    const card = document.getElementById(entryId(activeEntry));
+    // Desktop retains its full table, without accordion-driven scrolling.
+    if (card?.querySelector(".entry-summary")?.getClientRects().length) {
+      card.scrollIntoView({ block: "start" });
+    }
+  }, [activeEntry]);
   const draftKey = `msr-report:${siteId}:${date}:${report?.version ?? 0}`;
 
   // What was typed survives a refresh or a dropped connection, until the server has it.
@@ -126,7 +176,10 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
     if (!kept) return;
     try {
       const saved = JSON.parse(kept) as Fields;
-      setFields({ ...fromReport(report, asksOpening, previousPrice), ...saved, lines: saved.lines.map(row => ({ ...emptyRow(), ...row })) });
+      const next = { ...fromReport(report, asksOpening, previousPrice), ...saved, lines: saved.lines.map(row => ({ ...emptyRow(), ...row })) };
+      setFields(next);
+      const incomplete = next.lines.find(requiredEntryMissing);
+      setActiveEntry(incomplete ? entryKey(incomplete) : null);
       setRestored(true);
     } catch { localStorage.removeItem(draftKey); }
     // `report` is fixed for as long as this editor lives: a new version remounts it under a new key.
@@ -135,6 +188,15 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
   const change = (next: Fields) => {
     setFields(next);
     localStorage.setItem(draftKey, JSON.stringify(next));
+  };
+  const removeEntry = (key: string) => {
+    change({ ...fields, lines: fields.lines.filter(row => entryKey(row) !== key) });
+    setActiveEntry(current => current === key ? null : current);
+  };
+  const addVehicle = () => {
+    const row = emptyRow();
+    change({ ...fields, lines: [...fields.lines, row] });
+    openEntry(entryKey(row));
   };
   const set = (name: (typeof HEAD)[number] | "remarks" | "reason", value: string) => change({ ...fields, [name]: value });
   const setRow = (key: string, part: Partial<Row>) =>
@@ -204,16 +266,20 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
     if (hasDuplicateVehicles(proposed.map(toLine), report?.lines ?? [])) { onResult({ error: duplicateVehicleMessage }); return; }
     change({ ...fields, lines: proposed });
     setTicked([]);
+    if (added.length) openEntry(entryKey(added[0]));
   };
 
   const lines = fields.lines.map(toLine);
   const duplicate = hasDuplicateVehicles(lines, report?.lines ?? []);
+  const vehicles = fields.lines.filter(row => !row.crusherRole);
   const groups = fields.lines.filter(row => row.crusherRole === "fuel");
   const setGroup = (token: string, part: Partial<Row>) =>
     change({ ...fields, lines: fields.lines.map(row => row.groupToken === token ? { ...row, ...part } : row) });
   const addGroup = () => {
     const groupToken = crypto.randomUUID();
-    change({ ...fields, lines: [...fields.lines, ...crusherRoles.map(crusherRole => ({ ...emptyRow(), groupToken, crusherRole }))] });
+    const added = crusherRoles.map(crusherRole => ({ ...emptyRow(), groupToken, crusherRole }));
+    change({ ...fields, lines: [...fields.lines, ...added] });
+    openEntry(entryKey(added[0]));
   };
   const all = totals(lines);
   const carried = opening ?? 0;
@@ -233,8 +299,25 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
   return (
     <form
       className="form"
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Hidden mobile fields must still participate in native constraint validation.
+        // Expand the invalid entry before the browser tries to focus it.
+        const invalid = event.currentTarget.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input:invalid, select:invalid, textarea:invalid");
+        if (invalid) {
+          const key = invalid.closest<HTMLElement>("[data-entry-key]")?.dataset.entryKey;
+          if (key) flushSync(() => setActiveEntry(key));
+          invalid.scrollIntoView({ block: "center" });
+          invalid.reportValidity();
+          return;
+        }
+        const badManual = fields.lines.find(row => row.manualMode && (!row.manualVehicleName.trim() || !hasSerial(row.registration)));
+        if (badManual) {
+          openEntry(entryKey(badManual));
+          onResult({ error: "Enter a vehicle name and valid registration number for each manual vehicle." });
+          return;
+        }
         const submit = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "submit";
         onResult({});
         startTransition(() => run(submit));
@@ -243,21 +326,31 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
       {restored && (
         <p className="notice-line" role="status">
           Showing what you had typed and not saved.{" "}
-          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); setFields(fromReport(report, asksOpening, previousPrice)); setRestored(false); }}>
+          <button type="button" className="link" onClick={() => { localStorage.removeItem(draftKey); const next = fromReport(report, asksOpening, previousPrice); setFields(next); const incomplete = next.lines.find(requiredEntryMissing); setActiveEntry(incomplete ? entryKey(incomplete) : null); setRestored(false); }}>
             Discard it
           </button>
         </p>
       )}
 
-      <h2>Vehicle entries</h2>
-      {fields.lines.some(row => !row.crusherRole) && (
+      <div className="vehicle-entry-heading">
+        <h2>Vehicle entries</h2>
+        <p className="vehicle-entry-totals">{vehicles.length} {vehicles.length === 1 ? "vehicle" : "vehicles"}{groups.length > 0 ? ` · ${groups.length} crusher ${groups.length === 1 ? "group" : "groups"}` : ""} · {all.used} L HSD</p>
+      </div>
+      {vehicles.length > 0 && (
         <div className="card vehicles" role="region" aria-label="Vehicle entries" tabIndex={0}>
           <div className="vehicles__head" aria-hidden="true">
             {["S.No", "Vehicle", "Vehicle Category", "HSD (L)", "SMR", "CMR", "Hrs / Km", "Trips", "Tonnage", "Shift", "Remarks", "Action"].map((h) => <span key={h}>{h}</span>)}
           </div>
-      {fields.lines.filter(row => !row.crusherRole).map((row, index) => {
+      {vehicles.map((row, index) => {
         const hasVehicle = row.assetId !== null || row.vehicleTypeId !== "" || row.manualMode;
         const legacy = !hasVehicle && row.id !== null && Boolean(row.purpose);
+        const savedName = report?.lines.find(l => l.id === row.id)?.vehicle;
+        const typeName = vehicleTypes.find(t => String(t.id) === row.vehicleTypeId)?.label;
+        const name = row.manualMode ? row.manualVehicleName.trim() || "Manual vehicle" : savedName || typeName || row.purpose || "Saved vehicle";
+        const label = machines.find(m => m.id === row.assetId)?.label
+          ?? (hasVehicle || legacy ? [name, row.registration].filter(Boolean).join(" — ") : "Select vehicle");
+        const key = entryKey(row);
+        const expanded = activeEntry === key;
         const previous = lastClose[meterKeyForLine(toLine(row))];
         const meter = meterRun({ startMeter: num(row.startMeter), closeMeter: num(row.closeMeter), run: num(row.run) });
         const needsTyped = row.startMeter === "" || row.closeMeter === "";
@@ -269,8 +362,9 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
           </label>
         );
         return (
-          <fieldset key={row.key} className="vehicles__row">
+          <fieldset key={row.key} className="vehicles__row" id={entryId(key)} data-entry-key={key} data-collapsed={!expanded}>
             <legend className="sr-only">Vehicle {index + 1}</legend>
+            <EntrySummary label={`${index + 1}. ${label}`} category={row.vehicleCategory} litres={row.litres} expanded={expanded} onToggle={() => toggleEntry(key)} />
             <strong className="vehicles__no"><span className="vehicles__no-label">Vehicle </span>{index + 1}</strong>
             <div className="vehicles__vehicle">
               <select
@@ -334,7 +428,7 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
                 onClick={() => setExtra(extra.includes(row.key) ? extra.filter((k) => k !== row.key) : [...extra, row.key])}>
                 More
               </button>
-              <button type="button" className="link link--danger" aria-label={`Remove vehicle ${index + 1}`} onClick={() => change({ ...fields, lines: fields.lines.filter((l) => l.key !== row.key) })}>
+              <button type="button" className="link link--danger" aria-label={`Remove vehicle ${index + 1}`} onClick={() => removeEntry(key)}>
                 Remove
               </button>
             </div>
@@ -357,9 +451,10 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
         </div>
       )}
       {groups.map((group, index) => (
-        <fieldset className="card crusher-group" key={group.groupToken}>
+        <fieldset className="card crusher-group" key={group.groupToken} id={entryId(entryKey(group))} data-entry-key={entryKey(group)} data-collapsed={activeEntry !== entryKey(group)}>
           <legend className="sr-only">Crusher group {index + 1}</legend>
-          <div className="crusher-group__heading"><h3>Crusher group {index + 1}</h3><button type="button" className="link link--danger" onClick={() => change({ ...fields, lines: fields.lines.filter(row => row.groupToken !== group.groupToken) })}>Remove group</button></div>
+          <EntrySummary label={group.crusherGroup.trim() || `Crusher group ${index + 1}`} category={group.vehicleCategory} litres={group.litres} shared expanded={activeEntry === entryKey(group)} onToggle={() => toggleEntry(entryKey(group))} />
+          <div className="crusher-group__heading"><h3>Crusher group {index + 1}</h3><button type="button" className="link link--danger" onClick={() => removeEntry(entryKey(group))}>Remove group</button></div>
           <div className="crusher-group__fields">
             {input("Crusher group name", group.crusherGroup, v => setGroup(group.groupToken, { crusherGroup: v }), { ...words, maxLength: 80, required: true, placeholder: "e.g. Mobile Crusher (Raja Ghosh)" })}
             {input("Shared HSD (L)", group.litres, v => setRow(group.key, { litres: v }), { required: true })}
@@ -386,7 +481,7 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
       ))}
       {duplicate && <p className="form__error" role="alert">{duplicateVehicleMessage}</p>}
       <div className="crusher-group__buttons">
-        <button type="button" className="button button--quiet vehicles__add" onClick={() => change({ ...fields, lines: [...fields.lines, emptyRow()] })}>+ Add vehicle</button>
+        <button type="button" className="button button--quiet vehicles__add" onClick={addVehicle}>+ Add vehicle</button>
         <button type="button" className="button button--quiet vehicles__add" onClick={addGroup}>+ Add crusher group</button>
       </div>
       {notListed.length > 0 && (
