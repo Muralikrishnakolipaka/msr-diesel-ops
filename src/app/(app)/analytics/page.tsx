@@ -54,7 +54,8 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
         ? <ul className="todo" aria-label="Waiting for you">{todo.map((t) => <li key={t.many}><Link href={t.href}><b>{t.count}</b> {t.count === 1 ? t.one : t.many}</Link></li>)}</ul>
         : <p className="hint">Nothing is waiting for you.</p>)}
       {moneyFirst && payments}
-      {overview ? <DieselBoard data={overview} chosen={chosen}>{vehicles}</DieselBoard> : vehicles}
+      {vehicles}
+      {overview && <DieselBoard data={overview} chosen={chosen} />}
       {!diesel && may("dashboard.view") && <Boards scope={scope} chosen={{ ...chosen.range }} />}
       {!moneyFirst && payments}
     </>

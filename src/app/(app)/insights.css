@@ -158,6 +158,8 @@ a.tile:hover { transform: translateY(-2px); }
 .datatable th[aria-sort] button { color: var(--text); }
 .datatable td { white-space: nowrap; }
 .datatable td a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.page .datatable .table .datatable__group th { padding: 10px 12px; border-radius: 9px; background: var(--well); color: var(--text); font-size: 14px; font-weight: 700; letter-spacing: normal; text-transform: none; white-space: normal; }
+.datatable__group th span { margin-left: 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .datatable tbody tr:hover { background: color-mix(in srgb, var(--iris) 7%, transparent); }
 .table .num { text-align: right; }
 .datatable__pages { display: flex; align-items: center; justify-content: center; gap: 16px; }
@@ -173,6 +175,9 @@ a.tile:hover { transform: translateY(-2px); }
   .datatable .table, .datatable tbody { display: block; width: 100%; }
   .datatable tbody tr { display: flex; flex-wrap: wrap; gap: 1px 14px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
   .datatable tbody tr:last-child { border-bottom: 0; }
+  .datatable tbody + tbody { margin-top: 12px; }
+  .datatable tbody tr.datatable__group { display: block; padding: 0; border: 0; }
+  .page .datatable .table .datatable__group th { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .page .datatable .table td { display: inline-flex; gap: 5px; max-width: 100%; padding: 0; border: 0; font-size: 12.5px; text-align: left; white-space: normal; }
   .datatable .table td::before { flex: none; color: var(--muted); content: attr(data-label); }
   .page .datatable .table td:first-child { flex: 1 0 100%; font-size: 14px; font-weight: 650; }
@@ -259,7 +264,46 @@ i.paydays__returned { background: var(--bad); }
 .cockpit__grid > .cockpit__two { grid-column: span 2; }
 .cockpit__grid > .chartcard--wide { grid-column: 1 / -1; }
 
-/* Vehicles and machinery by category: every count is a link to its vehicles. */
+/* Fleet overview: one responsive KPI card per category, with direct drill-downs. */
+.fleet__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.fleet__card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 15px; border: 1px solid var(--rim); border-radius: 20px; background: var(--glass); box-shadow: var(--shadow); }
+.fleet__card--all { border-color: transparent; background: var(--ink); color: var(--on-ink); }
+.fleet__card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.page .fleet__card-head h3 { display: flex; flex: 1 1 90px; align-items: center; gap: 7px; min-width: 0; margin: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.fleet__card--all .chart-icon { background: color-mix(in srgb, currentColor 15%, transparent); color: inherit; }
+.fleet__total { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-height: 44px; text-align: right; }
+.fleet__total strong { font-size: 28px; line-height: 1; font-weight: 750; letter-spacing: -0.03em; }
+.fleet__total span, .fleet__unset { font-size: 12px; color: var(--muted); }
+.fleet__card--all :is(.fleet__total span, .fleet__unset) { color: inherit; opacity: 0.86; }
+.fleet__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.fleet__metric { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 54px; gap: 3px; padding: 6px 2px; border-radius: 12px; background: var(--well); color: var(--text); line-height: 1.2; text-align: center; }
+.fleet__metric strong { font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.fleet__metric span { font-size: 12px; font-weight: 650; }
+.fleet__metric--working { background: color-mix(in srgb, var(--good) 17%, var(--raised)); }
+.fleet__metric--breakdown { background: color-mix(in srgb, var(--bad) 17%, var(--raised)); }
+.fleet__metric--idle { background: color-mix(in srgb, var(--warn) 17%, var(--raised)); }
+.fleet__card--all .fleet__metric { color: var(--text); }
+.fleet__metric:hover { outline: 2px solid currentColor; outline-offset: -2px; }
+.fleet__total:hover, .fleet__unset:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fleet__unset { display: flex; align-items: center; align-self: flex-start; min-height: 40px; margin-bottom: -5px; text-decoration: underline; text-underline-offset: 3px; }
+.fleet__compliance > summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 16px; font-weight: 700; cursor: pointer; list-style: none; }
+.fleet__compliance > summary::-webkit-details-marker { display: none; }
+.fleet__compliance > summary::after { width: 8px; height: 8px; margin-left: auto; margin-right: 4px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; content: ""; transform: rotate(45deg); }
+.fleet__compliance[open] > summary::after { transform: rotate(225deg); }
+.fleet__compliance[open] > summary { margin-bottom: 8px; }
+.fleet__head > a { margin-left: auto; min-height: 40px; }
+.fleet__compliance .count { min-height: 40px; min-width: 40px; }
+.fleet__compliance .fleet__key { margin-bottom: 8px; }
+@media (max-width: 600px) {
+  .fleet__cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .fleet__card { gap: 8px; padding: 12px; border-radius: 18px; }
+  .fleet__card-head h3 .chart-icon { width: 28px; height: 28px; }
+  .fleet__total strong { font-size: 25px; }
+  .fleet__metric { min-height: 48px; }
+  .fleet__metric strong { font-size: 20px; }
+}
+
+/* Document status counts, grouped by category. */
 .fleet { display: grid; gap: 8px; min-width: 0; }
 .fleet__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .page .fleet__head h2 { margin: 0; }
@@ -278,7 +322,7 @@ i.paydays__returned { background: var(--bad); }
 .fleet__folds summary b { font-size: 14px; }
 .fleet__folds summary span { margin-left: auto; color: var(--muted); }
 .fleet__folds summary::after { width: 7px; height: 7px; margin: -4px 4px 0 2px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; content: ""; transform: rotate(45deg); }
-.fleet__folds [open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.fleet__folds details[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .fleet__folds em { color: var(--bad); font-style: normal; font-weight: 650; }
 .fleet__folds dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; }
 .fleet__folds dt { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; }

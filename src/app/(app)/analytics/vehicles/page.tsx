@@ -25,6 +25,8 @@ export default async function Vehicles({ searchParams }: PageProps<"/analytics/v
   const sites = await listSites(db(), scope);
   const { data: machines, problem } = await refusable(() => fleetRegister(db(), scope, siteId));
   const found = machinesBehind(machines ?? [], filter);
+  const bySite = filter.state === "breakdown" || filter.state === "idle";
+  const heading = bySite ? `${filter.type ?? "All vehicles"} · ${STATES[filter.state as "breakdown" | "idle"]}` : "Vehicles and machinery";
   const values = { site: siteId ? String(siteId) : "", type: filter.type ?? "", state: filter.state ?? "", doc: filter.doc ?? "", paper: filter.paper ?? "" };
   const choice = (name: keyof typeof values, all: string, options: [string, string][]) => (
     <select name={name} aria-label={all} defaultValue={values[name]}><option value="">{all}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
@@ -32,7 +34,7 @@ export default async function Vehicles({ searchParams }: PageProps<"/analytics/v
   const paper = (m: (typeof found)[number], key: DocumentKey) => (key === "taxOn" && m.taxLifetime ? "Lifetime" : m[key]);
   return (
     <>
-      <AnalyticsHead scope={scope} here="/analytics" title="Vehicles and machinery" />
+      <AnalyticsHead scope={scope} here="/analytics" title={heading} />
       <AutoForm action="/analytics/vehicles" className="pfilters pfilters--row" label="Narrow the vehicles" values={values}>
         {sites.length > 1 && choice("site", "All sites", sites.map((s) => [String(s.id), s.name]))}
         {choice("type", "All categories", countBy(machines ?? [], (m) => label(m.type)).map((t) => [t.label, t.label]))}
@@ -42,9 +44,9 @@ export default async function Vehicles({ searchParams }: PageProps<"/analytics/v
         <Link href="/analytics/vehicles">Clear</Link>
       </AutoForm>
       {problem && <p role="alert">{problem}</p>}
-      {machines && <DataTable noun="vehicle"
+      {machines && <DataTable key={JSON.stringify(values)} noun="vehicle"
         columns={[{ label: "Number" }, { label: "Category" }, { label: "Site" }, { label: "Make and model" }, { label: "Now" }, { label: "Last entry" }, ...DOCUMENT_KEYS.map((key) => ({ label: PAPER_NAMES[key] }))]}
-        rows={found.map((m) => ({ id: String(m.id), href: `/assets/${m.id}`, cells: [m.registration || m.chassis || "No number", label(m.type), m.site || "No site", [m.make, m.model].filter(Boolean).join(" "), STATES[m.state], m.lastEntry, ...DOCUMENT_KEYS.map((key) => { const date = paper(m, key); return date && m.papers[key] === "expired" ? `${date} expired` : date && m.papers[key] === "due" ? `${date} due` : date; })] }))} />}
+        rows={found.map((m) => ({ id: String(m.id), href: `/assets/${m.id}`, group: bySite ? { id: m.siteId === null ? "unassigned" : String(m.siteId), label: m.site || "No site" } : undefined, cells: [m.registration || m.chassis || "No number", label(m.type), m.site || "No site", [m.make, m.model].filter(Boolean).join(" "), STATES[m.state], m.lastEntry, ...DOCUMENT_KEYS.map((key) => { const date = paper(m, key); return date && m.papers[key] === "expired" ? `${date} expired` : date && m.papers[key] === "due" ? `${date} due` : date; })] }))} />}
     </>
   );
 }

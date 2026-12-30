@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { readable } from "./figure";
 import { useMemo, useState } from "react";
+import { tableGroups } from "./table-groups";
 
 export interface Column {
   label: string;
@@ -16,6 +17,8 @@ export interface TableRow {
   id: string;
   cells: (string | number | null)[];
   href?: string;
+  /** Optional site group; sorting, search and pagination still apply to the rows. */
+  group?: { id: string; label: string };
 }
 
 interface Props {
@@ -60,8 +63,12 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
     });
   }, [rows, search, sort, chosen]);
 
-  const pages = Math.max(1, Math.ceil(found.length / pageSize));
+  const grouped = useMemo(() => tableGroups(found), [found]);
+  const ordered = grouped.flatMap((g) => g.rows);
+  const pages = Math.max(1, Math.ceil(ordered.length / pageSize));
   const at = Math.min(page, pages - 1);
+  const visible = tableGroups(ordered.slice(at * pageSize, (at + 1) * pageSize));
+  const totals = new Map(grouped.map((g) => [g.id, g.rows.length]));
 
   return (
     <div className={bare ? "datatable" : "card datatable"}>
@@ -95,8 +102,10 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
               ))}
             </tr>
           </thead>
-          <tbody>
-            {found.slice(at * pageSize, (at + 1) * pageSize).map((row) => (
+          {visible.map((group) => (
+          <tbody key={group.id}>
+            {group.label && <tr className="datatable__group"><th scope="rowgroup" colSpan={columns.length}>{group.label}<span>{totals.get(group.id)} {noun}{totals.get(group.id) === 1 ? "" : "s"}</span></th></tr>}
+            {group.rows.map((row) => (
               <tr key={row.id}>
                 {row.cells.map((cell, i) => (
                   <td key={columns[i].label} data-tip={String(cell ?? "").length > 28 ? String(cell) : undefined} data-label={columns[i].label} className={[columns[i].numeric && "num", (cell === null || cell === "") && "is-blank"].filter(Boolean).join(" ") || undefined}>
@@ -106,6 +115,7 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
               </tr>
             ))}
           </tbody>
+          ))}
         </table>
       </div>
       {pages > 1 && (
