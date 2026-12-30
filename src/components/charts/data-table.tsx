@@ -24,18 +24,28 @@ interface Props {
   noun: string;
   sort?: { column: number; down?: boolean };
   pageSize?: number;
+  /** Without its own card, for a table already inside one. */
+  bare?: boolean;
 }
 
 const show = (value: string | number | null, plain?: boolean) => (value === null || value === "" ? "—" : typeof value === "number" && !plain ? value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : value);
 
-export function DataTable({ columns, rows, noun, sort: first, pageSize = 25 }: Props) {
+export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bare }: Props) {
   const [sort, setSort] = useState(first ?? null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [chosen, setChosen] = useState<Record<number, string>>({});
+  // A column of repeating words (site, type, status) gets its own filter.
+  const filters = useMemo(() => columns.flatMap((column, i) => {
+    if (column.numeric) return [];
+    const values = [...new Set(rows.map((r) => String(r.cells[i] ?? "")).filter(Boolean))];
+    return values.length > 1 && values.length <= 30 && values.length < rows.length ? [{ i, label: column.label, values: values.sort((a, b) => a.localeCompare(b, "en-IN", { numeric: true })) }] : [];
+  }), [columns, rows]);
 
   const found = useMemo(() => {
     const wanted = search.trim().toLowerCase();
-    const list = wanted ? rows.filter((r) => r.cells.some((c) => String(c ?? "").toLowerCase().includes(wanted))) : [...rows];
+    const list = rows.filter((r) => (!wanted || r.cells.some((c) => String(c ?? "").toLowerCase().includes(wanted)))
+      && Object.entries(chosen).every(([i, value]) => !value || String(r.cells[Number(i)] ?? "") === value));
     if (!sort) return list;
     const way = sort.down ? -1 : 1;
     return list.sort((a, b) => {
@@ -46,15 +56,21 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25 }: P
       if (blank) return blank;
       return way * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en-IN", { numeric: true }));
     });
-  }, [rows, search, sort]);
+  }, [rows, search, sort, chosen]);
 
   const pages = Math.max(1, Math.ceil(found.length / pageSize));
   const at = Math.min(page, pages - 1);
 
   return (
-    <div className="card datatable">
+    <div className={bare ? "datatable" : "card datatable"}>
       <div className="datatable__tools">
         <input type="search" value={search} placeholder="Search this table" aria-label="Search this table" onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+        {filters.map((f) => (
+          <select key={f.label} aria-label={`Filter by ${f.label}`} value={chosen[f.i] ?? ""} onChange={(e) => { setChosen({ ...chosen, [f.i]: e.target.value }); setPage(0); }}>
+            <option value="">{f.label}: all</option>
+            {f.values.map((v) => <option key={v}>{v}</option>)}
+          </select>
+        ))}
         <p className="hint" role="status">{found.length} {noun}{found.length === 1 ? "" : "s"}{found.length !== rows.length && ` of ${rows.length}`}</p>
       </div>
       <div className="scroll">
@@ -74,7 +90,7 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25 }: P
             {found.slice(at * pageSize, (at + 1) * pageSize).map((row) => (
               <tr key={row.id}>
                 {row.cells.map((cell, i) => (
-                  <td key={columns[i].label} data-label={columns[i].label} className={columns[i].numeric ? "num" : undefined}>
+                  <td key={columns[i].label} data-tip={String(cell ?? "").length > 28 ? String(cell) : undefined} data-label={columns[i].label} className={columns[i].numeric ? "num" : undefined}>
                     {i === 0 && row.href ? <Link href={row.href}>{show(cell, columns[i].plain)}</Link> : show(cell, columns[i].plain)}
                   </td>
                 ))}

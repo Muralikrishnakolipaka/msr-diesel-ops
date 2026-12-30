@@ -1,3 +1,4 @@
+import { DataTable } from "@/components/charts/data-table";
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/app/action-form";
 import { KIND_NAMES, listDestinations } from "@/features/backup/application/destinations";
@@ -38,23 +39,21 @@ export default async function Backups({ searchParams }: PageProps<"/backups">) {
 
       <h2>History</h2>
       {runs.length === 0 ? <p>No backups yet.</p> : (
-        <div className="scroll card">
-          <table className="table">
-            <thead><tr><th>Asked</th><th>By</th><th>Result</th><th>Size</th><th>Took</th><th>Sent to</th></tr></thead>
-            <tbody>
-              {runs.map((r) => (
-                <tr key={r.id}>
-                  <th scope="row">{when.format(r.queuedAt)}</th>
-                  <td>{r.requestedBy}</td>
-                  <td>{STATUS[r.status]}{r.error && <span className="hint"> · {r.error}</span>}</td>
-                  <td>{r.bytes ? size(r.bytes) : "—"}</td>
-                  <td>{r.startedAt && r.finishedAt ? seconds(r.startedAt, r.finishedAt) : "—"}</td>
-                  <td>{r.uploads.map((u) => `${KIND_NAMES[u.destination]}${u.status === "failed" ? " (failed)" : u.removedAt ? " (since removed)" : ""}`).join(", ") || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          noun="backup"
+          columns={["Asked", "By", "Result", "Size", "Took", "Sent to"].map((label) => ({ label, plain: true }))}
+          rows={runs.map((r) => ({
+            id: String(r.id),
+            cells: [
+              when.format(r.queuedAt),
+              r.requestedBy,
+              `${STATUS[r.status]}${r.error ? ` · ${r.error}` : ""}`,
+              r.bytes ? size(r.bytes) : "—",
+              r.startedAt && r.finishedAt ? seconds(r.startedAt, r.finishedAt) : "—",
+              r.uploads.map((u) => `${KIND_NAMES[u.destination]}${u.status === "failed" ? " (failed)" : u.removedAt ? " (since removed)" : ""}`).join(", ") || "—",
+            ],
+          }))}
+        />
       )}
 
       {mayManage && (

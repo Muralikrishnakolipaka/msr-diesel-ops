@@ -143,7 +143,8 @@ a.tile:hover { transform: translateY(-2px); }
 .paydays { display: grid; gap: 10px; min-width: 0; }
 .paydays p { margin: 0; }
 .paydays__legend { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
-.paydays__legend li { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; }
+.paydays__legend button { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 2px 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.paydays__legend button[aria-pressed="false"] { opacity: 0.4; }
 .paydays__legend i { width: 11px; height: 11px; border-radius: 50%; }
 .paydays__legend strong { grid-column: 1 / -1; color: var(--text); font-size: 26px; line-height: 1.1; }
 i.paydays__approved { background: var(--iris); }
@@ -159,3 +160,10 @@ i.paydays__returned { background: var(--bad); }
 .paydays__bars button[aria-pressed="true"] { background: var(--well); }
 .paydays__ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
 .payboard__ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+
+/* One tooltip for every chart mark, and the sort and search controls above a chart. */
+.charttip { position: fixed; z-index: 60; max-width: 220px; padding: 9px 14px; border-radius: 14px; background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow-pop); font-size: 13px; line-height: 1.45; white-space: pre-line; pointer-events: none; transform: translate(-50%, -100%); }
+.charttip--below { transform: translateX(-50%); }
+.charttools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.charttools input, .charttools select, .datatable__tools select { min-height: 44px; min-width: 0; padding: 0 12px; font-size: 16px; }
+.charttools input { flex: 1 1 140px; }

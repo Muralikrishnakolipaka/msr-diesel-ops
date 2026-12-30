@@ -1,5 +1,5 @@
 /** Payment figures for the analytics page. Money is added in paise, never as a floating number. */
-import { toPaise, type PaymentStatus } from "./payment";
+import { isBusinessDate, toPaise, type PaymentStatus } from "./payment";
 
 export interface InsightRow {
   date: string;
@@ -12,6 +12,7 @@ export interface InsightRow {
 }
 
 export const PERIOD = 30;
+const LONGEST = 92;
 export const SPARK = 14;
 const ZERO = BigInt(0);
 const DAY_MS = 86_400_000;
@@ -31,11 +32,19 @@ function ranked(rows: InsightRow[], key: (row: InsightRow) => string) {
     .map(([name, value]) => ({ name, value: rupee(value), share: all ? Math.round((rupee(value) / all) * 100) : 0 }));
 }
 
-/** `rows` are submitted payments: those dated in the last 60 days, and any still open. */
-export function paymentInsights(rows: InsightRow[], today: string) {
-  const dates = Array.from({ length: PERIOD }, (_, i) => shift(today, i - PERIOD + 1));
-  const between = (from: number, to: number) => rows.filter((r) => r.date >= shift(today, from) && r.date <= shift(today, to));
-  const period = between(-PERIOD + 1, 0);
+/** The days the page covers: the dates chosen, or the last 30, and never more than 92. */
+export function paymentPeriod(today: string, from?: string, to?: string) {
+  const end = to && isBusinessDate(to) ? to : today;
+  let start = from && isBusinessDate(from) && from <= end ? from : shift(end, 1 - PERIOD);
+  if (start < shift(end, 1 - LONGEST)) start = shift(end, 1 - LONGEST);
+  return { from: start, to: end, days: Math.round((Date.parse(end) - Date.parse(start)) / DAY_MS) + 1 };
+}
+
+/** `rows` are submitted payments: those dated in the period (or the fortnight ending it), and any still open. */
+export function paymentInsights(rows: InsightRow[], today: string, chosen = paymentPeriod(today)) {
+  const dates = Array.from({ length: chosen.days }, (_, i) => shift(chosen.from, i));
+  const between = (from: number, to: number) => rows.filter((r) => r.date >= shift(chosen.to, from) && r.date <= shift(chosen.to, to));
+  const period = between(1 - chosen.days, 0);
   const week = between(-6, 0);
   const priorWeek = between(-13, -7);
   const approved = (list: InsightRow[]) => list.filter((r) => r.status === "approved");

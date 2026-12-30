@@ -1,5 +1,6 @@
 "use client";
 
+import { DataTable } from "@/components/charts/data-table";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { FileField } from "@/components/app/file-field";
@@ -141,25 +142,16 @@ export function ImportForm({ addSites }: { addSites: boolean }) {
 
           {committed && <p><Link href="/assets">Open the register</Link></p>}
 
-          <div className="scroll">
-            <table className="table">
-              <thead>
-                <tr><th>Row</th><th>Machine</th><th>Site</th><th>Result</th></tr>
-              </thead>
-              <tbody>
-                {summary.rows.map((r) => (
-                  <tr key={r.row}>
-                    <td>{r.row}</td>
-                    <td>{r.machine}</td>
-                    <td>{r.site}</td>
-                    <td className={r.result === "left out" ? "form__error" : undefined}>
-                      {[r.result === "add" ? (committed ? "Imported" : "Will be added") : r.result === "left out" ? "Left out" : "Already there", ...r.problems].join(". ")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            bare
+            noun="row"
+            pageSize={100}
+            columns={[{ label: "Row", numeric: true, plain: true }, { label: "Machine" }, { label: "Site" }, { label: "Result" }]}
+            rows={summary.rows.map((r) => ({
+              id: String(r.row),
+              cells: [r.row, r.machine, r.site, [r.result === "add" ? (committed ? "Imported" : "Will be added") : r.result === "left out" ? "Left out" : "Already there", ...r.problems].join(". ")],
+            }))}
+          />
         </section>
       )}
     </>

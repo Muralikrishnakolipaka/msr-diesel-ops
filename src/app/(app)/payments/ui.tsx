@@ -8,13 +8,14 @@ import { money, STATUS_LABEL, type PaymentStatus } from "@/features/payments/dom
 export const paymentCode=(id:string)=>"PAY-"+id.slice(0,8).toUpperCase();
 export const localTime=(value:string|null)=>value?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}).format(new Date(value)):"—";
 export function Status({status}:{status:PaymentStatus}){return <span className={`pay-status pay-status--${status}`}>{STATUS_LABEL[status]}</span>}
-type Filters={q:string;site:number;status:string;from:string;to:string;page:number};
+type Filters={q:string;site:number;status:string;from:string;to:string;sort?:string;page:number};
 type List={rows:PaymentView[];count:number;pageSize:number;filters:Filters;summary:{status:PaymentStatus;count:number;amount:string}[]};
 export function queryString(tab:string,filters:Partial<Filters>={}){
   const q=new URLSearchParams({tab});
   for(const [k,v] of Object.entries(filters))if(v!==undefined&&v!==null)q.set(k,String(v));
   return q.toString();
 }
+const SORTS=[["date","Date"],["supplier","Supplier"],["amount","Amount"],["site","Site"],["status","Status"]] as const;
 export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:number;name:string}[];queue:boolean;canExport:boolean}){
   const tab=queue?"director":"history",f=list.filters,pageCount=Math.max(1,Math.ceil(list.count/list.pageSize));
   // Drafts are still available in History and Payment Entry, not the Director queue.
@@ -40,8 +41,16 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
         <label>Site<select name="site" defaultValue={String(f.site)}><option value="0">All sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>Status<select name="status" defaultValue={f.status}><option value="">{queue?"Pending & Hold":"All statuses"}</option>{(queue?(["pending","held"] as const):Object.keys(STATUS_LABEL) as PaymentStatus[]).map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>
         <label>From<input type="date" name="from" defaultValue={f.from}/></label><label>To<input type="date" name="to" defaultValue={f.to}/></label>
+        <label>Sort by<select name="sort" defaultValue={f.sort??""}><option value="">{queue?"Oldest first":"Newest first"}</option>{SORTS.flatMap(([key,label])=>[["asc",key==="date"?"oldest first":key==="amount"?"low to high":"A to Z"],["desc",key==="date"?"newest first":key==="amount"?"high to low":"Z to A"]].map(([way,words])=><option key={key+way} value={`${key}_${way}`}>{label}, {words}</option>))}</select></label>
         <div className="pay-filter-buttons"><button className="button button--quiet">Apply</button><Link className="link" href={`/payments?tab=${tab}&from=&to=`}>Clear</Link></div>
       </form>;
+  const column:Record<string,string>={"Payment / Date":"date",Supplier:"supplier","Amount (₹)":"amount",Site:"site",Status:"status"};
+  const heading=(h:string)=>{
+    const key=column[h];
+    if(!key)return <th key={h}>{h}</th>;
+    const up=f.sort===`${key}_asc`,down=f.sort===`${key}_desc`;
+    return <th key={h} aria-sort={up?"ascending":down?"descending":undefined}><Link className="pay-sort" href={`/payments?${queryString(tab,{...f,sort:`${key}_${up?"desc":"asc"}`,page:1})}`}>{h}<span aria-hidden="true">{up?"↑":down?"↓":"↕"}</span></Link></th>;
+  };
   return <>
     <div className={`pay-summary${queue?" pay-summary--director":""}`}>{summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card pay-summary-card--${s.status}${f.status===s.status?" pay-selected":""}`}>{queue?<span className="pay-summary-top"><Status status={s.status}/><strong>{s.count}</strong></span>:<><Status status={s.status}/><strong>{s.count}</strong></>}<span>{money(s.amount)}</span></Link>)}</div>
     <section className={`card pay-panel${queue?" pay-director-panel":""}`}>
@@ -50,7 +59,7 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
       {queue?<DirectorFilters key={queryString(tab,{...f,page:undefined})} context={filterContext}>{filterForm}</DirectorFilters>:filterForm}
       {list.rows.length===0?<p className="pay-empty hint">No payments match these filters.</p>:<>
       <div className="pay-table-scroll" role="region" aria-label="Payment records" tabIndex={0}><table className={`table pay-history-table${queue?" pay-queue-table":""}`}>
-        <thead><tr>{[queue?"S.No.":"Payment / Date","Supplier","Amount (₹)","Site","Purpose / Reference","Invoice","Status","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{[queue?"S.No.":"Payment / Date","Supplier","Amount (₹)","Site","Purpose / Reference","Invoice","Status","Action"].map(heading)}</tr></thead>
         <tbody>{list.rows.map((p,index)=><tr key={p.id}><td>{queue?<strong className="pay-queue-number">{serial(index)}</strong>:<><strong>{paymentCode(p.id)}</strong><small>{p.date}</small></>}</td><td><strong>{supplier(p)}</strong>{!queue&&<small>{p.creator}</small>}</td><td className="pay-money">{money(p.amount||null)}</td><td>{p.site||"—"}</td><td>{p.purpose||"—"}<small>{p.reference||"—"}</small></td><td>{inv(p)}</td><td><Status status={p.status}/></td><td>{rowAction(p)}</td></tr>)}</tbody>
       </table></div>
       <div className="pay-cards">{list.rows.map((p,index)=><article key={p.id} className="pay-payment-card"><div className="pay-card-head"><div>{queue?<div className="pay-card-supplier"><span className="pay-queue-number" aria-label={`Payment number ${serial(index)}`}>{serial(index)}.</span><strong>{supplier(p)}</strong></div>:<><strong>{supplier(p)}</strong><small>{paymentCode(p.id)} · {p.date}</small></>}</div><div><strong className="pay-money">{money(p.amount||null)}</strong><Status status={p.status}/></div></div><dl className="pay-card-data"><div><dt>Site</dt><dd>{p.site||"—"}</dd></div><div><dt>Reference</dt><dd>{p.reference||"—"}</dd></div><div className="pay-wide"><dt>Purpose</dt><dd>{p.purpose||"—"}</dd></div></dl>{p.directorRemarks&&(p.status==="held"||p.status==="clarification")&&<div className="pay-note pay-note--blue"><strong>Director remarks</strong><p>{p.directorRemarks}</p></div>}<div className={`pay-card-actions${queue?" pay-card-actions--queue":""}`}>{inv(p)}{rowAction(p)}</div></article>)}</div></>}

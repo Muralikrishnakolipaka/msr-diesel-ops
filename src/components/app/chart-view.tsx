@@ -1,5 +1,6 @@
 /** Draws a saved chart's points with the shared chart components. */
 import { AreaLine, ChartCard, Columns, Donut, RankBars } from "@/components/charts/charts";
+import { DataTable } from "@/components/charts/data-table";
 import { figure } from "@/components/charts/figure";
 import { Tile } from "@/components/charts/tile";
 import { type ChartDefinition, type Point, SOURCES, TIME_GROUPS, topWithOther } from "@/features/analytics/domain/chart";
@@ -17,7 +18,7 @@ export function ChartView({ name, definition, points, before }: { name: string; 
         : definition.shape === "line" ? <AreaLine data={points} label={name} />
         : definition.shape === "donut" ? <Donut data={points} />
         : definition.shape === "bar" ? (timed ? <Columns data={points.slice(-31)} /> : <RankBars data={points.slice(0, 50)} share={definition.op !== "avg"} />)
-        : <table className="table"><tbody>{(timed ? points : topWithOther(points, 50)).map((p) => <tr key={p.label}><th scope="row">{p.label}</th><td>{figure(p.value)}</td></tr>)}</tbody></table>}
+        : <DataTable bare noun="row" columns={[{ label: "Name", plain: true }, { label: "Value", numeric: true }]} rows={(timed ? points : topWithOther(points, 50)).map((p) => ({ id: p.label, cells: [p.label, p.value] }))} />}
     </ChartCard>
   );
 }

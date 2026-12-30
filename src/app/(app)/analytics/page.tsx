@@ -18,7 +18,7 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
     <>
       <h1>Analytics</h1>
       {diesel ? <FilterBar here="/analytics" sites={sites} siteId={range.siteId} from={chosen.from} to={chosen.to} /> : null}
-      {payments && <PaymentsBoard scope={scope} siteId={range.siteId} />}
+      {payments && <PaymentsBoard scope={scope} siteId={range.siteId} from={chosen.from} to={chosen.to} />}
       {diesel && (
         <>
           <h2>Diesel and machines</h2>

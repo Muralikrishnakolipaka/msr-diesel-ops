@@ -31,7 +31,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<Reco
       if(editing&&!editing.canEdit)throw new Refused("This payment is read-only or outside your editing access.");
       data={editing};
     }else{
-      const list=await listPayments(db(),scope,{q:one(params.q)??"",site:one(params.site)??0,status:(one(params.status)??"") as "",from:one(params.from)??(tab==="history"?today:""),to:one(params.to)??(tab==="history"?today:""),page:one(params.page)??1},tab==="director");
+      const list=await listPayments(db(),scope,{q:one(params.q)??"",site:one(params.site)??0,status:(one(params.status)??"") as "",sort:(one(params.sort)??"") as "",from:one(params.from)??(tab==="history"?today:""),to:one(params.to)??(tab==="history"?today:""),page:one(params.page)??1},tab==="director");
       data={list};
     }
   }catch(error){

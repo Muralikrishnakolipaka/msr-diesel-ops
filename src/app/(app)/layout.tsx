@@ -1,3 +1,4 @@
+import { ChartTip } from "@/components/charts/chart-tip";
 import Image from "next/image";
 import Link from "next/link";
 import { backupWarning } from "@/features/backup/application/runs";
@@ -45,7 +46,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
           <span className="app-brand__copy"><strong>{companyName}</strong><small>Assert Management Group</small></span>
         </Link>
-        <AppNavigation links={links} />
+        <ChartTip />
+      <AppNavigation links={links} />
         <div className="app-header__right">
           <ThemeToggle />
           <details className="profile-menu" data-menu>

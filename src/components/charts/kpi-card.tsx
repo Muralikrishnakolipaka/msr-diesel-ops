@@ -3,13 +3,15 @@ interface Props {
   label: string;
   value: string;
   spark: number[];
+  /** One line per bar, for its tooltip. */
+  tips?: string[];
   tone: "ink" | "good" | "warn" | "plain";
   change?: { amount: number; unit: string; goodWhenUp: boolean } | null;
   badge?: string;
   note: string;
 }
 
-export function KpiCard({ label, value, spark, tone, change, badge, note }: Props) {
+export function KpiCard({ label, value, spark, tips, tone, change, badge, note }: Props) {
   const top = Math.max(...spark, 0);
   const up = (change?.amount ?? 0) > 0;
   return (
@@ -19,7 +21,7 @@ export function KpiCard({ label, value, spark, tone, change, badge, note }: Prop
         <p className="kpi__value">{value}</p>
         {/* Decoration for the figure beside it; the daily chart below carries the numbers. */}
         <span className="kpi__spark" aria-hidden="true">
-          {spark.map((v, i) => <i key={i} style={{ height: `${top ? Math.max(8, (v / top) * 100) : 8}%` }} />)}
+          {spark.map((v, i) => <i key={i} data-tip={tips?.[i]} style={{ height: `${top ? Math.max(8, (v / top) * 100) : 8}%` }} />)}
         </span>
       </div>
       {change && change.amount !== 0 && (

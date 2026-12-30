@@ -11,15 +11,24 @@ const total = (d: PaymentInsights["days"][number]) => d.approved + d.waiting + d
 
 export function DailyPayments({ days }: { days: PaymentInsights["days"] }) {
   const [chosen, setChosen] = useState(() => days.reduce((best, d, i) => (total(d) > 0 ? i : best), days.length - 1));
-  const day = days[chosen];
-  const top = Math.max(...days.map(total), 1);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const shown = PARTS.filter(([key]) => !hidden.includes(key));
+  // Fewer days can arrive when the dates above change.
+  const at = Math.min(chosen, days.length - 1);
+  const day = days[at];
+  const top = Math.max(...days.map((d) => shown.reduce((t, [key]) => t + d[key], 0)), 1);
+  const ends = [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (days.length - 1))))];
   return (
     <section className="card paydays" aria-labelledby="paydays-title">
       <h3 id="paydays-title">Payments per day</h3>
-      <p className="hint">Last 30 days, by where each payment stands</p>
+      <p className="hint">By where each payment stands. Press a name below to hide or show it.</p>
       <ul className="paydays__legend">
         {PARTS.map(([key, label]) => (
-          <li key={key}><i className={`paydays__${key}`} />{label}<strong>{rupeesShort(days.reduce((t, d) => t + d[key], 0))}</strong></li>
+          <li key={key}>
+            <button type="button" aria-pressed={!hidden.includes(key)} onClick={() => setHidden(hidden.includes(key) ? hidden.filter((h) => h !== key) : [...hidden, key])}>
+              <i className={`paydays__${key}`} />{label}<strong>{rupeesShort(days.reduce((t, d) => t + d[key], 0))}</strong>
+            </button>
+          </li>
         ))}
       </ul>
       <p className="paydays__pill" role="status">
@@ -32,14 +41,14 @@ export function DailyPayments({ days }: { days: PaymentInsights["days"] }) {
         <div className="paydays__scale" aria-hidden="true"><span>{rupeesShort(top)}</span><span>{rupeesShort(top / 2)}</span><span>0</span></div>
         <div className="paydays__bars">
           {days.map((d, i) => (
-            <button key={d.date} type="button" aria-pressed={i === chosen} aria-label={`${short(d.date)}: ${exact(total(d))}, ${d.count} payments`}
+            <button key={d.date} type="button" aria-pressed={i === at} aria-label={`${short(d.date)}: ${exact(total(d))}, ${d.count} payments`}
               onClick={() => setChosen(i)} onMouseEnter={() => setChosen(i)} onFocus={() => setChosen(i)}>
-              {PARTS.map(([key]) => d[key] > 0 && <i key={key} className={`paydays__${key}`} style={{ height: `${(d[key] / top) * 100}%` }} />)}
+              {shown.map(([key]) => d[key] > 0 && <i key={key} className={`paydays__${key}`} style={{ height: `${(d[key] / top) * 100}%` }} />)}
             </button>
           ))}
         </div>
       </div>
-      <div className="paydays__ends" aria-hidden="true">{[0, 7, 14, 21, 29].map((i) => <span key={i}>{short(days[i].date)}</span>)}</div>
+      <div className="paydays__ends" aria-hidden="true">{ends.map((i) => <span key={i}>{short(days[i].date)}</span>)}</div>
     </section>
   );
 }

@@ -252,3 +252,6 @@
   .pay-queue-filter-body .pay-filters { grid-template-columns: minmax(0, 1fr); }
   .pay-queue-filter-body .pay-search { grid-column: 1 / -1; }
 }
+
+.pay-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; color: inherit; }
+.pay-money { font-variant-numeric: tabular-nums; }
