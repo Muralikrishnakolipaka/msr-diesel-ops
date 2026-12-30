@@ -5,7 +5,7 @@ import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { loadActor } from "@/features/identity/application/actor";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import type { AccessScope } from "@/features/identity/domain/access";
-import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, paymentRows, readNotifications, saveDrafts, submitPayments } from "./payments";
+import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, paymentRows, readNotifications, removeInvoice, saveDrafts, submitPayments } from "./payments";
 import { validateInvoice } from "@/infrastructure/payment-invoice";
 import type { SaveInput } from "./input";
 
@@ -14,7 +14,7 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
   const db=url?connect(url):null as never,owner=url?connect(process.env.TEST_MIGRATE_DATABASE_URL!):null as never;
   let a:number,b:number,user:AccessScope,director:AccessScope,other:AccessScope,admin:AccessScope;
   const date="2026-12-29";
-  const row=(siteId:number,amount="12.10")=>({id:randomUUID(),version:null,siteId,supplier:"Sample supplier",amount,purpose:"Parts",reference:"TEST"});
+  const row=(siteId:number,amount="12.10")=>({id:randomUUID(),version:null,siteId,subcontract:"MSR" as const,supplier:"Sample supplier",amount,purpose:"Parts",reference:"TEST"});
   const fixture=async(count=1,as=user,paymentDate=date)=>{
     const input:SaveInput={batchId:randomUUID(),date:paymentDate,rows:Array.from({length:count},()=>row(a))};
     const versions=await saveDrafts(db,as,input);
@@ -43,6 +43,20 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     admin=await make("admin","Administrator",a,"+919000000004",true);
   });
   afterAll(async()=>{await db.$disconnect();await owner.$disconnect();});
+  it("filters subcontracts, retains removed invoice history and requires a replacement before submission",async()=>{
+    const {attached}=await fixture();
+    const previous=attached[0],removed=await removeInvoice(db,user,previous);
+    expect(removed.invoice).toBeNull();
+    expect((await getPayment(db,user,previous.id)).invoices).toHaveLength(1);
+    expect((await listPayments(db,user,{subcontract:"MSR"})).count).toBe(1);
+    expect((await listPayments(db,user,{subcontract:"Balaji"})).count).toBe(0);
+    await expect(submitPayments(db,user,{rows:[removed],response:""})).rejects.toThrow("invoice");
+    const invoice=await validateInvoice("replacement.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
+    const replacement=await attachInvoice(db,user,removed,invoice);
+    expect(replacement.invoice?.revision).toBe(2);
+    await submitPayments(db,user,{rows:[replacement],response:""});
+    await expect(removeInvoice(db,user,replacement)).rejects.toThrow("editable");
+  });
   it("saves incomplete drafts, does not expose them to other users, and refuses incomplete submission",async()=>{
     const rows=[{...row(a),supplier:"",amount:"",purpose:""}];
     const saved=await saveDrafts(db,user,{batchId:randomUUID(),date,rows});
@@ -97,7 +111,7 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     await decidePayment(db,director,{id:q.id,version:q.version,decision:"held",remark:"Wait for confirmation"});
     await decidePayment(db,director,{id:r.id,version:r.version,decision:"clarification",remark:"Correct invoice"});
     const x=(await getPayment(db,user,r.id)).payment;
-    const [corrected]=await saveDrafts(db,user,{batchId:x.batchId,date,rows:[{id:x.id,version:x.version,siteId:a,supplier:x.supplier,amount:"13.20",purpose:x.purpose,reference:"Corrected"}]});
+    const [corrected]=await saveDrafts(db,user,{batchId:x.batchId,date,rows:[{id:x.id,version:x.version,siteId:a,subcontract:"MSR" as const,supplier:x.supplier,amount:"13.20",purpose:x.purpose,reference:"Corrected"}]});
     const invoice=await validateInvoice("corrected.pdf",new TextEncoder().encode("%PDF-1.7\n%%EOF"));
     const newer=await attachInvoice(db,user,corrected,invoice);
     await expect(submitPayments(db,user,{rows:[newer],response:""})).rejects.toThrow("response");
@@ -106,7 +120,7 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     expect(result.payment.status).toBe("pending");expect(result.invoices).toHaveLength(2);
     expect(result.events.map(e=>e.action)).toEqual(["draft_created","invoice_attached","submitted","clarification","correction_saved","invoice_attached","resubmitted"]);
     expect((await getPayment(db,user,p.id)).payment.canEdit).toBe(false);
-    await expect(saveDrafts(db,user,{batchId:p.batchId,date,rows:[{id:p.id,version:p.version+1,siteId:a,supplier:"Change",amount:"1",purpose:"Parts",reference:""}]})).rejects.toThrow("editable");
+    await expect(saveDrafts(db,user,{batchId:p.batchId,date,rows:[{id:p.id,version:p.version+1,siteId:a,subcontract:"MSR" as const,supplier:"Change",amount:"1",purpose:"Parts",reference:""}]})).rejects.toThrow("editable");
     await expect(attachInvoice(db,user,{id:p.id,version:p.version+1},invoice)).rejects.toThrow("editable");
     expect((await listPayments(db,director,{},true)).count).toBe(2);
     expect((await notifications(db,user)).unread).toBe(3);

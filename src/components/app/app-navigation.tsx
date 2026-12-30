@@ -7,6 +7,8 @@ import {
   ChartNoAxesCombined,
   ClipboardCheck,
   ClipboardList,
+  PackageSearch,
+  Wrench,
   Fuel,
   Truck,
   Files,
@@ -29,16 +31,18 @@ import { useEffect } from "react";
 export type AppLink = {
   href: string;
   label: string;
-  icon: "home" | "payments" | "dpr" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings" | "guide";
+  icon: "home" | "payments" | "dpr" | "indents" | "service" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings" | "guide";
 };
 
-const mainHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/check", "/ledger", "/assets"]);
+const mainHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/indents", "/service", "/check", "/ledger", "/assets"]);
 const mobileHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/check", "/assets"]);
 
 const iconMap = {
   home: House,
   payments: IndianRupee,
   dpr: ClipboardList,
+  indents: PackageSearch,
+  service: Wrench,
   analytics: ChartNoAxesCombined,
   check: ClipboardCheck,
   ledger: Fuel,

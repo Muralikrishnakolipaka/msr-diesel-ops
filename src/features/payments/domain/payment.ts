@@ -39,10 +39,13 @@ export function decisionError(status: PaymentStatus, decision: Decision, remark:
   if (decision !== "approved" && !remark.trim()) return "Enter Director remarks for Hold or Clarification.";
   return null;
 }
-export function submissionError(row: { supplier: string; amount: string | null; siteId: number | null; purpose: string; invoice: boolean }): string | null {
+export const SUBCONTRACTS = ["MSR", "SMR", "Balaji", "Rockteck"] as const;
+export type Subcontract = typeof SUBCONTRACTS[number];
+export function submissionError(row: { supplier: string; amount: string | null; siteId: number | null; subcontract: Subcontract | null; purpose: string; invoice: boolean }): string | null {
   if (!row.supplier.trim()) return "Enter the supplier.";
   if (!row.amount || (toPaise(row.amount) ?? BigInt(0)) <= BigInt(0)) return "Enter an amount greater than zero (up to two decimal places).";
   if (!row.siteId) return "Select a site.";
+  if (!row.subcontract || !SUBCONTRACTS.includes(row.subcontract)) return "Select a subcontract.";
   if (!row.purpose.trim()) return "Enter the purpose.";
   if (!row.invoice) return "Attach an invoice.";
   return null;

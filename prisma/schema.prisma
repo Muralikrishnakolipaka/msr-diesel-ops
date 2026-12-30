@@ -134,6 +134,8 @@ model Site {
   assignments   AssetAssignment[]
   changeRequests ChangeRequest[]
   payments Payment[]
+  indents IndentItem[]
+  serviceRecords ServiceRecord[]
 
   @@map("site")
 }
@@ -342,6 +344,7 @@ model Asset {
 
   assignments AssetAssignment[]
   lines       IssueLine[]
+  serviceRecords ServiceRecord[]
 
   @@index([siteId])
   @@index([registration])
@@ -554,6 +557,13 @@ model ChangeRequest {
   @@map("change_request")
 }
 
+enum Subcontract {
+  MSR
+  SMR
+  Balaji
+  Rockteck
+}
+
 enum PaymentStatus {
   draft
   pending
@@ -585,6 +595,8 @@ model Payment {
   siteId       Int?
   site         Site?         @relation(fields: [siteId], references: [id], onDelete: Restrict)
   supplier     String        @db.VarChar(120)
+  subcontract  Subcontract?
+  invoiceRemoved Boolean     @default(false)
   amount       Decimal?      @db.Decimal(14, 2)
   purpose      String        @db.VarChar(300)
   reference    String        @db.VarChar(100)
@@ -603,6 +615,7 @@ model Payment {
   @@index([batchId, position])
   @@index([siteId, status, deletedAt])
   @@index([status, submittedAt])
+  @@index([subcontract, siteId])
   @@map("payment")
 }
 
@@ -656,4 +669,64 @@ model PaymentNotification {
   @@index([recipientId, readAt, createdAt])
   @@index([paymentId])
   @@map("payment_notification")
+}
+
+enum IndentUom {
+  No
+  L
+  Set
+}
+
+model IndentItem {
+  id             String    @id @db.Char(36)
+  requestDate    DateTime  @db.Date
+  siteId         Int
+  site           Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  description    String    @db.VarChar(250)
+  descriptionKey String    @db.VarChar(250)
+  uom            IndentUom
+  quantity       Decimal   @db.Decimal(14, 3)
+  supplier       String    @db.VarChar(120)
+  requestKey     String    @unique @db.Char(64)
+  createdBy      String    @db.VarChar(36)
+  createdByName  String    @db.VarChar(80)
+  createdAt      DateTime  @default(now())
+  purchaseDate   DateTime? @db.Date
+  purchaseSupplier String? @db.VarChar(120)
+  confirmedBy    String?   @db.VarChar(36)
+  confirmedByName String?  @db.VarChar(80)
+  confirmedAt    DateTime?
+
+  @@index([siteId, requestDate])
+  @@index([descriptionKey, purchaseDate])
+  @@index([supplier])
+  @@map("indent_item")
+}
+
+/// A service event is immutable; the file shares its transaction and backup.
+model ServiceRecord {
+  id             String    @id @db.Char(36)
+  serviceDate    DateTime  @db.Date
+  siteId         Int
+  site           Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  assetId        Int
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  machineType    String    @db.VarChar(60)
+  registration   String    @db.VarChar(40)
+  vehicleName    String    @db.VarChar(300)
+  meterUnit      MeterUnit
+  reading        Decimal   @db.Decimal(14, 3)
+  filename       String    @db.VarChar(180)
+  contentType    String    @db.VarChar(40)
+  size           Int
+  sha256         String    @db.Char(64)
+  bytes          Bytes     @db.MediumBlob
+  createdBy      String    @db.VarChar(36)
+  createdByName  String    @db.VarChar(80)
+  createdAt      DateTime  @default(now())
+
+  @@unique([assetId, serviceDate, meterUnit, reading])
+  @@index([siteId, serviceDate])
+  @@index([machineType, serviceDate])
+  @@map("service_record")
 }

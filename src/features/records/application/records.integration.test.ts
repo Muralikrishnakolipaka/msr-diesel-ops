@@ -1,0 +1,52 @@
+import { randomUUID } from "node:crypto";
+import { describe,it,expect,beforeEach,afterAll } from "vitest";
+import { connect } from "@/infrastructure/connect";
+import { emptyTestDatabase } from "@/infrastructure/test-db";
+import { validateInvoice } from "@/infrastructure/payment-invoice";
+import { type AccessScope } from "@/features/identity/domain/access";
+import { ALL_PERMISSIONS } from "@/features/identity/domain/permissions";
+import { indianToday } from "@/features/payments/domain/payment";
+import { createIndents, confirmIndent, indentSuggestions, listIndents, createService, getServiceInvoice, listServices, serviceChoices } from "./records";
+const url=process.env.TEST_DATABASE_URL;
+describe.skipIf(!url)("Indent and service records · MySQL",()=>{
+  const db=url?connect(url):null as never,owner=url?connect(process.env.TEST_MIGRATE_DATABASE_URL!):null as never;
+  let a:number,b:number,assetId:number;
+  const on=indianToday();
+  const actor=(site:number):AccessScope=>({userId:"test-actor",userName:"Test actor",permissions:new Set(ALL_PERMISSIONS),sites:[site]});
+  const request=()=>({id:randomUUID(),date:on,siteId:a,description:"Hydraulic Filter",uom:"No",quantity:"2",supplier:"Supplier A"});
+  beforeEach(async()=>{
+    await emptyTestDatabase(owner);
+    a=(await db.site.create({data:{name:"Site A",code:"A1"}})).id;
+    b=(await db.site.create({data:{name:"Site B",code:"B1"}})).id;
+    assetId=(await db.asset.create({data:{siteId:a,make:"Test",model:"Excavator",registration:"AP01",chassis:"",engine:"",owner:"MSR",statusReason:"",remarks:"",assignments:{create:{siteId:a,fromDate:new Date(on+"T00:00:00Z"),movedBy:"Test actor"}}}})).id;
+  });
+  afterAll(async()=>{await db.$disconnect();await owner.$disconnect();});
+  it("preserves requests, confirms only once, and offers only confirmed purchases in scoped history",async()=>{
+    const r=request();
+    await createIndents(db,actor(a),[r]);
+    await createIndents(db,actor(a),[r]);
+    expect((await listIndents(db,actor(a),{})).count).toBe(1);
+    expect((await indentSuggestions(db,actor(a),"hydraulic filter")).history).toHaveLength(0);
+    expect((await indentSuggestions(db,actor(a),"hydraulic")).items).toEqual(["Hydraulic Filter"]);
+    await expect(createIndents(db,actor(a),[{...r,id:randomUUID(),description:" HYDRAULIC  FILTER "}])).rejects.toThrow("identical");
+    await expect(confirmIndent(db,actor(b),{id:r.id,date:on,supplier:r.supplier})).rejects.toThrow();
+    await confirmIndent(db,actor(a),{id:r.id,date:on,supplier:"Actual Supplier"});
+    await expect(confirmIndent(db,actor(a),{id:r.id,date:on,supplier:r.supplier})).rejects.toThrow("already");
+    expect((await indentSuggestions(db,actor(a),"HYDRAULIC FILTER")).history[0].supplier).toBe("Actual Supplier");
+    expect((await indentSuggestions(db,actor(b),"hydraulic filter")).history).toHaveLength(0);
+    expect((await listIndents(db,actor(a),{status:"purchased"},true)).rows).toHaveLength(1);
+  });
+  it("enforces vehicle assignment and service uniqueness and protects invoice bytes by site",async()=>{
+    const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
+    const r={id:randomUUID(),date:on,siteId:a,assetId,unit:"hours",reading:"123.125"};
+    expect((await serviceChoices(db,actor(a),a,on)).map(m=>m.id)).toContain(assetId);
+    await expect(createService(db,actor(b),{...r,siteId:b},invoice)).rejects.toThrow("assigned");
+    await createService(db,actor(a),r,invoice);
+    await createService(db,actor(a),r,invoice);
+    await expect(createService(db,actor(a),{...r,id:randomUUID()},invoice)).rejects.toThrow("identical");
+    expect((await listServices(db,actor(a),{vehicle:assetId},true)).rows[0].reading).toBe("123.125");
+    expect((await listServices(db,actor(b),{})).count).toBe(0);
+    expect((await getServiceInvoice(db,actor(a),r.id)).size).toBe(invoice.bytes.length);
+    await expect(getServiceInvoice(db,actor(b),r.id)).rejects.toThrow();
+  });
+});

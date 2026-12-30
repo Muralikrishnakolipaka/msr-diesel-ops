@@ -16,7 +16,7 @@ export async function assignedMachines(db: PrismaClient | Tx, siteId: number, da
   });
   return assets.map(a => ({
     id: a.id, typeId: a.typeId, type: a.type?.label ?? "",
-    registration: a.registration ?? "",
+    registration: a.registration ?? "", name: [a.make, a.model].filter(Boolean).join(" "),
     label: [a.type?.label || [a.make, a.model].filter(Boolean).join(" ") || "Machine", a.registration || a.chassis || a.model || `#${a.id}`].filter(Boolean).join(" — "),
   }));
 }

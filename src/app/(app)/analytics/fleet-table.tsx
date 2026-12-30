@@ -5,6 +5,7 @@ import { registerStats } from "@/features/plant/domain/register-stats";
 import { addDays, today } from "@/features/operations/domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { ChartIcon } from "@/components/charts/icons";
+import { MachineIcon } from "@/components/charts/machine-icon";
 import { fleetRegister, RECENT_DAYS } from "@/features/analytics/application/fleet-register";
 import type { AccessScope } from "@/features/identity/domain/access";
 import { DOCUMENT_KEYS } from "@/features/plant/domain/expiry";
@@ -50,7 +51,7 @@ export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; 
   const card = (r: FleetRow, type?: string) => (
     <article key={r.category} className={`fleet__card${type === undefined ? " fleet__card--all" : ""}`}>
       <div className="fleet__card-head">
-        <h3><ChartIcon name="machine" />{r.category}</h3>
+        <h3>{type===undefined?<ChartIcon name="machine"/>:<MachineIcon category={r.category}/>}{r.category}</h3>
         <Link prefetch={false} className="fleet__total" href={link({ type })} aria-label={`${r.total} total vehicles in ${r.category}`}>
           <strong>{r.total.toLocaleString("en-IN")}</strong><span>Total vehicles</span>
         </Link>

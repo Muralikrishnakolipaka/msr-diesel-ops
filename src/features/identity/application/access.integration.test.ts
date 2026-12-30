@@ -26,7 +26,13 @@ describe.skipIf(!url)("access rules", () => {
   beforeEach(async () => {
     await emptyTestDatabase(owner);
     const role: Record<string, number> = {};
-    for (const [name, permissions] of Object.entries({ ...SEEDED_ROLES, "Site lead": ["user.manage", "report.view", "asset.view", "dashboard.view", "report.export"] })) {
+    // The lead may delegate Viewer access, but never permissions beyond that role.
+    const roles = {
+      ...SEEDED_ROLES,
+      "Site lead": ["user.manage", ...SEEDED_ROLES.Viewer],
+      "Legacy site lead": ["user.manage", "report.view", "asset.view", "dashboard.view", "report.export"],
+    };
+    for (const [name, permissions] of Object.entries(roles)) {
       const created = await db.role.create({ data: { name, isSystem: true, permissions: { create: permissions.map((permission) => ({ permission })) } } });
       role[name] = created.id;
     }
@@ -84,6 +90,15 @@ describe.skipIf(!url)("access rules", () => {
     await expect(add(lead, "9000000004", "Viewer", [ids.siteB])).rejects.toThrow(Refused);
     await expect(add(lead, "9000000004", "Viewer", [], true)).rejects.toThrow(Refused);
     await expect(add(lead, "9000000004", "Viewer", [ids.siteA])).resolves.toBeDefined();
+  });
+
+  it("refuses to delegate newly added Viewer permissions to a manager who lacks them", async () => {
+    const lead = (await add(ids.admin, "9000000002", "Legacy site lead", [ids.siteA])).id;
+    const scope = await scopeOf(lead);
+    expect(scope.permissions.has("indent.view")).toBe(false);
+    expect(scope.permissions.has("service.view")).toBe(false);
+    await expect(add(lead, "9000000004", "Viewer", [ids.siteA])).rejects.toThrow(Refused);
+    expect(await db.user.count({ where: { phoneNumber: "+919000000004" } })).toBe(0);
   });
 
   it("never loses the last active administrator", async () => {

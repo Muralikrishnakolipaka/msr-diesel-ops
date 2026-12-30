@@ -255,3 +255,37 @@
 
 .pay-sort { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; color: inherit; }
 .pay-money { font-variant-numeric: tabular-nums; }
+
+/* Subcontract and one compact upload control; cards remain phone-first. */
+.pay-grid { grid-template-columns:30px minmax(135px,1.2fr) minmax(105px,.9fr) minmax(115px,1fr) minmax(105px,.8fr) minmax(140px,1.1fr) minmax(105px,.9fr) minmax(95px,.7fr) 26px; min-width:1000px; }
+.pay-filters { grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
+.pay-filter-buttons { align-self:end; }
+.page .pay-history-table td:nth-child(5) { min-width:85px; }
+.page .pay-history-table td:nth-child(6),.page .pay-history-table th:nth-child(6) { text-align:left; }
+.page .pay-history-table td:nth-child(6) { min-width:150px; }
+.page .pay-history-table td:nth-child(7),.page .pay-history-table th:nth-child(7) { text-align:center; }
+.page .pay-history-table td:nth-child(8) { min-width:100px; }
+.page .pay-history-table td:nth-child(9) { min-width:130px; }
+.pay-history-table { min-width:1020px; }
+@media(max-width:1199px) {
+ .pay-table-scroll { display:none; }
+ .pay-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:12px; padding:12px; }
+ .pay-payment-card { border:1px solid var(--line-2); background:var(--surface); border-radius:12px; padding:14px; display:grid; gap:12px; min-width:0; }
+ .pay-head,.pay-serial,.pay-remove { display:none; }
+ .pay-grid { grid-template-columns:repeat(3,minmax(0,1fr)); min-width:0; }
+ .pay-row { border:1px solid var(--line-2); border-radius:12px; padding:12px; margin:8px 0; }
+ .pay-row-title { grid-column:1/-1; display:flex; justify-content:space-between; }
+ .pay-field>span { position:static; width:auto; height:auto; clip-path:none; overflow:visible; white-space:normal; }
+ .pay-field input,.pay-field select { min-height:44px; }
+ .pay-card-data { align-items:start; gap:9px 12px; }
+ .pay-card-data dt { font-weight:650; }
+ .pay-card-head { border-bottom:1px solid var(--line-2); padding-bottom:10px; }
+ .pay-card-head .pay-money { font-size:18px; }
+ .pay-card-actions--queue { padding-top:8px; border-top:1px solid var(--line-2); }
+}
+@media(max-width:639px){
+ .pay-grid,.pay-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .pay-supplier,.pay-purpose,.pay-reference,.pay-invoice { grid-column:1/-1; }
+ .pay-grid input:not([type=file]),.pay-grid select { font-size:16px; }
+ .pay-card-actions--queue .msr-invoice-dialog { grid-column:1/-1; }
+}

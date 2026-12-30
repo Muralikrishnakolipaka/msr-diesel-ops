@@ -41,6 +41,7 @@ function scopedFilter(actor: AccessScope, input: FilterInput, queue = false, ski
   return { AND: [visible(actor),
     ...(queue ? [{ status: { in: ["pending", "held"] as ("pending" | "held")[] } }] : []),
     ...(f.site ? [{ siteId: f.site }] : []),
+    ...(f.subcontract ? [{ subcontract: f.subcontract === "unassigned" ? null : f.subcontract }] : []),
     ...(f.status && !skipStatus ? [{ status: f.status }] : []),
     ...(f.from || f.to ? [{ batch: { paymentDate: { ...(f.from ? { gte: day(f.from) } : {}), ...(f.to ? { lte: day(f.to) } : {}) } } }] : []),
     ...(f.q ? [{ OR: [{ id: { contains: f.q.replace(/^PAY-/i, "") } }, { supplier: { contains: f.q } }, { reference: { contains: f.q } }, { purpose: { contains: f.q } }, { batch: { createdByName: { contains: f.q } } }] }] : []),
@@ -64,7 +65,7 @@ async function advance(tx: Tx, p: Loaded, data: Prisma.PaymentUpdateManyMutation
   return tx.payment.findUniqueOrThrow({where:{id:p.id},include:summaryInclude});
 }
 function snapshot(p: Loaded): Prisma.InputJsonValue {
-  return { supplier: p.supplier, amount: p.amount?.toFixed(2) ?? null, siteId: p.siteId, purpose: p.purpose, reference: p.reference, invoiceId: p.invoices[0]?.id ?? null, status: p.status, version: p.version, directorRemarks: p.directorRemarks };
+  return { supplier: p.supplier, amount: p.amount?.toFixed(2) ?? null, siteId: p.siteId, subcontract: p.subcontract, purpose: p.purpose, reference: p.reference, invoiceId: p.invoiceRemoved ? null : p.invoices[0]?.id ?? null, status: p.status, version: p.version, directorRemarks: p.directorRemarks };
 }
 async function append(tx: Tx, actor: AccessScope, before: Loaded | null, after: Loaded, action: string, remark = "") {
   await tx.paymentEvent.create({ data: {
@@ -74,12 +75,12 @@ async function append(tx: Tx, actor: AccessScope, before: Loaded | null, after: 
   await record(tx, { actor, action: `payment.${action}`, subjectType: "payment", subjectId: after.id, siteId: after.siteId ?? undefined, before: before ? snapshot(before) : undefined, after: snapshot(after) });
 }
 function versionView(p: Loaded) {
-  return { id: p.id, version: p.version, invoice: p.invoices[0] ? { ...p.invoices[0], createdAt: p.invoices[0].createdAt.toISOString() } : null };
+  return { id: p.id, version: p.version, invoice: !p.invoiceRemoved && p.invoices[0] ? { ...p.invoices[0], createdAt: p.invoices[0].createdAt.toISOString() } : null };
 }
 function view(p: Loaded, actor: AccessScope) {
   return {
     ...versionView(p), batchId: p.batch.id, date: p.batch.paymentDate.toISOString().slice(0,10), siteId: p.siteId,
-    site: p.site?.name ?? "", supplier: p.supplier, amount: p.amount?.toFixed(2) ?? "", purpose: p.purpose, reference: p.reference,
+    site: p.site?.name ?? "", subcontract: p.subcontract, supplier: p.supplier, amount: p.amount?.toFixed(2) ?? "", purpose: p.purpose, reference: p.reference,
     status: p.status, directorRemarks: p.directorRemarks, creator: p.batch.createdByName, submittedAt: p.submittedAt?.toISOString() ?? null,
     decidedAt: p.decidedAt?.toISOString() ?? null, decidedBy: p.decidedAt ? p.events[0]?.actorName ?? "" : "", canEdit: canEdit(actor, p), canDecide: directorAccess(actor) && actor.userId !== p.batch.createdById && (p.status === "pending" || p.status === "held"),
   };
@@ -106,7 +107,7 @@ export async function saveDrafts(db: PrismaClient, actor: AccessScope, raw: Save
     for (const [position, row] of input.rows.entries()) {
       await checkSite(tx, actor, row.siteId);
       const amount = row.amount === "" ? null : rupees(toPaise(row.amount)!);
-      const data = { siteId: row.siteId, supplier: row.supplier, amount, purpose: row.purpose, reference: row.reference };
+      const data = { siteId: row.siteId, subcontract: row.subcontract, supplier: row.supplier, amount, purpose: row.purpose, reference: row.reference };
       const found = await tx.payment.findUnique({ where: { id: row.id }, select: { id: true } });
       const existing = found ? await (async () => { await lock(tx, row.id); return read(tx, actor, row.id); })() : null;
       if (existing) {
@@ -114,7 +115,7 @@ export async function saveDrafts(db: PrismaClient, actor: AccessScope, raw: Save
         expectVersion(existing, row.version);
         if (existing.siteId !== null && existing.siteId !== row.siteId) throw new Refused("A saved payment cannot change sites. Discard a draft and start a new row if needed.");
         if (existing.status === "clarification") {
-          const issue=submissionError({...data,invoice:existing.invoices.length>0});
+          const issue=submissionError({...data,invoice:true});
           if(issue)throw new Refused(issue);
         }
         const changed = await advance(tx,existing,data);
@@ -146,10 +147,25 @@ export async function attachInvoice(db: PrismaClient, actor: AccessScope, raw: {
       paymentId: p.id, revision: (p.invoices[0]?.revision ?? 0) + 1, filename: invoice.filename, contentType: invoice.contentType,
       size: invoice.bytes.length, bytes: invoice.bytes, sha256: invoice.sha256, uploadedBy: actor.userId,
     } });
-    const updated = await advance(tx,p,{});
+    const updated = await advance(tx,p,{invoiceRemoved:false});
     await append(tx, actor, p, updated, "invoice_attached");
     return versionView(updated);
   }, { timeout: 30_000 });
+}
+
+export async function removeInvoice(db: PrismaClient, actor: AccessScope, raw: {id:string; version:number}) {
+  requirePermission(actor,"payment.view"); requirePermission(actor,"payment.create");
+  const input=rowVersionInput.parse(raw);
+  return db.$transaction(async tx=>{
+    await lock(tx,input.id);
+    const p=await read(tx,actor,input.id);
+    if(!canEdit(actor,p))throw new Refused("Only your editable payments can change invoices.");
+    expectVersion(p,input.version);
+    if(p.invoiceRemoved || !p.invoices.length)return versionView(p);
+    const updated=await advance(tx,p,{invoiceRemoved:true});
+    await append(tx,actor,p,updated,"invoice_removed");
+    return versionView(updated);
+  });
 }
 
 async function notifyDirectors(tx: Tx, actor: AccessScope, p: Loaded, message: string) {
@@ -168,7 +184,7 @@ export async function submitPayments(db: PrismaClient, actor: AccessScope, raw: 
       if (!canEdit(actor,p)) throw new Refused("Only your drafts or clarification requests can be submitted.");
       expectVersion(p,input.rows[i].version);
       await checkSite(tx,actor,p.siteId);
-      const issue = submissionError({ supplier:p.supplier, amount:p.amount?.toFixed(2) ?? null, siteId:p.siteId, purpose:p.purpose, invoice: p.invoices.length > 0 });
+      const issue = submissionError({ supplier:p.supplier, amount:p.amount?.toFixed(2) ?? null, siteId:p.siteId, subcontract:p.subcontract, purpose:p.purpose, invoice: !p.invoiceRemoved && p.invoices.length > 0 });
       if (issue) throw new Refused(`Payment ${i+1}: ${issue}`);
       if (p.status === "clarification" && !input.response) throw new Refused("Enter your response to the Director's clarification.");
     }

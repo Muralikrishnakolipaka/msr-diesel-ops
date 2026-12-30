@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { Refused } from "@/features/identity/domain/access";
-import { decidePayment, discardDraft, readNotifications, saveDrafts, submitPayments, type PaymentVersion } from "@/features/payments/application/payments";
+import { decidePayment, discardDraft, readNotifications, removeInvoice, saveDrafts, submitPayments, type PaymentVersion } from "@/features/payments/application/payments";
 import type { DecisionInput, SaveInput, SubmitInput } from "@/features/payments/application/input";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "@/app/session";
@@ -33,6 +33,9 @@ export async function decide(input: DecisionInput) {
 }
 export async function discard(input: {id:string;version:number}) {
   return perform(async()=>{await discardDraft(db(),(await requireUser()).scope,input);return true;});
+}
+export async function removePaymentInvoice(input:{id:string;version:number}) {
+  return perform(async()=>removeInvoice(db(),(await requireUser()).scope,input));
 }
 export async function markNotifications() {
   return perform(async()=>{await readNotifications(db(),(await requireUser()).scope);return true;});
