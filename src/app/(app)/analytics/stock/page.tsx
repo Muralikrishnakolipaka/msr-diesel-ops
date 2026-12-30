@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { readable } from "@/components/charts/figure";
 import Link from "next/link";
 import { figure, Tile } from "@/components/app/chart-view";
 import { periodStock, stockOutlook } from "@/features/analytics/application/insights";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../../session";
-import { FilterBar } from "../filter-bar";
+import { AnalyticsHead } from "../filter-bar";
 import { filters } from "../filters";
 import { refusable } from "../refusal";
 
@@ -23,8 +24,7 @@ export default async function Stock({ searchParams }: PageProps<"/analytics/stoc
 
   return (
     <>
-      <h1>Stock and forecast</h1>
-      <FilterBar here="/analytics/stock" sites={chosen.sites} siteId={chosen.range.siteId} from={chosen.range.from} to={chosen.range.to} />
+      <AnalyticsHead scope={scope} here="/analytics/stock" title="Stock and forecast" chosen={chosen} />
       {problem && <p role="alert">{problem}</p>}
       {data && (
         <>
@@ -40,14 +40,14 @@ export default async function Stock({ searchParams }: PageProps<"/analytics/stoc
             <section key={s.siteId} className="card outlook">
               <h2><Link href={`/ledger?site=${s.siteId}`}>{s.site}</Link></h2>
               {s.unusual && (
-                <p className="flags"><Link href={`/reports/${s.siteId}/${s.unusual.date}`}>Check {s.unusual.date}</Link>: {figure(s.unusual.used)} L used, usually about {figure(s.unusual.usual)} L.</p>
+                <p className="flags"><Link href={`/reports/${s.siteId}/${s.unusual.date}`}>Check {readable(s.unusual.date)}</Link>: {figure(s.unusual.used)} L used, usually about {figure(s.unusual.usual)} L.</p>
               )}
               <dl>
-                <div><dt>Left in tank</dt><dd>{figure(s.left)} L <span className="hint">at {s.asOf}</span></dd></div>
+                <div><dt>Left in tank</dt><dd>{figure(s.left)} L <span className="hint">on {readable(s.asOf)}</span></dd></div>
                 <div><dt>Daily use</dt><dd>{s.dailyUse === null ? "Not enough data" : `${figure(s.dailyUse)} L`}</dd></div>
                 <div><dt>Days of cover</dt><dd>{s.runOut ? s.runOut.cover : "Not enough data"}</dd></div>
-                <div><dt>Runs out about</dt><dd>{s.runOut?.date ?? "Not enough data"}</dd></div>
-                <div><dt>Order by</dt><dd>{s.runOut?.orderBy ?? "Not enough data"}</dd></div>
+                <div><dt>Runs out about</dt><dd>{s.runOut ? readable(s.runOut.date) : "Not enough data"}</dd></div>
+                <div><dt>Order by</dt><dd>{s.runOut ? readable(s.runOut.orderBy) : "Not enough data"}</dd></div>
                 <div><dt>Needed, next 7 days</dt><dd>{range(s.week)}</dd></div>
                 <div><dt>Needed, next 30 days</dt><dd>{range(s.month)}</dd></div>
                 <div><dt>Used by month end</dt><dd>{s.monthEnd === null ? "Not enough data" : `${figure(s.monthEnd)} L`}</dd></div>

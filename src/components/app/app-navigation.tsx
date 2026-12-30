@@ -102,7 +102,9 @@ function Item({ item, active, compact = false }: { item: AppLink; active: boolea
 
 export function AppNavigation({ links }: { links: AppLink[] }) {
   const pathname = usePathname();
-  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === "/home" && pathname.startsWith("/reports/"));
+  // A site's daily report belongs to whichever page this person starts from.
+  const start = links.some((item) => item.href === "/home") ? "/home" : "/analytics";
+  const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === start && pathname.startsWith("/reports/"));
   const primary = links.filter((item) => mainHrefs.has(item.href));
   const secondary = links.filter((item) => !mainHrefs.has(item.href));
   const hasPayments = links.some(item => item.href === "/payments");

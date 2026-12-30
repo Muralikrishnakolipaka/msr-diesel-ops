@@ -36,8 +36,10 @@ const TOPICS: Topic[] = [
   {
     title: "Read the charts and forecasts", needs: "dashboard.view", open: { href: "/analytics", label: "Open Analytics" },
     steps: [
-      "Use the tabs: Overview, Register, Stock and forecast, Usage, and Fleet and reporting.",
-      "Choose a site or dates at the top. On Register, press a bar to narrow the list.",
+      "Analytics opens first when you sign in. The buttons at the top show what is waiting for you.",
+      "Under Vehicles and machinery, press a number to see those vehicles, for example the tippers with expired insurance.",
+      "Under Reports, choose a report on the left. Download Excel saves what you see.",
+      "Choose a site or period at the top right; the figures change at once. On Register, press a bar to narrow the list.",
       "Stock and forecast shows how many days of diesel are left and when to order.",
     ],
   },

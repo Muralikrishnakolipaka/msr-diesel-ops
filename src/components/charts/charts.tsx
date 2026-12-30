@@ -2,7 +2,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DataTable } from "./data-table";
-import { figure, percent } from "./figure";
+import { axisLabel, figure, percent, roundTop, spread } from "./figure";
+import { ChartIcon, type IconName } from "./icons";
 import { type Datum, RankBars } from "./rank-bars";
 
 export { RankBars, type Datum };
@@ -11,26 +12,29 @@ const total = (data: readonly Datum[]) => data.reduce((s, d) => s + d.value, 0);
 const largest = (data: readonly Datum[]) => Math.max(...data.map((d) => Math.abs(d.value)), 1);
 const Name = ({ d }: { d: Datum }) => (d.href ? <Link href={d.href}>{d.label}</Link> : <>{d.label}</>);
 
-export function ChartCard({ title, sub, wide, children }: { title: string; sub?: string; wide?: boolean; children: ReactNode }) {
+export function ChartCard({ title, sub, icon, wide, className = "", children }: { title: string; sub?: string; icon?: IconName; wide?: boolean; className?: string; children: ReactNode }) {
   return (
-    <figure className={wide ? "card chartcard chartcard--wide" : "card chartcard"}>
-      <figcaption><strong>{title}</strong>{sub && <span>{sub}</span>}</figcaption>
+    <figure className={`card chartcard ${wide ? "chartcard--wide" : ""} ${className}`}>
+      <figcaption>{icon && <ChartIcon name={icon} />}<strong>{title}</strong>{sub && <span>{sub}</span>}</figcaption>
       {children}
     </figure>
   );
 }
 
-export function Columns({ data }: { data: Datum[] }) {
+/** Upright bars on full-height tracks. The highest one stands out. */
+export function Columns({ data, unit = "" }: { data: Datum[]; unit?: string }) {
   if (!data.length) return <p className="hint">Not enough data</p>;
   const most = largest(data);
+  const all = total(data);
+  const labelled = new Set(spread(data.length, /^\d{4}-/.test(data[0].label) ? 5 : 16));
   return (
     <div className="columns-scroll">
-      <ul className="columns">
-        {data.map((d) => (
-          <li key={d.label} tabIndex={d.href ? undefined : 0} data-tip={`${d.label}\n${figure(d.value)}\n${percent(d.value, total(data))}% of ${figure(total(data))}`}>
+      <ul className={data.length > 16 ? "columns columns--many" : "columns"}>
+        {data.map((d, i) => (
+          <li key={d.label} className={d.value === most ? "is-peak" : undefined} data-tip={`${axisLabel(d.label)}\n${figure(d.value)}${unit}\n${percent(d.value, all)}% of ${figure(all)}${unit}`}>
             <span className="columns__value">{figure(d.value)}</span>
             <span className="columns__track"><i style={{ height: `${(Math.abs(d.value) / most) * 100}%` }} aria-hidden="true" /></span>
-            <span className="columns__label"><Name d={d} /></span>
+            <span className="columns__label">{labelled.has(i) ? d.href ? <Name d={d} /> : axisLabel(d.label) : <span className="sr-only">{d.label}</span>}</span>
           </li>
         ))}
       </ul>
@@ -38,42 +42,83 @@ export function Columns({ data }: { data: Datum[] }) {
   );
 }
 
-/** A smooth filled line. Points are HTML over the drawing, so they stay round at any width. */
-export function AreaLine({ data, label }: { data: Datum[]; label: string }) {
+export interface Line {
+  label: string;
+  values: number[];
+}
+
+/** One filled line, and optionally a dashed one on the same scale. The table under it carries every figure. */
+export function AreaLine({ data, label, second }: { data: Datum[]; label: string; second?: Line }) {
   if (!data.length) return <p className="hint">Not enough data</p>;
-  const high = Math.max(...data.map((d) => d.value), 0);
-  const low = Math.min(...data.map((d) => d.value), 0);
+  const values = [...data.map((d) => d.value), ...(second?.values ?? [])];
+  const high = roundTop(Math.max(...values, 0));
+  const low = Math.min(...values, 0) < 0 ? -roundTop(-Math.min(...values)) : 0;
   const x = (i: number) => (data.length === 1 ? 50 : (i / (data.length - 1)) * 100);
-  const y = (v: number) => 96 - ((v - low) / (high - low || 1)) * 90;
-  const path = data.map((d, i) => {
-    if (!i) return `M${x(0)} ${y(d.value)}`;
-    const mid = (x(i - 1) + x(i)) / 2;
-    return `C${mid} ${y(data[i - 1].value)} ${mid} ${y(d.value)} ${x(i)} ${y(d.value)}`;
-  }).join("");
+  const y = (v: number) => 100 - ((v - low) / (high - low)) * 100;
+  const path = (list: number[]) => list.map((v, i) => `${i ? "L" : "M"}${x(i)} ${y(v)}`).join("");
+  const main = path(data.map((d) => d.value));
+  const ticks = spread(data.length, 6);
   return (
     <>
-      <div className="area" role="img" aria-label={`${label}, ${data[0].label} to ${data[data.length - 1].label}, highest ${figure(high)}`}>
+      {second && <p className="area__legend" aria-hidden="true"><span><i />{label}</span><span><i className="is-second" />{second.label}</span></p>}
+      <div className="area" role="img" aria-label={`${label}${second ? ` and ${second.label.toLowerCase()}` : ""}, ${axisLabel(data[0].label)} to ${axisLabel(data[data.length - 1].label)}, highest ${figure(Math.max(...values))}`}>
         <div className="area__scale" aria-hidden="true"><span>{figure(high)}</span><span>{figure((high + low) / 2)}</span><span>{figure(low)}</span></div>
         <div className="area__plot">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path className="area__fill" d={`${path}L${x(data.length - 1)} 100L${x(0)} 100Z`} />
-            <path className="area__line" d={path} />
+            {[0, 50, 100].map((at) => <path key={at} className="area__grid" d={`M0 ${at}H100`} />)}
+            <path className="area__fill" d={`${main}L${x(data.length - 1)} ${y(low)}L${x(0)} ${y(low)}Z`} />
+            {second && <path className="area__second" d={path(second.values)} />}
+            <path className="area__line" d={main} />
           </svg>
-          {data.map((d, i) => (
-            <span key={d.label} className={i > data.length / 2 ? "area__point area__point--left" : "area__point"} style={{ left: `${x(i)}%`, top: `${y(d.value)}%` }} tabIndex={0}>
-              <b>{d.label}<strong>{figure(d.value)}</strong></b>
-            </span>
-          ))}
+          <div className="area__days">
+            {data.map((d, i) => (
+              <span key={d.label} style={{ left: `${x(i)}%`, width: `${100 / Math.max(1, data.length - 1)}%` }} data-tip={[axisLabel(d.label), `${label}: ${figure(d.value)}`, second && `${second.label}: ${figure(second.values[i])}`].filter(Boolean).join("\n")}>
+                <i style={{ top: `${y(d.value)}%` }} />
+              </span>
+            ))}
+          </div>
         </div>
+        <div className="area__ends" aria-hidden="true">{ticks.map((i) => <span key={i} style={{ left: `${x(i)}%` }} className={i === 0 ? "is-first" : x(i) > 94 ? "is-last" : undefined}>{axisLabel(data[i].label)}</span>)}</div>
       </div>
-      <p className="area__ends" aria-hidden="true"><span>{data[0].label}</span><span>{data[data.length - 1].label}</span></p>
       <details className="more">
         <summary>Show the figures</summary>
-        <DataTable bare noun="figure" columns={[{ label: "When", plain: true }, { label: label, numeric: true }]} rows={data.map((d) => ({ id: d.label, cells: [d.label, d.value] }))} />
+        <DataTable bare noun="figure" pageSize={10} columns={[{ label: "When", plain: true }, { label, numeric: true }, ...(second ? [{ label: second.label, numeric: true }] : [])]}
+          rows={data.map((d, i) => ({ id: d.label, cells: [d.label, d.value, ...(second ? [second.values[i]] : [])] }))} />
       </details>
     </>
   );
 }
+
+/** A share of a whole on a dial, with the recent days under it. */
+export function Gauge({ percent: share, label, days }: { percent: number | null; label: string; days: { date: string; percent: number | null }[] }) {
+  if (share === null) return <p className="hint">Not enough data</p>;
+  const tone = (p: number) => (p >= 90 ? "good" : p >= 60 ? "warn" : "bad");
+  const arc = "M30.7 140A80 80 0 1 1 169.3 140";
+  return (
+    <>
+      <div className="gauge">
+        <svg viewBox="0 0 200 150" role="img" aria-label={`${share}% ${label}`}>
+          <path className="gauge__track" d={arc} pathLength="100" />
+          {share > 0 && <path className={`gauge__arc gauge__arc--${tone(share)}`} d={arc} pathLength="100" strokeDasharray={`${share} 200`} />}
+          <g transform={`rotate(${share * 2.4 - 120} 100 100)`}><path className="gauge__needle" d="M97 100 100 44 103 100Z" /></g>
+          <circle className="gauge__hub" cx="100" cy="100" r="7" />
+        </svg>
+        <p><strong>{share}%</strong><span>{label}</span></p>
+      </div>
+      <ul className="strip" aria-label="The last days">
+        {days.map((d) => (
+          <li key={d.date} data-tip={`${axisLabel(d.date)}\n${d.percent === null ? "No report expected" : `${d.percent}% of sites reported`}`}>
+            <i className={d.percent === null ? "tone-none" : `tone-${tone(d.percent)}`} style={{ height: `${Math.max(16, d.percent ?? 0)}%` }} />
+            <span className="sr-only">{d.date}: {d.percent ?? "none expected"}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Two to four figures along the foot of a card. */
+export const Minis = ({ items }: { items: [string, string][] }) => <dl className="minis">{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 
 export function Donut({ data, unit = "total" }: { data: Datum[]; unit?: string }) {
   const present = data.filter((d) => d.value > 0);

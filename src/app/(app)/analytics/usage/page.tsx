@@ -6,7 +6,7 @@ import { DataTable } from "@/components/charts/data-table";
 import { usage } from "@/features/analytics/application/insights";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../../session";
-import { FilterBar } from "../filter-bar";
+import { AnalyticsHead } from "../filter-bar";
 import { filters } from "../filters";
 import { refusable } from "../refusal";
 
@@ -34,8 +34,7 @@ export default async function Usage({ searchParams }: PageProps<"/analytics/usag
 
   return (
     <>
-      <h1>Usage and efficiency</h1>
-      <FilterBar here="/analytics/usage" sites={chosen.sites} siteId={chosen.range.siteId} from={chosen.range.from} to={chosen.range.to} />
+      <AnalyticsHead scope={scope} here="/analytics/usage" title="Usage and efficiency" chosen={chosen} />
       {problem && <p role="alert">{problem}</p>}
       {data && (
         <>

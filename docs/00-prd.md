@@ -95,6 +95,8 @@ Asset register (type, make, model, registration, chassis, engine, year, owner, s
 An administrator builds a chart without writing SQL: choose data (diesel stock, issue lines, assets), a measure (sum, average, count, including number custom fields), a grouping (day, week, month, site, vehicle type, status, choice field), filters, and a shape (number tile, line, bar, donut, table). A live preview shows real data. Charts are placed on dashboards and shown to chosen roles. Every viewer sees only their own sites. Ships with a default dashboard equal to today's: received, used, stock left, 30-day trend, use by vehicle type, breakdowns.
 
 ### 5.8 Analytics, KPIs and forecasts
+Added 30 Dec 2026 at the owner's request: Analytics is the home page of everyone who does not enter reports; it opens with a consolidated table of vehicles and machinery by category (total, working, breakdown, idle, each document's expiry) where every count opens its vehicles; and a Reports tab lists day-to-day reports for management, the office and machines.
+
 Every figure can be filtered by date range and site, compared with the previous period, and clicked through to the daily reports behind it. A figure that lacks data says "Not enough data" instead of showing zero.
 
 **Stock**

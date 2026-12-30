@@ -49,7 +49,8 @@ describe("Director approval controls", () => {
     expect(html).toContain("Pending &amp; Hold · All sites · All dates");
     expect(html).toContain('class="pay-queue-count">1 payment</span>');
     expect(html.match(/class="form pay-filters"/g)).toHaveLength(1);
-    expect(html).toContain('action="/payments" method="get"');
+    expect(html).toContain('action="/payments"');
+    expect(html).not.toMatch(/method="post"/i);
     expect(html).toContain('name="from" value=""');
     expect(html).toContain('name="to" value=""');
     expect(render(payment, false)).not.toContain('class="pay-queue-filters"');

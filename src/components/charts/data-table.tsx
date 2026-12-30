@@ -2,6 +2,7 @@
 
 /** A table that sorts on any column, searches every cell and pages. The rows are what the server allowed. */
 import Link from "next/link";
+import { readable } from "./figure";
 import { useMemo, useState } from "react";
 
 export interface Column {
@@ -28,7 +29,7 @@ interface Props {
   bare?: boolean;
 }
 
-const show = (value: string | number | null, plain?: boolean) => (value === null || value === "" ? "—" : typeof value === "number" && !plain ? value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : value);
+const show = (value: string | number | null, plain?: boolean) => (value === null || value === "" ? "—" : typeof value === "number" && !plain ? (value + 0).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : readable(String(value)));
 
 export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bare }: Props) {
   const [sort, setSort] = useState(first ?? null);
@@ -37,14 +38,15 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
   const [chosen, setChosen] = useState<Record<number, string>>({});
   // A column of repeating words (site, type, status) gets its own filter.
   const filters = useMemo(() => columns.flatMap((column, i) => {
-    if (column.numeric) return [];
+    // Dates have the page's own period, and a list of them helps nobody.
+    if (column.numeric || rows.some((r) => /^\d{4}-\d\d-\d\d/.test(String(r.cells[i] ?? "")))) return [];
     const values = [...new Set(rows.map((r) => String(r.cells[i] ?? "")).filter(Boolean))];
     return values.length > 1 && values.length <= 30 && values.length < rows.length ? [{ i, label: column.label, values: values.sort((a, b) => a.localeCompare(b, "en-IN", { numeric: true })) }] : [];
   }), [columns, rows]);
 
   const found = useMemo(() => {
     const wanted = search.trim().toLowerCase();
-    const list = rows.filter((r) => (!wanted || r.cells.some((c) => String(c ?? "").toLowerCase().includes(wanted)))
+    const list = rows.filter((r) => (!wanted || r.cells.some((c) => `${c ?? ""} ${readable(String(c ?? ""))}`.toLowerCase().includes(wanted)))
       && Object.entries(chosen).every(([i, value]) => !value || String(r.cells[Number(i)] ?? "") === value));
     if (!sort) return list;
     const way = sort.down ? -1 : 1;
@@ -65,12 +67,19 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
     <div className={bare ? "datatable" : "card datatable"}>
       <div className="datatable__tools">
         <input type="search" value={search} placeholder="Search this table" aria-label="Search this table" onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+        <div className="datatable__filters">
         {filters.map((f) => (
           <select key={f.label} aria-label={`Filter by ${f.label}`} value={chosen[f.i] ?? ""} onChange={(e) => { setChosen({ ...chosen, [f.i]: e.target.value }); setPage(0); }}>
             <option value="">{f.label}: all</option>
             {f.values.map((v) => <option key={v}>{v}</option>)}
           </select>
         ))}
+        {/* On a phone the headings are gone, so sorting is one list. */}
+        <select className="datatable__sort" aria-label="Sort by" value={sort ? `${sort.column}${sort.down ? "d" : ""}` : ""} onChange={(e) => { setSort(e.target.value ? { column: parseInt(e.target.value, 10), down: e.target.value.endsWith("d") } : null); setPage(0); }}>
+          <option value="">Sort: as listed</option>
+          {columns.flatMap((c, i) => [<option key={i} value={i}>{c.label}, {c.numeric ? "low to high" : "first to last"}</option>, <option key={`${i}d`} value={`${i}d`}>{c.label}, {c.numeric ? "high to low" : "last to first"}</option>])}
+        </select>
+        </div>
         <p className="hint" role="status">{found.length} {noun}{found.length === 1 ? "" : "s"}{found.length !== rows.length && ` of ${rows.length}`}</p>
       </div>
       <div className="scroll">
@@ -80,7 +89,7 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
               {columns.map((c, i) => (
                 <th key={c.label} className={c.numeric ? "num" : undefined} aria-sort={sort?.column === i ? (sort.down ? "descending" : "ascending") : undefined}>
                   <button type="button" onClick={() => { setSort({ column: i, down: sort?.column === i ? !sort.down : c.numeric }); setPage(0); }}>
-                    {c.label}<span aria-hidden="true">{sort?.column === i ? (sort.down ? "↓" : "↑") : "↕"}</span>
+                    {c.label}{sort?.column === i && <span aria-hidden="true">{sort.down ? "↓" : "↑"}</span>}
                   </button>
                 </th>
               ))}
@@ -90,7 +99,7 @@ export function DataTable({ columns, rows, noun, sort: first, pageSize = 25, bar
             {found.slice(at * pageSize, (at + 1) * pageSize).map((row) => (
               <tr key={row.id}>
                 {row.cells.map((cell, i) => (
-                  <td key={columns[i].label} data-tip={String(cell ?? "").length > 28 ? String(cell) : undefined} data-label={columns[i].label} className={columns[i].numeric ? "num" : undefined}>
+                  <td key={columns[i].label} data-tip={String(cell ?? "").length > 28 ? String(cell) : undefined} data-label={columns[i].label} className={[columns[i].numeric && "num", (cell === null || cell === "") && "is-blank"].filter(Boolean).join(" ") || undefined}>
                     {i === 0 && row.href ? <Link href={row.href}>{show(cell, columns[i].plain)}</Link> : show(cell, columns[i].plain)}
                   </td>
                 ))}
