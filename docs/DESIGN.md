@@ -34,5 +34,8 @@ Light is the default. The header switch stores the choice in a `theme` cookie, a
 ## Home by role
 A supervisor (may enter, may not verify) lands on the site list to enter the day. Everyone else who may see figures lands on the dashboard: today's progress, the role's figures and charts, then the sites. A role with payments only goes to Daily Payments.
 
+## Payment analytics
+The top of Analytics, for anyone with `payment.view`: four figures (raised, approved, waiting, time to decide), each with its last 14 days as bars; payments per day stacked by status; top suppliers, sites and waiting age. No targets are shown until the business sets some. Drafts are never counted.
+
 ## Daily Payments
 The Daily Payments tab follows Home. Desktop has an editable sheet with local scrolling, phones have labeled individual cards, tablets use compact cards. Status colors use theme tokens; each Director decision has its own confirmation and required remarks for Hold/Clarification. On mobile where Payments is visible, Office check is available in More to keep four readable primary items.

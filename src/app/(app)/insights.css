@@ -115,3 +115,47 @@ a.tile:hover { transform: translateY(-2px); }
   .datatable .table td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; text-align: right; white-space: normal; }
   .datatable .table td::before { flex: none; color: var(--muted); content: attr(data-label); font-size: 12px; font-weight: 650; text-align: left; }
 }
+
+/* Payment analytics: figure cards with their recent days, and the daily stacked chart. */
+.payboard { display: grid; gap: 16px; margin-bottom: 28px; min-width: 0; }
+.payboard h2, .payboard h3 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.payboard h3 { font-size: 16px; }
+.payboard__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.kpi { --hue: var(--text); display: grid; align-content: start; gap: 8px; min-width: 0; padding: 18px 20px; border: 1px solid var(--rim); border-radius: var(--r-card); background: linear-gradient(135deg, color-mix(in srgb, var(--hue) 13%, var(--raised)), var(--raised) 85%); box-shadow: var(--shadow); }
+.kpi--ink { --hue: var(--iris); }
+.kpi--good { --hue: var(--good); }
+.kpi--warn { --hue: var(--bad); }
+.kpi p { margin: 0; }
+.kpi header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.kpi__badge { padding: 3px 10px; border-radius: 999px; background: var(--raised); color: var(--text); font-size: 12px; font-weight: 700; box-shadow: var(--shadow); }
+.kpi__figure { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.kpi__value { font-size: clamp(28px, 2.6vw, 38px); font-weight: 700; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.kpi__spark { display: flex; align-items: flex-end; gap: 5px; width: 45%; max-width: 150px; height: 52px; }
+.kpi__spark i { flex: 1; max-width: 4px; border-radius: 4px; background: var(--hue); transform-origin: bottom; animation: kpi-rise 360ms var(--ease) both; }
+.kpi__change { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.kpi__change svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
+.kpi__change.is-good { color: var(--good); }
+.kpi__change.is-bad { color: var(--bad); }
+.kpi__change span, .kpi__note { color: var(--muted); font-size: 13px; }
+@keyframes kpi-rise { from { transform: scaleY(0); } }
+
+.paydays { display: grid; gap: 10px; min-width: 0; }
+.paydays p { margin: 0; }
+.paydays__legend { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.paydays__legend li { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; }
+.paydays__legend i { width: 11px; height: 11px; border-radius: 50%; }
+.paydays__legend strong { grid-column: 1 / -1; color: var(--text); font-size: 26px; line-height: 1.1; }
+i.paydays__approved { background: var(--iris); }
+i.paydays__waiting { background: color-mix(in srgb, var(--faint) 55%, transparent); }
+i.paydays__returned { background: var(--bad); }
+.paydays__pill { justify-self: start; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 9px 18px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 13px; }
+.paydays__plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; height: 220px; }
+.paydays__scale { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: 12px; text-align: right; }
+.paydays__bars { display: flex; align-items: stretch; gap: clamp(2px, 0.6vw, 8px); background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 50%); border-bottom: 1px solid var(--line-2); }
+.paydays__bars button { display: flex; flex: 1; flex-direction: column-reverse; gap: 2px; align-items: stretch; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.paydays__bars i { display: block; min-height: 3px; border-radius: 4px 4px 0 0; opacity: 0.45; transition: opacity 150ms var(--ease); }
+.paydays__bars button[aria-pressed="true"] i { opacity: 1; }
+.paydays__bars button[aria-pressed="true"] { background: var(--well); }
+.paydays__ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.payboard__ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
