@@ -16,13 +16,13 @@ describe("payment rules",()=>{
     expect(toPaise(" 9,99,99,99,99,999.99 ")).toBe(BigInt("99999999999999"));
     expect(totalAmounts(["2,10,200","26,400"])).toBe("236600.00");
     expect(money(totalAmounts(["2,10,200","26,400"]))).toBe("₹2,36,600.00");
-    expect(submissionError({supplier:"Sample",amount:"2,10,200",siteId:1,purpose:"Parts",invoice:true})).toBeNull();
+    expect(submissionError({supplier:"Sample",amount:"2,10,200",siteId:1,subcontract:"MSR" as const,purpose:"Parts",invoice:true})).toBeNull();
   });
   it.each(["","-1","1.234","1e3","Infinity","2,1,200","12,34","1,234,56","1,,000","01,000","1,000.123","1,000,000,000,000","1000000000000","₹1,000","foo"])("rejects invalid amounts: %s",v=>expect(toPaise(v)).toBeNull());
   it("requires nonzero amount, assigned site, supplier, purpose and invoice on submission",()=>{
-    const ready={supplier:"Sample supply",amount:"1.20",siteId:1,purpose:"Parts",invoice:true};
+    const ready={supplier:"Sample supply",amount:"1.20",siteId:1,subcontract:"MSR" as const,purpose:"Parts",invoice:true};
     expect(submissionError(ready)).toBeNull();
-    for(const row of [{supplier:" "},{amount:"0.00"},{siteId:null},{purpose:""},{invoice:false}])expect(submissionError({...ready,...row})).not.toBeNull();
+    for(const row of [{supplier:" "},{amount:"0.00"},{siteId:null},{subcontract:null},{purpose:""},{invoice:false}])expect(submissionError({...ready,...row})).not.toBeNull();
   });
   it("permits only drafts and clarification corrections to be edited",()=>{
     expect(editable("draft")).toBe(true);expect(editable("clarification")).toBe(true);

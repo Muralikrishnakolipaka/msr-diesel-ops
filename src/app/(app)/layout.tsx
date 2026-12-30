@@ -18,6 +18,8 @@ const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
   { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
   { href: "/dpr", label: "DPR", icon: "dpr", needs: "report.view" },
+  { href: "/indents", label: "Indent Creation & Records", icon: "indents", needs: "indent.view" },
+  { href: "/service", label: "Service Report", icon: "service", needs: "service.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
   { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
@@ -48,7 +50,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <header className="app-header wrap">
         <Link href={home} className="app-brand">
           <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
-          <span className="app-brand__copy"><strong>{companyName}</strong><small>Assert Management Group</small></span>
+          <span className="app-brand__copy"><strong>{companyName}</strong><small>Asset Management Group</small></span>
         </Link>
         <ChartTip />
       <AppNavigation links={links} />

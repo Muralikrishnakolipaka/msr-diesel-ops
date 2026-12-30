@@ -2,7 +2,7 @@
 
 Proposed requirement update for owner review, independent of any previous feature branch.
 
-- Signed-in header subtitle is exactly "Assert Management Group". Company name and logo stay unchanged.
+- Signed-in header subtitle is exactly "Asset Management Group". Company name and logo stay unchanged.
 - Each vehicle entry has a required Vehicle Category dropdown: Own or Hire. It starts blank for every new row, even when selecting from the machine register or adding several at once. The user chooses the category each day.
 - The Vehicle dropdown starts at "Select vehicle", not "Not a machine". New rows must identify a vehicle from the register or a vehicle type; the Purpose input is removed. Manual registration remains optional. Existing purpose-only rows retain their names and figures and may be preserved during edits; no new purpose-only lines may be entered.
 - Category is stored per report line, displayed in the saved/submitted and print views, included in daily Excel and audit/change-request summaries. Save, submit and new change requests refuse missing categories for vehicle rows. Old submitted reports and already-pending approval requests remain readable; old blank categories are never guessed.

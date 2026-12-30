@@ -9,7 +9,7 @@ vi.mock("./actions", () => ({ decide: vi.fn() }));
 
 const payment: PaymentView = {
   id: "test-payment-01", version: 2, batchId: "test-batch", date: "2026-12-29", siteId: 1,
-  site: "Test site", supplier: "Sample supplier", amount: "210200.00", purpose: "Parts",
+  site: "Test site", subcontract: "MSR", supplier: "Sample supplier", amount: "210200.00", purpose: "Parts",
   reference: "Invoice 100", status: "pending", directorRemarks: "", creator: "Test creator",
   submittedAt: "2026-12-29T00:00:00.000Z", decidedAt: null, decidedBy: "",
   canEdit: false, canDecide: true,
@@ -56,6 +56,14 @@ describe("Director approval controls", () => {
     expect(render(payment, false)).not.toContain('class="pay-queue-filters"');
   });
 
+  it("renders subcontract in both layouts and includes selected filter and legacy not-set option",()=>{
+    const html=render(payment,true,1,{subcontract:"MSR"});
+    expect(html).toContain('name="subcontract"');
+    expect(html).toContain('value="unassigned"');
+    expect(html).toContain("All sites · MSR · All dates");
+    expect(html).toContain("<dt>Subcontract</dt><dd>MSR</dd>");
+    expect(render({...payment,subcontract:null})).toContain("<dt>Subcontract</dt><dd>—</dd>");
+  });
   it("displays applied filters when closed and preserves all their values and links", () => {
     const html = render({ ...payment, status: "held" }, true, 1, {
       q: "parts", site: 1, status: "held", from: "2026-12-28", to: "2026-12-30",

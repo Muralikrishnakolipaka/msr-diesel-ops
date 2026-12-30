@@ -156,3 +156,22 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 
 /* Backups: numbered set-up steps. */
 .page ol.hint { list-style: decimal; padding-left: 20px; display: grid; gap: 4px; margin: 0 0 12px; }
+
+@media (min-width: 761px) {
+ .app-header:has(.app-nav--desktop a[href="/indents"]), .app-header:has(.app-nav--desktop a[href="/service"]) {
+   display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 16px;
+ }
+ .app-header:has(.app-nav--desktop a[href="/indents"]) .app-nav--desktop,
+ .app-header:has(.app-nav--desktop a[href="/service"]) .app-nav--desktop {
+   grid-column:1/-1; grid-row:2; width:100%; max-width:100%; margin:0;
+ }
+ .app-header:has(.app-nav--desktop a[href="/indents"]) .app-header__right,
+ .app-header:has(.app-nav--desktop a[href="/service"]) .app-header__right { grid-column:2; grid-row:1; }
+ .app-header:has(.app-nav--desktop a[href="/indents"]) .app-brand,
+ .app-header:has(.app-nav--desktop a[href="/service"]) .app-brand { grid-column:1; grid-row:1; }
+ .app-header .app-brand__copy strong { white-space:normal; }
+}
+@media (max-width: 760px), (pointer: coarse) {
+ .page .record-panel :is(input:not([type="file"]),select), .page .pay-module :is(input:not([type="file"]),select) { min-height:44px; font-size:16px; }
+ .page .record-panel :is(.record-panel-actions,.record-filter-actions,.record-confirm) .button { min-height:44px; }
+}

@@ -8,7 +8,7 @@ vi.mock("./actions", () => ({ discard: vi.fn(), savePaymentDrafts: vi.fn(), subm
 describe("payment entry", () => {
   it("renders the approved field order, mobile upload controls and submission actions", () => {
     const html = renderToStaticMarkup(<PaymentEntry sites={[{ id: 1, name: "Test site" }]} initialDate="2026-12-29" batchId="batch" firstId="first" editing={null} />);
-    const fields = ["Supplier", "Amount", "Site", "Purpose", "Reference", "Browse invoice"].map(name => html.indexOf(`aria-label="${name}, payment 1"`));
+    const fields = ["Supplier", "Amount", "Site", "Subcontract", "Purpose", "Reference", "Upload invoice"].map(name => html.indexOf(`aria-label="${name}, payment 1"`));
     expect(fields.every((index, i) => index >= 0 && (i === 0 || index > fields[i - 1]))).toBe(true);
     expect(html).toContain('capture="environment"');
     expect(html).toContain("application/pdf");

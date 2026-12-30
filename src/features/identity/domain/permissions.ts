@@ -1,4 +1,11 @@
 export const PERMISSIONS = {
+  "indent.view": "See spare part requests and purchase history",
+  "indent.create": "Create spare part requests",
+  "indent.confirm": "Confirm spare part purchases",
+  "indent.export": "Download indent records",
+  "service.view": "See vehicle service records",
+  "service.create": "Record vehicle service",
+  "service.export": "Download service records",
   "payment.view": "See daily payments",
   "payment.create": "Enter and submit daily payments",
   "payment.approve": "Decide payments (Director role only)",
@@ -38,7 +45,7 @@ export const SEEDED_ROLES: Record<string, readonly Permission[]> = {
   [ADMINISTRATOR]: ALL_PERMISSIONS,
   [DIRECTOR]: ["payment.view", "payment.approve", "payment.export"],
   "Payment user": ["payment.view", "payment.create", "payment.export"],
-  "Site manager": ["report.view", "report.create", "report.edit", "report.export", "asset.view", "dashboard.view"],
-  "Office checker": ["report.view", "report.verify", "report.edit", "report.export", "asset.view", "dashboard.view"],
-  Viewer: ["report.view", "report.export", "asset.view", "dashboard.view"],
+  "Site manager": ["indent.view", "indent.create", "indent.export", "service.view", "service.create", "service.export", "report.view", "report.create", "report.edit", "report.export", "asset.view", "dashboard.view"],
+  "Office checker": ["indent.view", "indent.confirm", "indent.export", "service.view", "service.export", "report.view", "report.verify", "report.edit", "report.export", "asset.view", "dashboard.view"],
+  Viewer: ["indent.view", "indent.export", "service.view", "service.export", "report.view", "report.export", "asset.view", "dashboard.view"],
 };

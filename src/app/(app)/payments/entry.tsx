@@ -1,21 +1,23 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus, Camera, Upload } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import type { PaymentVersion, PaymentView } from "@/features/payments/application/payments";
-import { MAX_BATCH_ROWS, MAX_INVOICE_BYTES, money, submissionError, totalAmounts } from "@/features/payments/domain/payment";
-import { discard, savePaymentDrafts, submitPaymentRows } from "./actions";
+import { MAX_BATCH_ROWS, MAX_INVOICE_BYTES, money, submissionError, totalAmounts, SUBCONTRACTS, type Subcontract } from "@/features/payments/domain/payment";
+import { discard, removePaymentInvoice, savePaymentDrafts, submitPaymentRows } from "./actions";
 
-type Row={id:string;version:number|null;siteId:number|null;supplier:string;amount:string;purpose:string;reference:string;invoice:PaymentVersion["invoice"];file:File|null};
+import { InvoicePicker, InvoicePreview } from "@/components/app/invoice-picker";
+
+type Row={id:string;version:number|null;siteId:number|null;subcontract:Subcontract|null;supplier:string;amount:string;purpose:string;reference:string;invoice:PaymentVersion["invoice"];file:File|null};
 type Site={id:number;name:string};
-const blank=(id:string):Row=>({id,version:null,siteId:null,supplier:"",amount:"",purpose:"",reference:"",invoice:null,file:null});
+const blank=(id:string):Row=>({id,version:null,siteId:null,subcontract:null,supplier:"",amount:"",purpose:"",reference:"",invoice:null,file:null});
 const uuid=()=>{
   if(typeof crypto.randomUUID==="function")return crypto.randomUUID();
   const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
   const h=Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
   return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
 };
-const fromPayment=(p:PaymentView):Row=>({...blank(p.id),version:p.version,siteId:p.siteId,supplier:p.supplier,amount:p.amount,purpose:p.purpose,reference:p.reference,invoice:p.invoice});
+const fromPayment=(p:PaymentView):Row=>({...blank(p.id),version:p.version,siteId:p.siteId,subcontract:p.subcontract,supplier:p.supplier,amount:p.amount,purpose:p.purpose,reference:p.reference,invoice:p.invoice});
 
 export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:Site[];initialDate:string;batchId:string;firstId:string;editing:PaymentView|null}) {
   const router=useRouter();
@@ -45,6 +47,10 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
     }
     setRows(old=>old.length===1?[blank(uuid())]:old.filter(r=>r.id!==row.id));
   }
+  async function clearSaved(row:Row){
+    if(!row.version||busy||!window.confirm("Remove this invoice? Previous versions remain in history."))return;
+    setBusy(true);try{const result=await removePaymentInvoice({id:row.id,version:row.version});if(result.value)change(row.id,result.value);else setError(result.error??"Unable to remove invoice.");}catch{setError("Unable to remove invoice. Reopen Payment History.");}finally{setBusy(false);}
+  }
   async function save(submit:boolean){
     if(busy)return;
     setError("");setMessage("");
@@ -59,7 +65,7 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
     setBusy(true);
     try{
       // Save metadata first, then each file independently. A failed upload leaves recoverable drafts.
-      const result=await savePaymentDrafts({batchId:batch,date,rows:rows.map(({id,version,siteId,supplier,amount,purpose,reference})=>({id,version,siteId,supplier,amount,purpose,reference}))});
+      const result=await savePaymentDrafts({batchId:batch,date,rows:rows.map(({id,version,siteId,subcontract,supplier,amount,purpose,reference})=>({id,version,siteId,subcontract,supplier,amount,purpose,reference}))});
       if(result.error||!result.value){setError(result.error??"Unable to save payments.");return;}
       setDateLocked(true);
       let current=rows.map(r=>({...r,...result.value.find(v=>v.id===r.id)!}));
@@ -86,7 +92,7 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
         <label className="pay-date"><span>Payment date</span><input type="date" value={date} disabled={busy||dateLocked} onChange={e=>setDate(e.target.value)} /></label>
       </div>
       <div className="pay-sheet" role="region" aria-label="Payment entry sheet" tabIndex={0}>
-        <div className="pay-grid pay-head" aria-hidden="true">{["S.No.","Supplier *","Amount (₹) *","Site *","Purpose *","Reference","Invoice Upload *",""].map((h,i)=><span key={i}>{h}</span>)}</div>
+        <div className="pay-grid pay-head" aria-hidden="true">{["S.No.","Supplier *","Amount (₹) *","Site *","Subcontract *","Purpose *","Reference","Invoice Upload *",""].map((h,i)=><span key={i}>{h}</span>)}</div>
         {rows.map((r,i)=><fieldset key={r.id} className="pay-grid pay-row" disabled={busy}>
           <legend className="sr-only">Payment {i+1}</legend>
           <div className="pay-row-title"><strong>Payment {i+1}</strong>{!clarification&&<button type="button" className="link link--danger" onClick={()=>void remove(r)}>Remove</button>}</div>
@@ -94,12 +100,13 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
           <label className="pay-field pay-supplier"><span>Supplier *</span><input aria-label={`Supplier, payment ${i+1}`} maxLength={120} placeholder="Supplier name" value={r.supplier} onChange={e=>change(r.id,{supplier:e.target.value})}/></label>
           <label className="pay-field"><span>Amount (₹) *</span><input aria-label={`Amount, payment ${i+1}`} inputMode="decimal" placeholder="0.00" maxLength={20} value={r.amount} onChange={e=>change(r.id,{amount:e.target.value})}/></label>
           <label className="pay-field"><span>Site *</span><select aria-label={`Site, payment ${i+1}`} value={r.siteId??""} disabled={!!clarification||(r.version!==null&&r.siteId!==null)} onChange={e=>change(r.id,{siteId:e.target.value?Number(e.target.value):null})}><option value="">Select site</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+          <label className="pay-field"><span>Subcontract *</span><select aria-label={`Subcontract, payment ${i+1}`} value={r.subcontract??""} onChange={e=>change(r.id,{subcontract:(e.target.value||null) as Subcontract|null})}><option value="">Select</option>{SUBCONTRACTS.map(s=><option key={s}>{s}</option>)}</select></label>
           <label className="pay-field pay-purpose"><span>Purpose *</span><input aria-label={`Purpose, payment ${i+1}`} placeholder="Payment purpose" maxLength={300} value={r.purpose} onChange={e=>change(r.id,{purpose:e.target.value})}/></label>
           <label className="pay-field pay-reference"><span>Reference</span><input aria-label={`Reference, payment ${i+1}`} maxLength={100} placeholder="Invoice / ref. no." value={r.reference} onChange={e=>change(r.id,{reference:e.target.value})}/></label>
           <div className="pay-field pay-invoice"><span>Invoice Upload *</span>
-            {r.file?<div className="pay-file"><FileText size={15}/><span title={r.file.name}>{r.file.name}</span><button type="button" className="link" aria-label="Clear selected invoice" onClick={()=>change(r.id,{file:null})}>×</button></div>:r.invoice?<a className="pay-file" target="_blank" rel="noopener noreferrer" href={`/payments/invoice/${r.invoice.id}`}><FileText size={15}/><span title={r.invoice.filename}>{r.invoice.filename}</span></a>:null}
-            <div className="pay-upload"><label className="pay-upload-button"><Upload size={15}/><span>{r.file||r.invoice?"Replace":"Browse"}</span><input type="file" aria-label={`Browse invoice, payment ${i+1}`} accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>{selectFile(r.id,e.target.files?.[0]);e.target.value="";}}/></label>
-            <label className="pay-upload-button" title="Take photo"><Camera size={16}/><span>Camera</span><input type="file" aria-label={`Take invoice photo, payment ${i+1}`} accept="image/*" capture="environment" onChange={e=>{selectFile(r.id,e.target.files?.[0]);e.target.value="";}}/></label></div>
+            <div className="msr-upload-row"><InvoicePicker label={`Upload invoice, payment ${i+1}`} disabled={busy} onSelect={file=>selectFile(r.id,file)}/>
+              {r.file?<><span className="msr-file-name" title={r.file.name}><FileText size={15}/>{r.file.name}</span><button type="button" className="link" aria-label="Clear selected invoice" onClick={()=>change(r.id,{file:null})}>×</button></>:r.invoice?<><InvoicePreview url={`/payments/invoice/${r.invoice.id}`} contentType={r.invoice.contentType} filename={r.invoice.filename}/><button type="button" className="link" aria-label="Remove saved invoice" onClick={()=>void clearSaved(r)}>×</button></>:null}
+            </div>
           </div>
           {!clarification&&<button type="button" className="link link--danger pay-remove" aria-label={`Remove payment ${i+1}`} onClick={()=>void remove(r)}>×</button>}
         </fieldset>)}
