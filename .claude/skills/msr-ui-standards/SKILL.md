@@ -4,7 +4,7 @@ description: Use when building or changing any screen, component or style in thi
 ---
 # Screen standards
 
-Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Colours only through the CSS tokens in `src/app/globals.css`; light and dark both. Inter, tabular figures. Alerts are bright orange (`--bad`), not red.
+Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Colours only through the CSS tokens in `src/app/globals.css`; light and dark both. Urbanist, tabular figures. No extra colour sheets over the tokens. Alerts are bright orange (`--bad`), not red.
 
 **Usability**
 - Show the result before saving (balance updates as you type).

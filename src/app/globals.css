@@ -1679,3 +1679,70 @@ label.filefield .filefield__box input[type="file"] {
   .crusher-group__fields, .crusher-group__component { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crusher-group__fields > :first-child, .crusher-group__component > strong { grid-column: 1 / -1; }
 }
+
+/* The entry screen. */
+.report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.report-head h1, .report-head p { margin: 0; }
+
+@media (max-width: 639px) {
+  .page .form .report-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .report-figures > .hint, .report-figures > .wide { grid-column: 1 / -1; }
+  .page .form .report-figures input { min-height: 44px; font-size: 16px; }
+}
+
+/* Cadra's shell and controls: ink tabs, pill fields, small capital table heads, a floating dock. */
+.app-nav__item.is-active { background: var(--ink); color: var(--on-ink); }
+.page .form input:not([type="checkbox"]), .page .form select, .page .card input:not([type="checkbox"]), .page .card select { border-radius: 999px; padding-inline: 14px; }
+.page .form textarea { border-radius: 16px; }
+.page .table th { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.page .button { border-radius: 999px; }
+.page > h1, .page .page-heading h1, .page .report-head h1 { font-size: clamp(28px, 2.6vw, 38px); font-weight: 600; letter-spacing: -0.025em; }
+.page .form .vehicles__row input:not([type="checkbox"]), .page .form .vehicles__row select { border-radius: 14px; }
+
+.app-dock { display: none; }
+@media (min-width: 1100px) and (min-height: 600px) {
+  .app-dock {
+    position: fixed;
+    z-index: 20;
+    left: 14px;
+    top: 0;
+    bottom: 0;
+    margin: auto 0;
+    height: fit-content;
+    max-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border-radius: 999px;
+    background: var(--dock);
+    color: var(--on-dock);
+    box-shadow: 0 20px 40px -18px rgba(10, 20, 30, 0.45);
+  }
+  .app-dock__btn { position: relative; display: grid; place-items: center; width: 40px; height: 40px; flex: 0 1 40px; min-height: 30px; border-radius: 50%; color: inherit; }
+  .app-dock__btn .app-nav__icon { display: block; }
+  .app-dock__btn:hover, .app-dock__btn:focus-visible, .app-dock__btn[aria-current="page"] { background: color-mix(in srgb, var(--on-dock) 16%, transparent); color: var(--on-dock); }
+  .app-dock__tip {
+    position: absolute;
+    left: calc(100% + 14px);
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--raised);
+    color: var(--text);
+    box-shadow: var(--shadow-pop);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .app-dock__btn:hover .app-dock__tip, .app-dock__btn:focus-visible .app-dock__tip { opacity: 1; }
+  :root:has(.app-dock) .app-header, :root:has(.app-dock) main.page { padding-left: 80px; }
+  .app-header .app-nav--desktop:has(~ .app-dock) .app-nav__more { display: none; }
+}
+/* Machine form on a phone: short boxes sit in pairs; the type and number keep a row each. */
+@media (max-width: 420px) {
+  .page .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .page .pairs:not(.pairs--dates) > label:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .page .form .pairs input:not([type="checkbox"]), .page .form .pairs select { width: 100%; min-width: 0; min-height: 44px; }
+}
