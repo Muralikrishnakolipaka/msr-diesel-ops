@@ -1,6 +1,5 @@
 "use client";
 import { useState,useId } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { useRecordQuery } from "@/components/app/record-client";
@@ -8,14 +7,41 @@ import type { SiteChoice } from "@/components/app/record-ui";
 import type { IndentRow, indentSuggestions } from "@/features/records/application/records";
 import { saveIndents, purchaseIndent } from "./actions";
 const blank=(id:string,date:string):IndentRow=>({id,date,siteId:0,description:"",uom:"No",quantity:"",supplier:""});
-function Description({value,onChange,label}:{value:string;onChange:(s:string)=>void;label:string}){
+type RowProps={
+  row:IndentRow; index:number; sites:SiteChoice[]; today:string; supplierList:string;
+  busy:boolean; canRemove:boolean; change:(patch:Partial<IndentRow>)=>void; remove:()=>void;
+};
+export function IndentEntryRow({row:r,index:i,sites,today,supplierList,busy,canRemove,change,remove}:RowProps){
   const id=useId();
-  const {data,busy,error}=useRecordQuery<Awaited<ReturnType<typeof indentSuggestions>>>(value.trim().length>=2?"/indents/suggestions?q="+encodeURIComponent(value):null);
-  return <div className="record-description"><label>{label}<input list={id} maxLength={250} required value={value} onChange={e=>onChange(e.target.value)} placeholder="Search or enter material"/></label>
-    <datalist id={id}>{data?.items.map(item=><option key={item} value={item}/>)}</datalist>
-    {busy&&<small className="hint">Searching previous records…</small>}{error&&<small className="hint">{error}</small>}
-    {data?.items.length? <div className="record-suggestions">{data.items.filter(item=>item!==value).slice(0,4).map(item=><button className="button button--quiet button--small" key={item} type="button" onClick={()=>onChange(item)}>{item}</button>)}</div>:null}
-    {data?.history.length?<details open className="record-previous"><summary>Previous purchases ({data.history.length})</summary>{data.history.map(r=><div className="record-previous-line" key={r.id}><strong>{r.purchaseDate} · {r.site}</strong><span>{r.description} · {r.quantity} {r.uom==="No"?"No.":r.uom}</span><span>{r.supplier}</span></div>)}<Link href={"/indents?tab=records&status=purchased&item="+encodeURIComponent(value)}>View all purchase history</Link></details>:null}
+  const selection=JSON.stringify([r.siteId,r.description.trim()]);
+  const [pagination,setPagination]=useState({selection:"",page:1});
+  const page=pagination.selection===selection?pagination.page:1;
+  const site=sites.find(s=>s.id===Number(r.siteId));
+  const url=site&&r.description.trim()?"/indents/suggestions?"+new URLSearchParams({site:String(site.id),q:r.description,page:String(page)}).toString():null;
+  const {data,busy:loading,error}=useRecordQuery<Awaited<ReturnType<typeof indentSuggestions>>>(url);
+  const pages=data?Math.max(1,Math.ceil(data.count/data.pageSize)):1;
+  const move=(next:number)=>setPagination({selection,page:next});
+  return <div className="indent-entry-group">
+    <fieldset className="record-entry-row indent-entry-row" disabled={busy}>
+      <legend className="sr-only">Item {i+1}</legend><strong className="record-row-number">{i+1}</strong>
+      <label>Date<input required type="date" max={today} value={r.date} onChange={e=>change({date:e.target.value})}/></label>
+      <label>Site<select required value={Number(r.siteId)||""} onChange={e=>change({siteId:Number(e.target.value)})}><option value="">Select site</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <div className="record-description"><label>Description<input list={id} maxLength={250} required value={r.description} onChange={e=>change({description:e.target.value})} placeholder="Search or enter material"/></label>
+        <datalist id={id}>{data?.items.map(item=><option key={item} value={item}/>)}</datalist>
+        {data?.items.length? <div className="record-suggestions">{data.items.filter(item=>item!==r.description).slice(0,4).map(item=><button className="button button--quiet button--small" key={item} type="button" onClick={()=>change({description:item})}>{item}</button>)}</div>:null}
+      </div>
+      <label>UOM<select value={r.uom} onChange={e=>change({uom:e.target.value as IndentRow["uom"]})}><option value="No">No.</option><option>L</option><option>Set</option></select></label>
+      <label>Quantity<input required type="number" min="0.001" max="99999999999.999" step="0.001" inputMode="decimal" value={r.quantity} onChange={e=>change({quantity:e.target.value})}/></label>
+      <label>Supplier<input list={supplierList} maxLength={120} value={r.supplier} onChange={e=>change({supplier:e.target.value})} placeholder="Supplier name"/></label>
+      <button type="button" aria-label={`Remove item ${i+1}`} className="button button--quiet record-remove" disabled={!canRemove} onClick={remove}><Trash2 size={17}/></button>
+    </fieldset>
+    {url&&<section className="indent-purchase-history" aria-label={`Previous purchases for item ${i+1}`}>
+      <div className="indent-history-head"><div><h3>Previous purchase history</h3><p className="hint">{site?.name} · {r.description.trim()}</p></div>{data&&<span className="hint">{data.count} confirmed purchase{data.count===1?"":"s"}</span>}</div>
+      {loading?<p className="hint" role="status">Searching previous purchases…</p>:error?<p role="alert" className="form__error">{error}</p>:data?.history.length?
+        <><div className="record-table-wrap"><table className="record-table indent-history-table"><thead><tr>{["Purchase date","Site","Description","UOM","Quantity","Supplier"].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>{data.history.map(h=><tr key={h.id}><td data-label="Purchase date">{h.purchaseDate}</td><td data-label="Site">{h.site}</td><td data-label="Description">{h.description}</td><td data-label="UOM">{h.uom==="No"?"No.":h.uom}</td><td data-label="Quantity">{h.quantity}</td><td data-label="Supplier">{h.supplier}</td></tr>)}</tbody>
+        </table></div>{pages>1&&<div className="record-pagination"><span>Page {page} / {pages}</span><div><button type="button" className="button button--quiet button--small" disabled={page<=1||busy} onClick={()=>move(page-1)}>Previous</button><button type="button" className="button button--quiet button--small" disabled={page>=pages||busy} onClick={()=>move(page+1)}>Next</button></div></div>}</>:<p className="hint" role="status">No confirmed purchases for this item at this site.</p>}
+    </section>}
   </div>;
 }
 export function IndentEntry({sites,today,firstId,suppliers}:{sites:SiteChoice[];today:string;firstId:string;suppliers:string[]}){
@@ -25,16 +51,7 @@ export function IndentEntry({sites,today,firstId,suppliers}:{sites:SiteChoice[];
   async function save(){setBusy(true);setError("");try{const res=await saveIndents(rows);if(res.error)setError(res.error);else{router.push("/indents?tab=records");router.refresh();}}catch{setError("Connection interrupted. Retry with the same rows or check Records.");}finally{setBusy(false);}}
   return <form className="card record-panel" onSubmit={e=>{e.preventDefault();void save();}}>
     <header className="record-panel-head"><h2>New material requests</h2><span className="hint">{rows.length} item{rows.length===1?"":"s"}</span></header>
-    <datalist id={supplierList}>{suppliers.map(s=><option key={s} value={s}/>)}</datalist><div className="record-entry-list">{rows.map((r,i)=><fieldset className="record-entry-row indent-entry-row" key={r.id} disabled={busy}>
-      <legend className="sr-only">Item {i+1}</legend><strong className="record-row-number">{i+1}</strong>
-      <label>Date<input required type="date" max={today} value={r.date} onChange={e=>change(r.id,{date:e.target.value})}/></label>
-      <label>Site<select required value={Number(r.siteId)||""} onChange={e=>change(r.id,{siteId:Number(e.target.value)})}><option value="">Select site</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      <Description label="Description" value={r.description} onChange={description=>change(r.id,{description})}/>
-      <label>UOM<select value={r.uom} onChange={e=>change(r.id,{uom:e.target.value as IndentRow["uom"]})}><option value="No">No.</option><option>L</option><option>Set</option></select></label>
-      <label>Quantity<input required type="number" min="0.001" max="99999999999.999" step="0.001" inputMode="decimal" value={r.quantity} onChange={e=>change(r.id,{quantity:e.target.value})}/></label>
-      <label>Supplier<input list={supplierList} maxLength={120} value={r.supplier} onChange={e=>change(r.id,{supplier:e.target.value})} placeholder="Supplier name"/></label>
-      <button type="button" aria-label={`Remove item ${i+1}`} className="button button--quiet record-remove" disabled={rows.length===1} onClick={()=>setRows(old=>old.filter(x=>x.id!==r.id))}><Trash2 size={17}/></button>
-    </fieldset>)}</div>
+    <datalist id={supplierList}>{suppliers.map(s=><option key={s} value={s}/>)}</datalist><div className="record-entry-list">{rows.map((r,i)=><IndentEntryRow key={r.id} row={r} index={i} sites={sites} today={today} supplierList={supplierList} busy={busy} canRemove={rows.length>1} change={patch=>change(r.id,patch)} remove={()=>setRows(old=>old.filter(x=>x.id!==r.id))}/>)}</div>
     {error&&<p role="alert" className="form__error">{error}</p>}
     <footer className="record-panel-actions"><button type="button" className="button button--quiet" disabled={busy||rows.length>=100} onClick={()=>setRows(old=>[...old,{...blank(crypto.randomUUID(),old.at(-1)?.date??today),siteId:old.at(-1)?.siteId??0}])}><Plus size={17}/> Add Item</button><button type="submit" disabled={busy} className="button">{busy?"Saving…":"Save requests"}</button></footer>
   </form>;

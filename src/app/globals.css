@@ -1774,3 +1774,54 @@ label.filefield .filefield__box input[type="file"] {
  .record-panel-head,.record-panel-actions { padding:12px; }
  .record-panel-actions .button { flex:1; }
 }
+
+/* Live, site-scoped purchase history and compact service search. */
+.indent-entry-group { min-width:0; }
+.indent-purchase-history { margin:0 0 14px; padding:12px; background:var(--well); border:1px solid var(--line-2); border-radius:12px; }
+.indent-history-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.indent-history-head h3 { margin:0; font-size:15px; }
+.indent-history-head p { margin:4px 0 0; overflow-wrap:anywhere; }
+.indent-history-table { min-width:0; table-layout:auto; }
+.indent-history-table th,.indent-history-table td { padding:8px 10px; }
+.indent-purchase-history .record-pagination { padding:10px 0 0; }
+.service-search { display:grid; gap:4px; width:min(260px,100%); font-size:13px; font-weight:650; }
+.service-search input { width:100%; min-width:0; min-height:40px; }
+@media(max-width:1100px) {
+  .indent-history-table tr { margin:8px 0; }
+}
+@media(max-width:600px) {
+  .service-panel-head { align-items:flex-start; }
+  .service-search { width:100%; }
+  .service-search input { min-height:44px; font-size:16px; }
+}
+
+/* Recognizable factory-style equipment finishes; independent of status colours. */
+.fleet-machine-icon {
+  --machine-body:#7893ab;
+  --machine-outline:#263442;
+  --machine-tire:#30373d;
+  --machine-metal:#a4b4bf;
+  --machine-glass:#bde2ef;
+  --machine-white:#f3f5f3;
+  --machine-tipper-bed:#c2c9ce;
+  --machine-trailer-bed:#a83e38;
+  --machine-mixer-stripe:#2675b7;
+  --machine-bowser-tank:#e0e1db;
+}
+.fleet-machine-icon[data-machine="excavator"] { --machine-body:#ec7b24; }
+.fleet-machine-icon[data-machine="tipper"] { --machine-body:#2e77b5; }
+.fleet-machine-icon[data-machine="loader"] { --machine-body:#f5ba29; }
+.fleet-machine-icon[data-machine="crusher"] { --machine-body:#d64936; }
+.fleet-machine-icon[data-machine="crawler"] { --machine-body:#a98b4f; }
+.fleet-machine-icon[data-machine="compressor"] { --machine-body:#f7ce38; }
+.fleet-machine-icon[data-machine="hydra"] { --machine-body:#299d9b; }
+.fleet-machine-icon[data-machine="mixer"] { --machine-body:#2e75b6; }
+.fleet-machine-icon[data-machine="trailer"] { --machine-body:#e7e9e9; }
+.fleet-machine-icon[data-machine="backhoe"] { --machine-body:#f1ac19; }
+.fleet-machine-icon[data-machine="dozer"] { --machine-body:#d99b24; }
+.fleet-machine-icon[data-machine="generator"] { --machine-body:#63915a; }
+.fleet-machine-icon[data-machine="bowser"] { --machine-body:#ca4735; }
+.fleet-machine-icon[data-machine="car"] { --machine-body:#e0e4e7; }
+.fleet-machine-icon[data-machine="breaker"] { --machine-body:#e69434; }
+.fleet-machine-icon[data-machine="tanker"] { --machine-body:#63b2dc; }
+.fleet-machine-icon[data-machine="tractor"] { --machine-body:#3e954b; }

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe,it,expect,vi } from "vitest";
-import { IndentEntry } from "./entry";
+import { IndentEntry, IndentEntryRow } from "./entry";
 import { ServiceEntry } from "../service/entry";
 vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn(),refresh:vi.fn()})}));
 vi.mock("./actions",()=>({saveIndents:vi.fn(),purchaseIndent:vi.fn()}));
@@ -15,9 +15,18 @@ describe("record entry layouts",()=>{
     expect(html).toContain("No.");
     expect(html).toContain("Set");
   });
+  it("renders live history below the item fields without saving",()=>{
+    const html=renderToStaticMarkup(<IndentEntryRow row={{id:"item",date:today,siteId:1,description:"Hydraulic Oil",uom:"L",quantity:"",supplier:""}} index={0} sites={sites} today={today} supplierList="suppliers" busy={false} canRemove={false} change={()=>{}} remove={()=>{}}/>);
+    expect(html.indexOf("Previous purchase history")).toBeGreaterThan(html.indexOf("Supplier"));
+    expect(html).toContain("Araku · Hydraulic Oil");
+    expect(html).toContain("Searching previous purchases");
+  });
   it("includes site-dependent machine and vehicle search, unit and one invoice picker",()=>{
     const html=renderToStaticMarkup(<ServiceEntry sites={sites} today={today} firstId="first"/>);
     for(const name of ["Site","Machine Type","Search vehicle","Vehicle No.","Service Reading","Hours","KM","Upload service invoice","Save service"])expect(html).toContain(name);
+    expect(html.indexOf("Search vehicle")).toBeLessThan(html.indexOf("Machine Type"));
+    expect(html.indexOf("Machine Type")).toBeLessThan(html.indexOf("Vehicle No."));
+    expect(html).toContain('class="service-search"');
     expect(html).toContain('capture="environment"');
     expect(html).toContain("Browse Files");
     expect(html).toContain("Gallery");

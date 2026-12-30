@@ -74,15 +74,21 @@ export async function listIndents(db:PrismaClient,actor:AccessScope,raw:unknown,
   if(excel){if(rows.length>5000)throw new Refused("Narrow your filters to export at most 5,000 records.");await record(db,{actor,action:"indent.exported",subjectType:"indent",subjectId:"records",after:{count:rows.length}});}
   return {rows:rows.map(indentView),count,filters:f};
 }
-export async function indentSuggestions(db:PrismaClient,actor:AccessScope,q:string){
+export async function indentSuggestions(db:PrismaClient,actor:AccessScope,site:unknown,q:string,rawPage:unknown=1){
   requirePermission(actor,"indent.view");
+  const selectedSite=siteId.parse(site);
+  allowed(actor,selectedSite);
   const query=keyFor(z.string().max(250).parse(q));
-  if(query.length<2)return {items:[],history:[]};
-  const [items,history]=await Promise.all([
-    db.indentItem.groupBy({by:["descriptionKey"],where:{...scopeWhere(actor),descriptionKey:{contains:query}},_min:{description:true},orderBy:{descriptionKey:"asc"},take:15}),
-    db.indentItem.findMany({where:{...scopeWhere(actor),descriptionKey:query,purchaseDate:{not:null}},select:indentSelect,orderBy:{purchaseDate:"desc"},take:20})
+  const page=z.coerce.number().int().min(1).max(100000).parse(rawPage);
+  const pageSize=25;
+  if(!query)return {items:[],history:[],count:0,page,pageSize};
+  const where:Prisma.IndentItemWhereInput={siteId:selectedSite,descriptionKey:query,purchaseDate:{not:null}};
+  const [items,history,count]=await Promise.all([
+    db.indentItem.groupBy({by:["descriptionKey"],where:{siteId:selectedSite,descriptionKey:{contains:query}},_min:{description:true},orderBy:{descriptionKey:"asc"},take:15}),
+    db.indentItem.findMany({where,select:indentSelect,orderBy:[{purchaseDate:"desc"},{id:"desc"}],skip:(page-1)*pageSize,take:pageSize}),
+    db.indentItem.count({where}),
   ]);
-  return {items:items.flatMap(i=>i._min.description?[i._min.description]:[]),history:history.map(indentView)};
+  return {items:items.flatMap(i=>i._min.description?[i._min.description]:[]),history:history.map(indentView),count,page,pageSize};
 }
 export async function indentSuppliers(db:PrismaClient,actor:AccessScope){
   requirePermission(actor,"indent.view");
