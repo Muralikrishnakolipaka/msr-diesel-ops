@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PaymentView } from "@/features/payments/application/payments";
 import { PaymentList } from "./ui";
+import type { ComponentProps } from "react";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("./actions", () => ({ decide: vi.fn() }));
@@ -14,11 +15,58 @@ const payment: PaymentView = {
   canEdit: false, canDecide: true,
   invoice: { id: 1, revision: 1, filename: "bill.pdf", contentType: "application/pdf", size: 99, sha256: "test", createdAt: "2026-12-29T00:00:00.000Z" },
 };
-const render = (p: PaymentView, queue = true, page = 1) => renderToStaticMarkup(
-  <PaymentList list={{ rows: [p], count: page === 1 ? 1 : 21, pageSize: 20, summary: [], filters: { q: "", site: 0, status: "", from: "", to: "", page } }} sites={[{ id: 1, name: "Test site" }]} queue={queue} canExport />,
+const summary: ComponentProps<typeof PaymentList>["list"]["summary"] = [
+  { status: "draft", count: 1, amount: "500.00" },
+  { status: "pending", count: 2, amount: "30000.00" },
+  { status: "approved", count: 6, amount: "391039.00" },
+  { status: "held", count: 1, amount: "16000.00" },
+  { status: "clarification", count: 0, amount: "0.00" },
+];
+const render = (p: PaymentView, queue = true, page = 1, filters: Partial<ComponentProps<typeof PaymentList>["list"]["filters"]> = {}, cards = summary) => renderToStaticMarkup(
+  <PaymentList list={{ rows: [p], count: page === 1 ? 1 : 21, pageSize: 20, summary: cards, filters: { q: "", site: 0, status: "", from: "", to: "", page, ...filters } }} sites={[{ id: 1, name: "Test site" }]} queue={queue} canExport />,
 );
 
 describe("Director approval controls", () => {
+  it("shows four compact Director summaries in priority order and leaves drafts in History", () => {
+    const html = render(payment);
+    expect(html).toContain('class="pay-summary pay-summary--director"');
+    expect([...html.matchAll(/pay-summary-card--(\w+)/g)].map(m => m[1])).toEqual(["pending", "held", "approved", "clarification"]);
+    expect(html.match(/class="pay-summary-top"/g)).toHaveLength(4);
+    expect(html).toContain("₹3,91,039.00");
+    expect(html).toContain("₹30,000.00");
+    expect(html).toContain("₹16,000.00");
+    expect(html).not.toContain("pay-summary-card--draft");
+    const history = render({ ...payment, status: "draft", canEdit: true, canDecide: false }, false);
+    expect(history).toContain("pay-summary-card--draft");
+    expect(history).toContain("Edit draft");
+    expect(history).not.toContain("pay-summary--director");
+  });
+
+  it("collapses only Director mobile filters, retaining the single GET form and all-date context", () => {
+    const html = render(payment);
+    expect(html).toContain('class="pay-queue-filters" data-open="false"');
+    expect(html).toContain('aria-label="Search and filters" aria-expanded="false"');
+    expect(html).toContain("Pending &amp; Hold · All sites · All dates");
+    expect(html).toContain('class="pay-queue-count">1 payment</span>');
+    expect(html.match(/class="form pay-filters"/g)).toHaveLength(1);
+    expect(html).toContain('action="/payments" method="get"');
+    expect(html).toContain('name="from" value=""');
+    expect(html).toContain('name="to" value=""');
+    expect(render(payment, false)).not.toContain('class="pay-queue-filters"');
+  });
+
+  it("displays applied filters when closed and preserves all their values and links", () => {
+    const html = render({ ...payment, status: "held" }, true, 1, {
+      q: "parts", site: 1, status: "held", from: "2026-12-28", to: "2026-12-30",
+    });
+    expect(html).toContain("Hold · Test site · 2026-12-28 to 2026-12-30 · Search: parts");
+    expect(html).toContain('value="parts"');
+    expect(html).toContain('value="held" selected=""');
+    expect(html).toContain('value="2026-12-28"');
+    expect(html).toContain('value="2026-12-30"');
+    expect(html).toContain('pay-summary-card--held pay-selected');
+  });
+
   it("shows an eye-only invoice link and three icon actions in both desktop rows and mobile cards", () => {
     const html = render(payment);
     expect(html).not.toContain("Review payment");
