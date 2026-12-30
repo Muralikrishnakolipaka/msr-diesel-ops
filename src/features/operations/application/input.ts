@@ -49,7 +49,7 @@ export const reportInput = z.object({
   remarks: text(2000),
   custom: z.record(z.string(), z.string().max(300)).default({}),
   reason: text(300),
-  lines: z.array(lineInput).max(200),
+  lines: z.array(lineInput).max(2000),
 });
 
 export type ReportInput = z.input<typeof reportInput>;
@@ -83,7 +83,8 @@ export function validateVehicleRows(lines: readonly z.output<typeof lineInput>[]
   const groups = new Map<string, typeof lines[number][]>();
   for (const line of lines) {
     if (!line.crusherRole && !line.crusherGroup) continue;
-    if (!line.crusherRole || !line.crusherGroup?.trim() || line.assetId !== null || line.vehicleTypeId !== null || line.registration || line.manualVehicleName || line.purpose) {
+    const linkedFuel = line.crusherRole === "fuel" && line.assetId !== null;
+    if (!line.crusherRole || !line.crusherGroup?.trim() || (!linkedFuel && (line.assetId !== null || line.vehicleTypeId !== null || line.registration)) || line.manualVehicleName || line.purpose) {
       throw new Refused("Enter a crusher group name; its components do not need registration numbers.");
     }
     if (line.meterUnit !== "hours" || (line.crusherRole === "fuel" ? [line.startMeter, line.closeMeter, line.run].some(v => v !== null) : line.litres !== 0)) {

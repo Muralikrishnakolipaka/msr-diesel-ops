@@ -47,11 +47,11 @@ export async function reportDays(db: PrismaClient, actor: AccessScope, range: Ra
   }));
 }
 
-export async function issueLines(db: PrismaClient, actor: AccessScope, range: Range) {
+export async function issueLines(db: PrismaClient, actor: AccessScope, range: Range, submittedOnly = false) {
   checkRange(actor, range);
   requirePermission(actor, "report.view");
   const lines = await db.issueLine.findMany({
-    where: { deletedAt: null, report: reportsIn(actor, range) },
+    where: { deletedAt: null, report: { ...reportsIn(actor, range), ...(submittedOnly ? { status: { in: ["submitted", "verified"] } } : {}) } },
     orderBy: [{ report: { reportDate: "asc" } }, { position: "asc" }],
     include: { vehicleType: { select: { label: true } }, report: { select: { reportDate: true, siteId: true, site: { select: { name: true } } } } },
   });

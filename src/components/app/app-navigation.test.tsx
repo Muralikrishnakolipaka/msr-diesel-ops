@@ -8,18 +8,20 @@ const links: AppLink[] = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/analytics", label: "Analytics", icon: "analytics" },
   { href: "/payments", label: "Daily Payments", icon: "payments" },
+  { href: "/dpr", label: "DPR", icon: "dpr" },
   { href: "/check", label: "Office check", icon: "check" },
   { href: "/assets", label: "Machines", icon: "machines" },
 ];
 
 describe("payment navigation", () => {
-  it("keeps Home, Analytics and payments first on desktop and mobile", () => {
+  it("keeps Home, Analytics, Daily Payments and DPR first on desktop and mobile", () => {
     const html = renderToStaticMarkup(<AppNavigation links={links} />);
     const navs = html.split("<nav").slice(1);
     expect(navs).toHaveLength(2);
     for (const nav of navs) {
       expect(nav.indexOf('href="/home"')).toBeLessThan(nav.indexOf('href="/analytics"'));
       expect(nav.indexOf('href="/analytics"')).toBeLessThan(nav.indexOf('href="/payments"'));
+      expect(nav.indexOf('href="/payments"')).toBeLessThan(nav.indexOf('href="/dpr"'));
       expect(nav.match(/<a\b[^>]*href="\/payments"[^>]*>/)?.[0]).toContain('class="app-nav__item is-active"');
     }
     expect(navs[1]).toContain("Office check");

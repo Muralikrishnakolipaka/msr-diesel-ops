@@ -62,6 +62,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
   return (
     <>
       <div className="report-head">
+        <Link className="dpr-back" href={`/dpr?date=${date}`}>← DPR</Link>
         <h1>{site.name}</h1>
         <p><span className={`badge badge--${report?.status ?? "none"}`}>{report?.status ?? "not entered"}</span>
           {report?.submittedBy && ` Submitted by ${report.submittedBy}.`}{report?.verifiedBy && ` Verified by ${report.verifiedBy}.`}</p>

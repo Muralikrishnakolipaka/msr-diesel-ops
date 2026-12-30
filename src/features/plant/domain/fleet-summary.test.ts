@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FleetMachine, fleetSummary, machinesBehind, machineState, withPapers } from "./fleet-summary";
+import { type FleetMachine, fleetSummary, machinesBehind, machineState, mergeLastEntry, withPapers } from "./fleet-summary";
 import type { RegisterAsset } from "./register-stats";
 
 const asset = (over: Partial<RegisterAsset>): RegisterAsset => ({
@@ -18,6 +18,15 @@ describe("fleet summary", () => {
     expect(machineState(" idle ")).toBe("idle");
     expect(machineState("In workshop")).toBe("unset");
     expect(machineState("")).toBe("unset");
+  });
+
+  it("uses No Work for idle and gives newer work precedence, with breakdown winning on the same date", () => {
+    const idle = { date: "2026-12-29", breakdown: false, idle: true };
+    const work = { date: "2026-12-30", breakdown: false, idle: false };
+    expect(machineState("Working", idle)).toBe("idle");
+    expect(machineState("Idle", mergeLastEntry(idle, work))).toBe("working");
+    expect(machineState("Working", mergeLastEntry(idle, { ...idle, breakdown: true }))).toBe("breakdown");
+    expect(machineState("Idle", mergeLastEntry(idle, { ...idle, idle: false }))).toBe("working");
   });
 
   const fleet = [

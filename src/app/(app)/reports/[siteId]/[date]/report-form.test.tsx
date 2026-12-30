@@ -47,6 +47,20 @@ describe("site price carry-forward", () => {
 });
 
 describe("vehicle entry form", () => {
+  it("prefills every assigned vehicle with required coverage and a No Work action", () => {
+    const html = render([], [
+      { id: 5, typeId: 1, label: "Tipper — AP01AB1234", registration: "AP01AB1234" },
+      { id: 6, typeId: 1, label: "Tipper — AP02AB1234", registration: "AP02AB1234" },
+    ]);
+    expect(html).toContain("0 of 2 assigned vehicles accounted for");
+    expect(html).toContain("Tipper — AP01AB1234");
+    expect(html).toContain("Tipper — AP02AB1234");
+    expect(html).toContain('aria-label="Mark vehicle 1 No Work"');
+    expect(html).toContain('aria-label="Mark vehicle 2 No Work"');
+    expect(html).not.toContain('aria-label="Remove vehicle 1"');
+    expect(html).not.toContain('aria-label="Remove vehicle 2"');
+  });
+
   it("excludes a vehicle already saved in another row, including matching manual registration", () => {
     const machines = [{ id: 5, typeId: 1, label: "Tipper — AP01AB1234", registration: "AP01AB1234" }];
     const other = { ...vehicle, id: 2, registration: "TEST-2" };

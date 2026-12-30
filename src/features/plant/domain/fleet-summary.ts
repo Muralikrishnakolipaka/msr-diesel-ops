@@ -12,11 +12,19 @@ export const PAPER_NAMES: Record<DocumentKey, string> = { ...DOCUMENTS, fitnessO
 export interface LastEntry {
   date: string;
   breakdown: boolean;
+  idle?: boolean;
+}
+
+/** Latest date wins; on one date breakdown wins, then working, then idle. */
+export function mergeLastEntry(a: LastEntry | undefined, b: LastEntry | undefined): LastEntry | undefined {
+  if (!a || (b && b.date > a.date)) return b;
+  if (!b || a.date > b.date) return a;
+  return { date: a.date, breakdown: a.breakdown || b.breakdown, idle: Boolean(a.idle && b.idle) };
 }
 
 /** A recent daily entry says more than the register, where the status is set by hand. */
 export function machineState(registerStatus: string, last?: LastEntry): MachineState {
-  if (last) return last.breakdown ? "breakdown" : "working";
+  if (last) return last.breakdown ? "breakdown" : last.idle ? "idle" : "working";
   const known = (Object.keys(STATES) as MachineState[]).find((key) => STATES[key].toLowerCase() === registerStatus.trim().toLowerCase());
   return known ?? "unset";
 }

@@ -6,6 +6,7 @@ import {
   IndianRupee,
   ChartNoAxesCombined,
   ClipboardCheck,
+  ClipboardList,
   Fuel,
   Truck,
   Files,
@@ -28,15 +29,16 @@ import { useEffect } from "react";
 export type AppLink = {
   href: string;
   label: string;
-  icon: "home" | "payments" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings" | "guide";
+  icon: "home" | "payments" | "dpr" | "analytics" | "check" | "ledger" | "machines" | "documents" | "charts" | "users" | "roles" | "sites" | "lists" | "fields" | "activity" | "backups" | "settings" | "guide";
 };
 
-const mainHrefs = new Set(["/home", "/payments", "/analytics", "/check", "/ledger", "/assets"]);
-const mobileHrefs = new Set(["/home", "/payments", "/analytics", "/check", "/assets"]);
+const mainHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/check", "/ledger", "/assets"]);
+const mobileHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/check", "/assets"]);
 
 const iconMap = {
   home: House,
   payments: IndianRupee,
+  dpr: ClipboardList,
   analytics: ChartNoAxesCombined,
   check: ClipboardCheck,
   ledger: Fuel,
@@ -103,14 +105,14 @@ function Item({ item, active, compact = false }: { item: AppLink; active: boolea
 export function AppNavigation({ links }: { links: AppLink[] }) {
   const pathname = usePathname();
   // A site's daily report belongs to whichever page this person starts from.
-  const start = links.some((item) => item.href === "/home") ? "/home" : "/analytics";
+  const start = links.some((item) => item.href === "/dpr") ? "/dpr" : links.some((item) => item.href === "/home") ? "/home" : "/analytics";
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === start && pathname.startsWith("/reports/"));
   const primary = links.filter((item) => mainHrefs.has(item.href));
   const secondary = links.filter((item) => !mainHrefs.has(item.href));
   const hasPayments = links.some(item => item.href === "/payments");
   const isMobilePrimary = (item: AppLink) => mobileHrefs.has(item.href) && !(hasPayments && item.href === "/check");
-  const mobile = links.filter(isMobilePrimary);
-  const overflow = links.filter((item) => !isMobilePrimary(item));
+  const mobile = links.filter(isMobilePrimary).slice(0, 4);
+  const overflow = links.filter((item) => !mobile.includes(item));
   useClosingMenus();
   const holdsCurrent = (items: AppLink[]) => (items.some((item) => active(item.href)) ? "app-nav__summary is-current" : "app-nav__summary");
 

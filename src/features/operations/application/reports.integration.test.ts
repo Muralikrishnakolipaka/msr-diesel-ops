@@ -110,6 +110,35 @@ describe.skipIf(!url)("daily reports", () => {
     expect((await read(0)).lines[0].assetId).toBe(a.id);
   });
 
+  it("requires all assigned vehicles, atomically rejects incomplete submission, and keeps dated assignments", async () => {
+    const machine = async (registration: string, siteId: number) => (await db.asset.create({ data: {
+      registration, siteId, typeId: vehicle, make: "Maker", model: "", chassis: "", engine: "", owner: "", statusReason: "", remarks: "",
+    } })).id;
+    const a = await machine("DPR-1", site);
+    const b = await machine("DPR-2", other);
+    const on = (date: string) => new Date(date + "T00:00:00Z");
+    await db.assetAssignment.createMany({ data: [
+      { assetId: a, siteId: site, fromDate: on(day(3)), movedBy: "Admin" },
+      { assetId: b, siteId: site, fromDate: on(day(3)), toDate: on(today()), movedBy: "Admin" },
+      { assetId: b, siteId: other, fromDate: on(today()), movedBy: "Admin" },
+    ] });
+    expect((await getReport(db, admin(), site, day(1))).machines.map(m => m.id)).toEqual([a, b]);
+    expect((await getReport(db, admin(), site, today())).machines.map(m => m.id)).toEqual([a]);
+    const worked = line(10, { assetId: a, startMeter: 10, closeMeter: 12 });
+    const idle = line(0, { assetId: b, remarks: "No Work" });
+    const draft = await saveReport(db, admin(), site, day(1), report({ openingLitres: 100, lines: [worked] }));
+    await expect(submitReport(db, admin(), site, day(1), draft.version)).rejects.toThrow("Complete all assigned vehicles");
+    await expect(saveReport(db, admin(), site, day(1), report({ version: draft.version, lines: [worked, { ...idle, trips: 2 }] }), { submit: { place: null } })).rejects.toThrow("No Work");
+    expect((await read(1)).version).toBe(draft.version);
+    expect((await read(1)).status).toBe("draft");
+    expect((await read(1)).lines).toHaveLength(1);
+    const saved = await read(1);
+    await saveReport(db, admin(), site, day(1), report({ version: saved.version, lines: [...saved.lines, idle] }), { submit: { place: null } });
+    expect((await read(1)).status).toBe("submitted");
+    expect((await read(1)).lines[1]).toMatchObject({ assetId: b, remarks: "No Work" });
+    expect((await getReport(db, admin(), other, today())).machines.map(m => m.id)).toEqual([b]);
+  });
+
   it("stores shared crusher HSD once and keeps independent meter readings without registration", async () => {
     const group = [
       line(600, { vehicleTypeId: null, crusherGroup: "Mobile Crusher (Raja Ghosh)", crusherRole: "fuel", registration: "", shift: "night" }),

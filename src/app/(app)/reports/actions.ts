@@ -19,10 +19,7 @@ function done(message: string): FormState {
 export async function saveReport(siteId: number, date: string, input: ReportInput, submit: boolean, place: Place | null = null) {
   return attempt(async () => {
     const who = await actor();
-    // Asked first, so a submission without a location changes nothing.
-    if (submit) reports.requirePlace(who, place);
-    const saved = await reports.saveReport(db(), who, siteId, date, input);
-    if (submit) await reports.submitReport(db(), who, siteId, date, saved.version, place);
+    await reports.saveReport(db(), who, siteId, date, input, submit ? { submit: { place } } : {});
     return done(submit ? "Saved and submitted to the office." : "Saved.");
   });
 }
