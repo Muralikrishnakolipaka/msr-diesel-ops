@@ -9,13 +9,14 @@ import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { signOut } from "../(auth)/actions";
 import { requireUser } from "../session";
+import { homeOf } from "./home/home-of";
 import "./insights.css";
 import "./compact.css";
 
 const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
-  { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
   { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
+  { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
   { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
@@ -37,12 +38,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { companyName } = await getSettings(db());
   const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
-  const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
+  const home = homeOf(scope);
+  // Analytics is the home page of everyone who does not enter reports, so they have no second "Home".
+  const links = LINKS.filter((item) => item.href !== "/home" || home === "/home").filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
     <>
       <header className="app-header wrap">
-        <Link href="/home" className="app-brand">
+        <Link href={home} className="app-brand">
           <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
           <span className="app-brand__copy"><strong>{companyName}</strong><small>Assert Management Group</small></span>
         </Link>

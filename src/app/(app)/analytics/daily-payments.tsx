@@ -21,7 +21,6 @@ export function DailyPayments({ days }: { days: PaymentInsights["days"] }) {
   return (
     <section className="card paydays" aria-labelledby="paydays-title">
       <h3 id="paydays-title">Payments per day</h3>
-      <p className="hint">By where each payment stands. Press a name below to hide or show it.</p>
       <ul className="paydays__legend">
         {PARTS.map(([key, label]) => (
           <li key={key}>

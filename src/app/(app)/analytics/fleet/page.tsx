@@ -5,7 +5,7 @@ import { fleet } from "@/features/analytics/application/insights";
 import { today } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../../session";
-import { FilterBar } from "../filter-bar";
+import { AnalyticsHead } from "../filter-bar";
 import { filters } from "../filters";
 import { refusable } from "../refusal";
 
@@ -19,8 +19,7 @@ export default async function Fleet({ searchParams }: PageProps<"/analytics/flee
 
   return (
     <>
-      <h1>Fleet and reporting</h1>
-      <FilterBar here="/analytics/fleet" sites={chosen.sites} siteId={chosen.range.siteId} from={chosen.range.from} to={chosen.range.to} />
+      <AnalyticsHead scope={scope} here="/analytics/fleet" title="Fleet and reporting" chosen={chosen} />
       {problem && <p role="alert">{problem}</p>}
       {data && (
         <>

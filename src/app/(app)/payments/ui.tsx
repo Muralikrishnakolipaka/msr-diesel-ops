@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Eye, Download } from "lucide-react";
+import { AutoForm } from "@/components/app/auto-form";
 import { DirectorRowActions } from "./row-decision";
 import { DirectorFilters } from "./director-filters";
 import type { PaymentView } from "@/features/payments/application/payments";
@@ -35,15 +36,15 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
   const inv=(p:PaymentView)=>p.invoice?<a className="pay-icon-button pay-invoice-link" href={`/payments/invoice/${p.invoice.id}`} target="_blank" rel="noopener noreferrer" aria-label="Preview invoice" title="Preview invoice"><Eye size={20} aria-hidden="true"/></a>:<span className="hint">—</span>;
   const serial=(index:number)=>(f.page-1)*list.pageSize+index+1;
   const supplier=(p:PaymentView)=>queue?<Link className="pay-id-link" href={`/payments/${p.id}`} title="Payment details">{p.supplier||"Untitled draft"}</Link>:p.supplier||"Untitled draft";
-  const filterForm=<form className="form pay-filters" action="/payments" method="get" aria-label="Payment filters">
+  const filterForm=<AutoForm className="form pay-filters" action="/payments" label="Payment filters" values={{q:f.q,site:String(f.site),status:f.status,from:f.from,to:f.to,sort:f.sort}}>
         <input type="hidden" name="tab" value={tab}/>
-        <label className="pay-search">Search<input name="q" placeholder="Supplier, reference or ID" maxLength={100} defaultValue={f.q}/></label>
+        <label className="pay-search">Search<input type="search" enterKeyHint="search" name="q" placeholder="Supplier, reference or ID" maxLength={100} defaultValue={f.q}/></label>
         <label>Site<select name="site" defaultValue={String(f.site)}><option value="0">All sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>Status<select name="status" defaultValue={f.status}><option value="">{queue?"Pending & Hold":"All statuses"}</option>{(queue?(["pending","held"] as const):Object.keys(STATUS_LABEL) as PaymentStatus[]).map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>
         <label>From<input type="date" name="from" defaultValue={f.from}/></label><label>To<input type="date" name="to" defaultValue={f.to}/></label>
         <label>Sort by<select name="sort" defaultValue={f.sort??""}><option value="">{queue?"Oldest first":"Newest first"}</option>{SORTS.flatMap(([key,label])=>[["asc",key==="date"?"oldest first":key==="amount"?"low to high":"A to Z"],["desc",key==="date"?"newest first":key==="amount"?"high to low":"Z to A"]].map(([way,words])=><option key={key+way} value={`${key}_${way}`}>{label}, {words}</option>))}</select></label>
-        <div className="pay-filter-buttons"><button className="button button--quiet">Apply</button><Link className="link" href={`/payments?tab=${tab}&from=&to=`}>Clear</Link></div>
-      </form>;
+        <div className="pay-filter-buttons"><Link className="link" href={`/payments?tab=${tab}&from=&to=`}>Clear</Link></div>
+      </AutoForm>;
   const column:Record<string,string>={"Payment / Date":"date",Supplier:"supplier","Amount (₹)":"amount",Site:"site",Status:"status"};
   const heading=(h:string)=>{
     const key=column[h];
@@ -54,7 +55,7 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
   return <>
     <div className={`pay-summary${queue?" pay-summary--director":""}`}>{summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card pay-summary-card--${s.status}${f.status===s.status?" pay-selected":""}`}>{queue?<span className="pay-summary-top"><Status status={s.status}/><strong>{s.count}</strong></span>:<><Status status={s.status}/><strong>{s.count}</strong></>}<span>{money(s.amount)}</span></Link>)}</div>
     <section className={`card pay-panel${queue?" pay-director-panel":""}`}>
-      <div className="pay-panel-head"><div><h2>{queue?"Approval queue":"Payment History"}{queue&&<span className="pay-queue-count">{list.count} {list.count===1?"payment":"payments"}</span>}</h2><p className="hint pay-panel-description">{queue?"Pending and held payments from all dates, oldest first, unless filtered.":"Search payment records and approval history."}</p></div>
+      <div className="pay-panel-head"><div><h2>{queue?"Approval queue":"Payment History"}{queue&&<span className="pay-queue-count">{list.count} {list.count===1?"payment":"payments"}</span>}</h2>{queue&&<p className="hint pay-panel-description">Pending and held from all dates, oldest first, unless filtered.</p>}</div>
         {!queue&&canExport&&<a className="button" href={`/payments/excel?${queryString(tab,f)}`}><Download size={16}/> Download Excel</a>}</div>
       {queue?<DirectorFilters key={queryString(tab,{...f,page:undefined})} context={filterContext}>{filterForm}</DirectorFilters>:filterForm}
       {list.rows.length===0?<p className="pay-empty hint">No payments match these filters.</p>:<>

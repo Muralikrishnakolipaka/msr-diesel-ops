@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/app/auto-form";
 import { AreaLine, ChartCard, Columns } from "@/components/charts/charts";
 import { DataTable } from "@/components/charts/data-table";
 import { Tile } from "@/components/charts/tile";
@@ -36,12 +37,11 @@ export default async function Ledger({ searchParams }: PageProps<"/ledger">) {
   return (
     <>
       <h1>Diesel ledger</h1>
-      <form className="form card filters" method="get">
+      <AutoForm action="/ledger" className="form card filters" label="Site and dates" values={{ site: String(siteId), from, to }}>
         <label>Site<select name="site" defaultValue={siteId}>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>From<input type="date" name="from" defaultValue={from} /></label>
         <label>To<input type="date" name="to" defaultValue={to} /></label>
-        <div className="filters__actions"><button className="button">Show</button></div>
-      </form>
+      </AutoForm>
       {refused && <p role="alert">{refused}</p>}
       {book && book.rows.length === 0 && <p>No reports between these dates.</p>}
       {book && book.rows.length > 0 && (
@@ -54,7 +54,7 @@ export default async function Ledger({ searchParams }: PageProps<"/ledger">) {
           </div>
           <div className="board">
             <ChartCard title="Left in tank" wide><AreaLine label="Left in tank" data={byDate.map((r) => ({ label: r.date, value: Number(r.closing) }))} /></ChartCard>
-            <ChartCard title="Used each day" wide><Columns data={byDate.slice(-31).map((r) => ({ label: r.date.slice(5), value: Number(r.used) }))} /></ChartCard>
+            <ChartCard title="Used each day" wide><Columns data={byDate.slice(-31).map((r) => ({ label: r.date, value: Number(r.used) }))} /></ChartCard>
           </div>
           <DataTable
             noun="report"

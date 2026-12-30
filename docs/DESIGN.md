@@ -18,7 +18,7 @@ The public page (`/`) has its own dark telematics look in `src/app/landing.css`,
 | 640 to 1023px | Top tabs | Two-column cards | Scroll with pinned first column |
 | 1024px and up | Top tabs and side dock | Editable grid | Full table |
 
-Touch targets at least 44px. Numeric fields open the numeric keypad.
+Touch targets at least 40px, 44px for daily entry and the bottom bar. Numeric fields open the numeric keypad.
 
 ## Motion
 Purposeful and short (150 to 300 ms): tab pill slides, totals count to the new value, saved rows settle. Landing page may use one staged entrance. Only transform and opacity animate. `prefers-reduced-motion` sets all durations to zero. Nothing is hidden if script fails.
@@ -27,18 +27,25 @@ Purposeful and short (150 to 300 ms): tab pill slides, totals count to the new v
 "Diesel in", "Used", "Left in tank", "Site", "Vehicle", "Machine", "Daily report". Errors say what happened and what to do, next to the field. Destructive actions say what is removed and how to get it back.
 
 ## Density and theme
-Signed-in screens use Cadra's working sizes (`src/app/(app)/compact.css`): 14px text, one header row, 36px controls with a mouse and 44px with touch. Check at 1366×768, 1536×864 and 1280×720 (common Windows laptop sizes, the last two being 1920×1080 at 125% and 150%), at 768px and at 375px.
+Signed-in screens use Cadra's working sizes (`src/app/(app)/compact.css`): 14px text, one header row from 1180px, 34 to 36px controls with a mouse and 40px with touch (44px in daily entry and the bottom bar; fields use 16px type on touch so a phone does not zoom in). Cards sit 12px apart. On a phone figure cards are two to a row, tabs and filter lists are one sliding row, and a table row is its name with the rest as short labelled pairs. Nothing explains how to use the screen. Check at 1366×768, 1536×864 and 1280×720 (common Windows laptop sizes, the last two being 1920×1080 at 125% and 150%), at 768px and at 360px.
 
 Light is the default. The header switch stores the choice in a `theme` cookie, and the server sets `data-theme` on the page, so nothing flashes.
 
 ## Home by role
-A supervisor (may enter, may not verify) lands on the site list to enter the day. Everyone else who may see figures lands on the dashboard: today's progress, the role's figures and charts, then the sites. A role with payments only goes to Daily Payments.
+A supervisor (may enter, may not verify) lands on the site list to enter the day. Everyone else who may see figures or payments lands on Analytics (`home-of.ts`) and has no separate Home in the menu. Each part of Analytics shows only when the role may see it; the Director reads payments first.
+
+## Analytics
+Laid out as Cadra's reporting overview: title with a live status pill, tabs and filters on one row, what is waiting for this person, four figures (ink, accent, two plain), the vehicles table, a trend beside a dial, columns beside a ranking, then every site. Filters apply when chosen (`AutoForm`); there is no Show button.
+
+**Vehicles and machinery**: one row per category with total, working, breakdown, idle and each document split into expired, due soon, valid and no date. Every count links to its vehicles. The state comes from the latest daily entry in the last 14 days, else from the status in Machines; "Not set" appears only when some machine has neither. Below 1100px each category is one line that opens.
+
+**Reports** (`day-reports.ts`): management, office and machine reports, each naming the permissions it needs. Every one can be downloaded to Excel, which is recorded in the activity log.
 
 ## Payment analytics
-The top of Analytics, for anyone with `payment.view`: four figures (raised, approved, waiting, time to decide), each with its last 14 days as bars; payments per day stacked by status; top suppliers, sites and waiting age. No targets are shown until the business sets some. Drafts are never counted.
+Part of Analytics, for anyone with `payment.view`: four figures (raised, approved, waiting, time to decide), most with their recent days as a line; payments per day stacked by status; top suppliers, sites and waiting age. No targets are shown until the business sets some. Drafts are never counted.
 
 ## Charts and tables
-Every chart mark carries a tooltip (`data-tip`, drawn by one `ChartTip`). Ranked bars sort and, when long, search. Tables use `DataTable`: sort on any column, search, and a filter for each column of repeating words. The payment list sorts on the server, so it orders every page. Printed sheets stay plain.
+Every chart mark carries a tooltip (`data-tip`, drawn by one `ChartTip`). Ranked bars sort and, when long, search; the first bar, and the highest column, take the second series colour. Dates are shown as "09 Jan 2027". Tables use `DataTable`: sort on any column, search, and a filter for each column of repeating words. The payment list sorts on the server, so it orders every page. Printed sheets stay plain.
 
 ## Daily Payments
 The Daily Payments tab follows Home. Desktop has an editable sheet with local scrolling, phones have labeled individual cards, tablets use compact cards. Status colors use theme tokens; each Director decision has its own confirmation and required remarks for Hold/Clarification. On mobile where Payments is visible, Office check is available in More to keep four readable primary items.

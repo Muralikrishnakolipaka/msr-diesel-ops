@@ -12,7 +12,9 @@ Theme and tokens: `docs/DESIGN.md` (Cadra, licensed; the repo stays private). Co
 - A wrong action is hard, a right one reversible: soft delete with a reason.
 - An error sits next to its field, says how to fix it and keeps what was typed.
 - Plain words: "Diesel in", "Used", "Left in tank".
-- Every control has a visible label, a 44px touch target, keyboard access and visible focus.
+- Every control says what it is (a label, or a filter whose first choice names it, like "All sites", with an `aria-label`), has a 40px touch target (44px in daily entry and the bottom bar), keyboard access and visible focus.
+- Filters use `AutoForm` and apply when chosen. No Show or Apply button.
+- Keep it compact: `docs/DESIGN.md`, "Density and theme". No sentence that explains the screen.
 
 **Layout**: check 360, 768, 1280×720, 1366×768 and 1536×864. Entry screens are designed for a phone first.
 

@@ -41,6 +41,8 @@ export async function reportDays(db: PrismaClient, actor: AccessScope, range: Ra
     id: r.id, siteId: r.siteId, site: r.site.name, date: day(r.reportDate),
     received: Number(r.received), used: Number(r.used), adjustment: Number(r.adjustment), closing: Number(r.closing),
     pricePerLitre: r.pricePerLitre === null ? null : Number(r.pricePerLitre),
+    opening: Number(r.opening), status: r.status, trips: (r.tripsDay ?? 0) + (r.tripsNight ?? 0), tonnage: Number(r.tonnageDay ?? 0) + Number(r.tonnageNight ?? 0),
+    submittedBy: r.submittedBy, submittedAt: r.submittedAt, verifiedBy: r.verifiedBy,
     createdAt: r.createdAt, custom: (r.custom ?? {}) as Record<string, string>,
   }));
 }
@@ -59,7 +61,7 @@ export async function issueLines(db: PrismaClient, actor: AccessScope, range: Ra
     siteId: l.report.siteId, site: l.report.site.name, date: day(l.report.reportDate),
     litres: Number(l.litres), run: number(l.run), meterUnit: l.meterUnit, trips: l.trips, tonnage: number(l.tonnage),
     feet: l.holes !== null && l.holeDepthFt !== null ? l.holes * Number(l.holeDepthFt) : null,
-    breakdown: l.breakdown, custom: (l.custom ?? {}) as Record<string, string>,
+    breakdown: l.breakdown, remarks: l.remarks, category: l.vehicleCategory, shift: l.shift, custom: (l.custom ?? {}) as Record<string, string>,
   }));
 }
 

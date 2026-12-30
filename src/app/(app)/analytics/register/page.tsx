@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AutoForm } from "@/components/app/auto-form";
 import { ChartCard, Columns, Donut, Matrix, RankBars, type Datum, Stacks } from "@/components/charts/charts";
 import { DataTable } from "@/components/charts/data-table";
 import { Tile } from "@/components/charts/tile";
@@ -9,7 +10,7 @@ import { addDays, today } from "@/features/operations/domain/report";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../../session";
-import { AnalyticsTabs } from "../filter-bar";
+import { AnalyticsHead } from "../filter-bar";
 import { one, type Query } from "../filters";
 
 export const metadata: Metadata = { title: "Register analytics" };
@@ -56,22 +57,15 @@ export default async function Register({ searchParams }: PageProps<"/analytics/r
 
   return (
     <>
-      <h1>Register analytics</h1>
-      <AnalyticsTabs here="/analytics/register" />
-      <form className="form card filters" method="get">
+      <AnalyticsHead scope={scope} here="/analytics/register" title="Register" />
+      <AutoForm action="/analytics/register" className="pfilters pfilters--row" label="Register filters" values={filter as Record<string, string | undefined>}>
         {KEYS.map((key) => (
-          <label key={key}>{NAMES[key]}
-            <select name={key} defaultValue={filter[key] ?? ""}>
-              <option value="">All</option>
-              {options[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-            </select>
-          </label>
+          <select key={key} name={key} aria-label={NAMES[key]} defaultValue={filter[key] ?? ""}>
+            <option value="">{NAMES[key]}: all</option>
+            {options[key].map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
         ))}
-        <div className="filters__actions">
-          <button className="button button--small">Apply</button>
-          {chosen.length > 0 && <Link className="button button--quiet button--small" href="/analytics/register">Clear</Link>}
-        </div>
-      </form>
+      </AutoForm>
       {chosen.length > 0 && (
         <p className="chips">
           {chosen.map((key) => (
@@ -79,6 +73,7 @@ export default async function Register({ searchParams }: PageProps<"/analytics/r
               {NAMES[key]}: <b>{key === "papers" ? PAPERS[filter.papers as keyof typeof PAPERS] : filter[key]}</b> ✕
             </Link>
           ))}
+          <Link href="/analytics/register">Clear all</Link>
         </p>
       )}
 

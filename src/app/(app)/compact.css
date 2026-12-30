@@ -14,8 +14,9 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 .app-header .theme-toggle { flex: 0 0 auto; width: 40px; height: 40px; }
 
 /* One row only when there is room for the entire company name, navigation and account. */
-@media (min-width: 1400px) {
-  .app-header { grid-template-columns: minmax(200px, max-content) minmax(0, 1fr) auto; }
+@media (min-width: 1180px) {
+  .app-header { grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) auto; min-height: 52px; padding-block: 6px; }
+  .app-header .app-nav--desktop .app-nav__icon { display: none; }
   .app-header .app-nav--desktop { grid-column: 2; grid-row: 1; }
   .app-header__right { grid-column: 3; }
 }
@@ -27,7 +28,7 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
   .app-header .app-brand__copy small { font-size: 11px; }
 }
 
-.page { gap: 12px; padding-block: 12px 56px; }
+.page { gap: 12px; padding-block: 8px 40px; }
 .page > h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
 .page h2 { margin: 6px 0 0; font-size: 17px; letter-spacing: -0.01em; }
 .page h3 { font-size: 15px; }
@@ -54,22 +55,12 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 .page .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
 .page .tile { gap: 4px; padding: 12px 14px; border-radius: 18px; }
 .page .tile__label { gap: 8px; font-size: 12.5px; line-height: 1.25; }
-.page .tile__icon { width: 30px; height: 30px; }
-.page .tile__icon svg { width: 15px; height: 15px; }
 .page .tile__value { font-size: 26px; }
 .page .tile__none { font-size: 15px; }
 .page .tile__delta, .page .tile__delta span, .page .tile__note { font-size: 12px; }
 
 .page .board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .page .chartcard { gap: 10px; }
-.page .chartcard figcaption strong { font-size: 15px; }
-.page .chartcard figcaption span { font-size: 12.5px; }
-.page .rank { gap: 0; }
-.page .rank li { gap: 3px 8px; padding: 4px 6px; }
-.page .rank__name, .page .rank__value { font-size: 13px; }
-.page .rank__track { height: 6px; }
-.page .columns { height: 170px; }
-.page .area { height: 180px; }
 .page .pie { gap: 14px; }
 .page .pie__chart { width: 132px; }
 .page .pie__chart strong { font-size: 24px; }
@@ -88,36 +79,75 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 /* Wide laptops fit all eight register figures on one row. */
 @media (min-width: 1200px) {
   .page .tiles--eight { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .page .tiles--eight .tile__icon { display: none; }
+  .page .tiles--eight .chart-icon { display: none; }
   .page .tiles--eight .tile__label { min-height: 2.5em; align-items: flex-start; }
 }
 
-/* Fingers need bigger targets than a mouse does. */
+/* Every chart and table control: slim for a mouse. */
+.page .charttools { gap: 6px; }
+.page :is(.charttools, .datatable__tools) :is(input, select) { min-height: 34px; padding-inline: 12px; border-radius: 999px; font-size: 13px; }
+.page .datatable__tools { justify-content: flex-start; gap: 6px; }
+.page .datatable__tools .hint { margin-left: auto; font-size: 12.5px; }
+.page .datatable__tools input { width: min(100%, 220px); }
+.page .form.filters { padding: 10px 14px; }
+.page .form.filters label { min-width: 0; }
+.page .form.filters :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 0; }
+.page .history { gap: 4px; font-size: 13px; }
+.page .more { margin: 0; }
+.page .more summary { min-height: 28px; font-size: 13px; font-weight: 600; line-height: 28px; }
+
+/* Fingers need a little more: 40px, and 16px type in fields so a phone does not zoom in. */
 @media (pointer: coarse) {
   .app-header .app-nav__item, .app-header .app-nav__more > summary, .page .tabs a, .page .button, .page .button--small,
-  .page .chips a, .page .datatable th button, .page .datatable__tools input,
-  .page .form input:not([type="checkbox"]), .page .form select, .page .card input:not([type="checkbox"]), .page .card select { min-height: 44px; }
-  .page .form input:not([type="checkbox"]), .page .form select, .page .form textarea, .page .card input:not([type="checkbox"]), .page .card select, .page .datatable__tools input { font-size: 16px; }
+  .page .chips a, .page .todo a, .page .live, .page .datatable th button, .page .pfilters :is(select, input), .page :is(.charttools, .datatable__tools) :is(input, select),
+  .page .form input:not([type="checkbox"]), .page .form select, .page .card input:not([type="checkbox"]), .page .card select { min-height: 40px; }
+  .page .form input:not([type="checkbox"]), .page .form select, .page .form textarea, .page .card input:not([type="checkbox"]), .page .card select, .page .pfilters :is(select, input), .page :is(.charttools, .datatable__tools) :is(input, select) { font-size: 16px; }
+  .page .library__list a { padding-block: 10px; }
+  .page .count { min-width: 40px; height: 40px; }
+}
+@media (max-width: 760px) {
+  .page { gap: 10px; padding-block: 6px calc(92px + env(safe-area-inset-bottom)); }
+  .page .card { padding: 12px 13px; }
+  .page .notices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .page .notices p { flex: none; padding: 4px 12px; font-size: 12.5px; }
+  .page .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .page .tile { padding: 11px 13px; }
+  .page .tile .chart-icon { display: none; }
+  .page .tile__value { font-size: 20px; }
+  .page .fleet__folds .count { min-width: 36px; height: 36px; padding: 0 6px; }
+  .page .live { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
+  .page .live__meter { display: none; }
+  .page .site-list { gap: 6px; }
+  .page .site-card__main { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .page .site-card__main .badge { grid-column: 3; grid-row: 1; justify-self: end; }
+  .page .form.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .page .datatable__tools input { width: 100%; }
+  .page .datatable__filters { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .page .datatable__filters select { flex: 1 0 auto; max-width: 190px; }
+  .page .pfilters--row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .page .pfilters--row select { flex: none; max-width: 200px; }
+  .page .outlook dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page .rows li { gap: 2px 10px; }
+  .page .rows li > span { font-size: 12.5px; }
+  .page .form.filters > label:first-child:nth-last-child(4) { grid-column: 1 / -1; }
+  .page .crusher-group__buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .page .crusher-group__buttons .button { padding-inline: 8px; }
+  .page .board { gap: 10px; }
+  .app-nav--mobile { min-height: 60px !important; padding: 5px !important; }
 }
 
-/* Home: a short heading, slim status tiles, and sites side by side. */
-.page .page-heading { align-items: center; margin: 0; }
-.page .page-heading h1 { margin: 2px 0; font-size: 24px; letter-spacing: -0.02em; }
-.page .page-heading .eyebrow { margin: 0; font-size: 11px; }
-.page .page-heading .hint { margin: 0; font-size: 13px; }
-.page .home-summary { gap: 12px; margin: 0; }
-.page .home-summary > div { min-height: 0; gap: 2px; padding: 12px 14px; border-radius: 18px; }
-.page .home-summary strong { margin: 0; font-size: 26px; }
-.page .home-summary span, .page .home-summary small { font-size: 12.5px; }
-.page .section-heading { margin: 6px 0 0; padding-bottom: 8px; }
-.page .section-heading h2 { margin: 0; font-size: 17px; }
+/* Home: sites side by side. */
 .page .site-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 10px; }
 .page .site-card { margin: 0; border-radius: 16px; }
-.page .site-card__main { min-height: 56px; padding: 8px 12px; }
-.page .site-card__glyph { width: 36px; height: 36px; border-radius: 12px; }
+.page .site-card__main { min-height: 52px; padding: 6px 12px; }
+.page .site-card__glyph { width: 34px; height: 34px; border-radius: 50%; }
 
 /* Stock: the site name needs room above its figures. */
-.page .outlook h2 { margin: 0 0 10px; font-size: 17px; }
+.page .outlook h2 { margin: 0 0 6px; font-size: 16px; }
+.page .outlook dl { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 14px; margin: 0; }
+.page .outlook dt { font-size: 12px; }
+.page .outlook dd { margin: 0; font-size: 15px; }
+.page .outlook dd .hint { font-size: 12px; font-weight: 500; }
 
 /* How to use: numbered steps inside each task. */
 .page .guide ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; max-width: 75ch; }
@@ -127,4 +157,3 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 
 /* Backups: numbered set-up steps. */
 .page ol.hint { list-style: decimal; padding-left: 20px; display: grid; gap: 4px; margin: 0 0 12px; }
-@media (max-width: 760px) { .page .page-heading { align-items: flex-start; gap: 10px; } }

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AutoForm } from "@/components/app/auto-form";
+import { readable } from "@/components/charts/figure";
 import Link from "next/link";
 import { sitesForDay, waitingForCheck } from "@/features/operations/application/overview";
 import { pendingRequests } from "@/features/operations/application/requests";
@@ -25,7 +27,7 @@ export default async function Check({ searchParams }: PageProps<"/check">) {
           <ul className="rows">
             {requests.map((r) => (
               <li key={r.id}>
-                <Link href={`/reports/${r.siteId}/${r.date}`}><strong>{r.site}</strong> · {r.date}</Link>
+                <Link href={`/reports/${r.siteId}/${r.date}`}><strong>{r.site}</strong> · {readable(r.date)}</Link>
                 <span>{r.by}: {r.reason}</span>
               </li>
             ))}
@@ -37,18 +39,17 @@ export default async function Check({ searchParams }: PageProps<"/check">) {
         <ul className="rows">
           {waiting.map((r) => (
             <li key={`${r.siteId}-${r.date}`}>
-              <Link href={`/reports/${r.siteId}/${r.date}`}><strong>{r.site}</strong> · {r.date}</Link>
+              <Link href={`/reports/${r.siteId}/${r.date}`}><strong>{r.site}</strong> · {readable(r.date)}</Link>
               <span>{r.used} L used · {r.submittedBy}</span>
             </li>
           ))}
         </ul>
       )}
       <h2>Not submitted</h2>
-      <form method="get" className="form card grid2">
+      <AutoForm action="/check" className="form card filters" label="Day" values={{ date }}>
         <label>Day<input type="date" name="date" defaultValue={date} max={today()} /></label>
-        <button className="button button--quiet">Show</button>
-      </form>
-      {missing.length === 0 ? <p>Every site has submitted for {date}.</p> : (
+      </AutoForm>
+      {missing.length === 0 ? <p>Every site has submitted for {readable(date)}.</p> : (
         <ul className="rows">
           {missing.map((s) => (
             <li key={s.id}>

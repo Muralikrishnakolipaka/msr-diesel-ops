@@ -1,36 +1,42 @@
-/** A figure with its recent days drawn beside it and how it has moved. */
+/** A figure with its recent days drawn beside it and how it has moved. The first card on a row is ink, the second the accent. */
+import Link from "next/link";
+import { ChartIcon, type IconName } from "./icons";
+
 interface Props {
   label: string;
   value: string;
-  spark: number[];
-  /** One line per bar, for its tooltip. */
-  tips?: string[];
-  tone: "ink" | "good" | "warn" | "plain";
-  change?: { amount: number; unit: string; goodWhenUp: boolean } | null;
-  badge?: string;
-  note: string;
+  unit?: string;
+  icon: IconName;
+  tone?: "ink" | "accent" | "plain";
+  /** Recent days, oldest first. Drawn only when at least three of them have something in them. */
+  spark?: number[];
+  change?: { amount: number; unit: string; goodWhenUp?: boolean; against: string } | null;
+  badge?: { text: string; tone: "good" | "bad" | "plain" };
+  note?: string;
+  href?: string;
 }
 
-export function KpiCard({ label, value, spark, tips, tone, change, badge, note }: Props) {
-  const top = Math.max(...spark, 0);
+function Spark({ values }: { values: number[] }) {
+  const top = Math.max(...values);
+  const at = values.map((v, i) => `${((i / (values.length - 1)) * 96 + 2).toFixed(1)} ${(27 - (v / top) * 24).toFixed(1)}`);
+  return <svg className="kpi__spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d={`M${at.join("L")}`} /></svg>;
+}
+
+export function KpiCard({ label, value, unit, icon, tone = "plain", spark = [], change, badge, note, href }: Props) {
   const up = (change?.amount ?? 0) > 0;
+  const feeling = change?.goodWhenUp === undefined ? "" : up === change.goodWhenUp ? "is-good" : "is-bad";
   return (
     <article className={`kpi kpi--${tone}`}>
-      <header><h3>{label}</h3>{badge && <span className="kpi__badge">{badge}</span>}</header>
+      <h3><ChartIcon name={icon} />{href ? <Link href={href}>{label}</Link> : label}</h3>
       <div className="kpi__figure">
-        <p className="kpi__value">{value}</p>
-        {/* Decoration for the figure beside it; the daily chart below carries the numbers. */}
-        <span className="kpi__spark" aria-hidden="true">
-          {spark.map((v, i) => <i key={i} data-tip={tips?.[i]} style={{ height: `${top ? Math.max(8, (v / top) * 100) : 8}%` }} />)}
-        </span>
+        <p className="kpi__value">{value}{unit && <small>{unit}</small>}</p>
+        {spark.filter((v) => v > 0).length > 2 && <Spark values={spark} />}
       </div>
-      {change && change.amount !== 0 && (
-        <p className={`kpi__change ${up === change.goodWhenUp ? "is-good" : "is-bad"}`}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={up ? "M3 17l6-6 4 4 8-8M15 7h6v6" : "M3 7l6 6 4-4 8 8M15 17h6v-6"} /></svg>
-          <strong>{up ? "+" : ""}{change.amount}{change.unit}</strong> <span>on the 7 days before</span>
-        </p>
-      )}
-      <p className="kpi__note">{note}</p>
+      <p className="kpi__foot">
+        {badge && <span className={`kpi__badge kpi__badge--${badge.tone}`}>{badge.text}</span>}
+        {change && <span className={`kpi__change ${feeling}`}><b>{change.amount === 0 ? "No change" : `${up ? "▲" : "▼"} ${Math.abs(change.amount)}${change.unit}`}</b> {change.against}</span>}
+        {note && <span>{note}</span>}
+      </p>
     </article>
   );
 }

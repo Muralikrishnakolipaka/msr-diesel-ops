@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AutoForm } from "@/components/app/auto-form";
 import { activityChoices, listActivity } from "@/features/audit/application/log";
 import { listSites } from "@/features/sites/application/sites";
 import { db } from "@/infrastructure/db";
@@ -52,14 +53,13 @@ export default async function Activity({ searchParams }: PageProps<"/activity">)
   return (
     <>
       <h1>Activity log</h1>
-      <form className="form card grid2" method="get">
+      <AutoForm action="/activity" className="form card filters" label="Filter the log" values={{ from: chosen.from, to: chosen.to, person: chosen.actorId, action: chosen.action, site: chosen.siteId ? String(chosen.siteId) : "" }}>
         <label>From<input type="date" name="from" defaultValue={chosen.from} /></label>
         <label>To<input type="date" name="to" defaultValue={chosen.to} /></label>
         <label>Person<select name="person" defaultValue={chosen.actorId ?? ""}><option value="">Anyone</option>{choices.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label>Action<select name="action" defaultValue={chosen.action ?? ""}><option value="">Anything</option>{choices.actions.map((a) => <option key={a} value={a}>{words(a)}</option>)}</select></label>
-        <label className="wide">Site<select name="site" defaultValue={chosen.siteId ?? ""}><option value="">All</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <button className="button">Show</button>
-      </form>
+        <label>Site<select name="site" defaultValue={chosen.siteId ?? ""}><option value="">All</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      </AutoForm>
 
       {result.problem && <p role="alert" className="form__error">{result.problem}</p>}
       {result.data && (
