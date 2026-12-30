@@ -506,8 +506,8 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
       )}
 
       <h2>Diesel stock</h2>
-      <section className="card grid2">
-        {input("Opening HSD (L)", fields.openingLitres, (v) => set("openingLitres", v), { placeholder: opening === null ? "Required on the first day" : String(carried), required: opening === null })}
+      <section className="card grid2 report-figures">
+        {input("Opening HSD (L)", fields.openingLitres, (v) => set("openingLitres", v), { placeholder: opening === null ? "Required" : String(carried), required: opening === null })}
         {input("Received HSD (L)", fields.received, (v) => set("received", v))}
         {input("Used HSD (L)", fields.usedLitres, (v) => set("usedLitres", v), { placeholder: String(all.used) })}
         {input("Balance HSD (L)", fields.balanceLitres, (v) => set("balanceLitres", v), { placeholder: String(worked) })}
@@ -523,7 +523,7 @@ function Editor({ siteId, date, report, opening, previousPrice, asksOpening, las
       </section>
 
       <h2>Day and night totals</h2>
-      <section className="card grid2">
+      <section className="card grid2 report-figures">
         {input("Trips, day", fields.tripsDay, (v) => set("tripsDay", v), { step: 1 })}
         {input("Trips, night", fields.tripsNight, (v) => set("tripsNight", v), { step: 1 })}
         {input("Tonnage, day", fields.tonnageDay, (v) => set("tonnageDay", v))}

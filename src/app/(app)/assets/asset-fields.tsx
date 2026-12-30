@@ -17,7 +17,7 @@ export function AssetFields({ asset, types, statuses, reasons, fields }: Props) 
   );
   return (
     <>
-      <div className="grid2">
+      <div className="grid2 pairs">
         <label>
           Machine type
           <select name="typeId" defaultValue={asset?.typeId ?? ""} required>
@@ -45,7 +45,7 @@ export function AssetFields({ asset, types, statuses, reasons, fields }: Props) 
           <datalist id="reasons">{reasons.filter((r) => r.active).map((r) => <option key={r.id} value={r.label} />)}</datalist>
         </label>
       </div>
-      <fieldset className="grid2">
+      <fieldset className="grid2 pairs pairs--dates">
         <legend>Documents valid until</legend>
         {Object.entries(DOCUMENTS).map(([key, label]) => (
           <label key={key}>{label}<input type="date" name={key} defaultValue={asset?.[key as keyof typeof DOCUMENTS] ?? ""} /></label>

@@ -61,14 +61,16 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
 
   return (
     <>
-      <h1>{site.name}</h1>
+      <div className="report-head">
+        <h1>{site.name}</h1>
+        <p><span className={`badge badge--${report?.status ?? "none"}`}>{report?.status ?? "not entered"}</span>
+          {report?.submittedBy && ` Submitted by ${report.submittedBy}.`}{report?.verifiedBy && ` Verified by ${report.verifiedBy}.`}</p>
+      </div>
       <nav className="days" aria-label="Choose day">
         <Link href={`${base}/${addDays(date, -1)}`}>← Previous day</Link>
         <strong>{date}{date === today() ? " (today)" : ""}</strong>
         {date < today() ? <Link href={`${base}/${addDays(date, 1)}`}>Next day →</Link> : <span />}
       </nav>
-      <p><span className={`badge badge--${report?.status ?? "none"}`}>{report?.status ?? "not entered"}</span>
-        {report?.submittedBy && ` Submitted by ${report.submittedBy}.`}{report?.verifiedBy && ` Verified by ${report.verifiedBy}.`}</p>
 
       {view.flags.length > 0 && (
         <ul className="flags" aria-label="To check">{view.flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>

@@ -2,7 +2,8 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import { DIRECTOR } from "@/features/identity/domain/permissions";
-import { decisionError, editable, MAX_INVOICE_BYTES, PAYMENT_STATUSES, rupees, submissionError, toPaise } from "../domain/payment";
+import { type InsightRow, PERIOD } from "../domain/insights";
+import { decisionError, editable, indianToday, MAX_INVOICE_BYTES, PAYMENT_STATUSES, rupees, submissionError, toPaise } from "../domain/payment";
 import { decisionInput, filterInput, idInput, rowVersionInput, saveInput, submitInput, type DecisionInput, type FilterInput, type SaveInput, type SubmitInput } from "./input";
 
 const invoiceMetadata = { id: true, revision: true, filename: true, contentType: true, size: true, sha256: true, createdAt: true } satisfies Prisma.PaymentInvoiceSelect;
@@ -222,6 +223,17 @@ export async function listPayments(db: PrismaClient, actor: AccessScope, raw: Fi
   ]);
   return { rows:list.map(p=>view(p,actor)), count, pageSize, filters:f, summary:PAYMENT_STATUSES.map(status=>{const v=totals.find(t=>t.status===status);return {status,count:v?._count._all??0,amount:v?._sum.amount?.toFixed(2)??"0.00"};}) };
 }
+/** What the analytics page adds up: the same payments this person may list, without drafts. */
+export async function paymentRows(db: PrismaClient, actor: AccessScope, siteId?: number): Promise<InsightRow[]> {
+  requirePermission(actor,"payment.view");
+  const since = new Date(day(indianToday()).getTime() - (PERIOD * 2 - 1) * 86_400_000);
+  const list = await db.payment.findMany({
+    where: { AND: [scopedFilter(actor,{ site: siteId }), { status: { not: "draft" } }, { OR: [{ batch: { paymentDate: { gte: since } } }, { status: { in: ["pending","held","clarification"] } }] }] },
+    select: { amount: true, status: true, supplier: true, submittedAt: true, decidedAt: true, site: { select: { name: true } }, batch: { select: { paymentDate: true } } },
+  });
+  return list.map(p => ({ date: p.batch.paymentDate.toISOString().slice(0,10), amount: p.amount?.toFixed(2) ?? "0", status: p.status, supplier: p.supplier, site: p.site?.name ?? "No site", submittedAt: p.submittedAt, decidedAt: p.decidedAt }));
+}
+
 export async function getPayment(db: PrismaClient, actor: AccessScope, id: string) {
   requirePermission(actor,"payment.view");
   const p = await read(db,actor,idInput.parse(id));

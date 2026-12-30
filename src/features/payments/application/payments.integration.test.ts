@@ -5,7 +5,7 @@ import { emptyTestDatabase } from "@/infrastructure/test-db";
 import { loadActor } from "@/features/identity/application/actor";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import type { AccessScope } from "@/features/identity/domain/access";
-import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, readNotifications, saveDrafts, submitPayments } from "./payments";
+import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, paymentRows, readNotifications, saveDrafts, submitPayments } from "./payments";
 import { validateInvoice } from "@/infrastructure/payment-invoice";
 import type { SaveInput } from "./input";
 
@@ -50,6 +50,14 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     expect((await listPayments(db,director,{})).count).toBe(0);
     await expect(getPayment(db,other,saved[0].id)).rejects.toThrow("access");
     await expect(submitPayments(db,user,{rows:saved,response:""})).rejects.toThrow("supplier");
+  });
+  it("gives analytics only the submitted payments of the sites a person may see", async()=>{
+    await saveDrafts(db,user,{batchId:randomUUID(),date,rows:[row(a)]});
+    await submitted();
+    expect((await paymentRows(db,director)).map(r=>r.status)).toEqual(["pending"]);
+    expect(await paymentRows(db,other)).toEqual([]);
+    await expect(paymentRows(db,director,b)).rejects.toThrow();
+    await expect(paymentRows(db,{...director,permissions:new Set()})).rejects.toThrow();
   });
   it("stores grouped rupee amounts as exact decimals and totals the submitted payments",async()=>{
     const input:SaveInput={batchId:randomUUID(),date,rows:[row(a,"2,10,200"),row(a,"26,400.25")]};

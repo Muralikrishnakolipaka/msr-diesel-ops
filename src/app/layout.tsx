@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Urbanist } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
-import "./modern-theme.css";
 
-const appFont = Inter({ variable: "--font-app", subsets: ["latin"] });
+const appFont = Urbanist({ variable: "--font-app", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "MSR Diesel Operations", template: "%s | MSR Diesel Operations" },

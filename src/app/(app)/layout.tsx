@@ -11,10 +11,10 @@ import { requireUser } from "../session";
 import "./insights.css";
 import "./compact.css";
 
-const LINKS: (AppLink & { needs?: Permission })[] = [
+const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
-  { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view" },
+  { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
   { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { companyName } = await getSettings(db());
   const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
-  const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs));
+  const links = LINKS.filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
     <>

@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { sitesForDay } from "@/features/operations/application/overview";
+import { isSupervisor } from "@/features/operations/application/reports";
 import { today } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
+import { Boards } from "../analytics/boards";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function Home() {
   const { scope } = await requireUser();
+  // Supervisors come here to enter the day. Everyone else who may see figures gets the dashboard.
+  const entry = isSupervisor(scope) && scope.permissions.has("report.create");
+  const analytics = !entry && scope.permissions.has("dashboard.view") && scope.permissions.has("report.view");
+  if (!scope.permissions.has("report.view") && scope.permissions.has("payment.view")) redirect("/payments");
   if (!scope.permissions.has("report.view")) return <><p className="eyebrow">M.S.R. DIESEL OPERATIONS</p><h1>Welcome, {scope.userName}</h1><p className="hint">Your role does not include daily report access. Ask an administrator if you need another permission.</p></>;
   const date = today();
   const sites = await sitesForDay(db(), scope, date);
@@ -18,9 +25,16 @@ export default async function Home() {
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">OPERATIONS OVERVIEW · {date}</p><h1>Today at a glance</h1><p className="hint">Open a site to enter today&apos;s diesel report or check its progress.</p></div>
+        <div>
+          <p className="eyebrow">OPERATIONS OVERVIEW · {date}</p>
+          <h1>{analytics ? `Welcome, ${scope.userName}` : "Today at a glance"}</h1>
+          <p className="hint">{analytics
+            ? <>{submitted + verified} of {sites.length} sites have reported today. {submitted > 0 && scope.permissions.has("report.verify") && <Link href="/check">{submitted} waiting for your check.</Link>}</>
+            : <>Open a site to enter today&apos;s diesel report or check its progress.</>}</p>
+        </div>
         {scope.permissions.has("asset.manage") && <Link href="/assets/new" className="button button--quiet button--small">Add a machine <span aria-hidden="true">↗</span></Link>}
       </div>
+      {analytics && <Boards scope={scope} chosen={{}} />}
       <section className="home-summary" aria-label="Today’s reporting status">
         <div className="home-summary__key"><span>Sites in view</span><strong>{sites.length}</strong><small>Active project sites</small></div>
         <div><span>Submitted</span><strong>{submitted}</strong><small>Ready for office check</small></div>
