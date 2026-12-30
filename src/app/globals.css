@@ -1680,6 +1680,49 @@ label.filefield .filefield__box input[type="file"] {
   .crusher-group__fields > :first-child, .crusher-group__component > strong { grid-column: 1 / -1; }
 }
 
+/* Mobile/tablet report accordion. Keep the desktop vehicle grid unchanged. */
+.entry-summary, .vehicle-entry-totals { display: none; }
+@media (max-width: 1023px) {
+  .vehicle-entry-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .vehicle-entry-heading h2, .vehicle-entry-totals { margin: 0; }
+  .vehicle-entry-totals { display: block; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .form .vehicles__row, .form .crusher-group { scroll-margin-top: 16px; scroll-margin-bottom: 176px; }
+  .form .crusher-group { padding: 12px; }
+  .entry-summary {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .entry-summary:focus-visible { outline: 2px solid var(--iris); outline-offset: 3px; }
+  .entry-summary__info { display: grid; gap: 4px; min-width: 0; }
+  .entry-summary__info strong { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+  .entry-summary__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .entry-summary__meta > span:last-child { font-weight: 650; }
+  .entry-summary svg { flex: none; }
+  .entry-summary[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .entry-summary[aria-expanded="true"] { border-bottom: 1px solid var(--line-2); border-radius: 0; padding-bottom: 10px; }
+  .vehicles__row > .vehicles__no, .crusher-group__heading h3 { display: none; }
+  .vehicles__row > .vehicles__actions { grid-column: 1 / -1; grid-row: auto; }
+  .vehicles__actions .link, .crusher-group__heading .link { min-height: 44px; }
+  .crusher-group__heading { justify-content: flex-end; }
+  .vehicles__row[data-collapsed="true"] > :not(legend):not(.entry-summary),
+  .crusher-group[data-collapsed="true"] > :not(legend):not(.entry-summary) { display: none; }
+}
+
 /* The entry screen. */
 .report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .report-head h1, .report-head p { margin: 0; }
