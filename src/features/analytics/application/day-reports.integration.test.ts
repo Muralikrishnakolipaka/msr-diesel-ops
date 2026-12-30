@@ -2,7 +2,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { ALL_PERMISSIONS, type Permission, SEEDED_ROLES } from "@/features/identity/domain/permissions";
-import { saveReport } from "@/features/operations/application/reports";
+import { getReport, saveReport, submitReport } from "@/features/operations/application/reports";
 import { addDays, today } from "@/features/operations/domain/report";
 import { fleetSummary } from "@/features/plant/domain/fleet-summary";
 import { connect } from "@/infrastructure/connect";
@@ -69,8 +69,19 @@ describe.skipIf(!url)("day-to-day reports", () => {
   });
 
   it("counts every machine by category and keeps the counts to the reader's sites", async () => {
+    // Drafts are not official machine status. Complete and submit both sites.
+    expect((await fleetRegister(db, admin)).find(m => m.id === assets[0])?.state).toBe("unset");
+    const a = (await getReport(db, admin, siteA, now)).report!;
+    const b = (await getReport(db, admin, siteB, now)).report!;
+    await saveReport(db, admin, siteA, now, {
+      version: a.version, openingLitres: 1000, received: 500, pricePerLitre: 90,
+      tripsDay: null, tripsNight: null, tonnageDay: null, tonnageNight: null, remarks: "", reason: "",
+      lines: [...a.lines, { ...a.lines[0], id: null, assetId: assets[1], registration: "TEST-2", litres: 0,
+        startMeter: null, closeMeter: null, run: null, trips: null, breakdown: false, remarks: "No Work" }],
+    }, { submit: { place: null } });
+    await submitReport(db, admin, siteB, now, b.version);
     const { rows } = fleetSummary(await fleetRegister(db, admin));
-    // TEST-1 broke down, TEST-2 is idle in the register, TEST-3 was typed with a space and still found.
+    // TEST-1 broke down, TEST-2 is idle from No Work, TEST-3 was typed with a space and still found.
     expect(rows).toMatchObject([{ category: "Tipper", total: 3, states: { working: 1, breakdown: 1, idle: 1, unset: 0 }, papers: { insuranceOn: { expired: 1, ok: 1, missing: 1, due: 0 } } }]);
     expect((await fleetRegister(db, only(SEEDED_ROLES.Viewer, [siteB]))).map((m) => m.id)).toEqual([assets[2]]);
     await expect(fleetRegister(db, only(["dashboard.view"], [siteA]))).rejects.toThrow(Refused);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoForm } from "@/components/app/auto-form";
-import { ChartCard, Columns, Donut, Matrix, RankBars, type Datum, Stacks } from "@/components/charts/charts";
+import { ChartCard, Columns, Matrix, RankBars, type Datum } from "@/components/charts/charts";
 import { DataTable } from "@/components/charts/data-table";
 import { Tile } from "@/components/charts/tile";
 import { listAssets } from "@/features/plant/application/assets";
@@ -93,19 +93,7 @@ export default async function Register({ searchParams }: PageProps<"/analytics/r
           <ChartCard title="By site" sub="Press a bar to narrow"><RankBars data={linked(stats.bySite, "site")} /></ChartCard>
           <ChartCard title="By machine type"><RankBars data={linked(stats.byType, "type")} /></ChartCard>
           <ChartCard title="By make"><RankBars data={linked(stats.byMake, "make")} /></ChartCard>
-          <ChartCard title="Ownership"><Donut data={linked(stats.byOwner, "owner")} unit="machines" /></ChartCard>
-          <ChartCard title="Age of the fleet"><Donut data={linked(stats.byAge, "age")} unit="machines" /></ChartCard>
-          <ChartCard title="Status"><Donut data={linked(stats.byStatus, "status")} unit="machines" /></ChartCard>
           <ChartCard title="Year of manufacture" wide><Columns data={linked(stats.byYear, "year")} /></ChartCard>
-          <ChartCard title="Documents" sub="Each paper across the machines shown" wide>
-            <Stacks data={stats.documents.map((d) => ({
-              label: d.label,
-              parts: [
-                { label: "In order", value: d.ok, tone: "good" }, { label: "Due soon", value: d.due, tone: "warn" },
-                { label: "Expired", value: d.expired, tone: "bad" }, { label: "Not recorded", value: d.missing, tone: "none" },
-              ],
-            }))} />
-          </ChartCard>
           <ChartCard title="Type by site" sub="The eight largest of each" wide>
             <Matrix rows={types} columns={sites} value={(type, site) => cross.get(`${type}\n${site}`)?.length ?? 0} href={(type, site) => href({ type, site })} />
           </ChartCard>

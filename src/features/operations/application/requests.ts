@@ -7,6 +7,7 @@ import { changes, isDate, type Snapshot, today, vehicleCategoryLabel, specialVeh
 import { reportInput, requireVehicleEntries, type ReportInput } from "./input";
 import { placeColumns, requirePlace, saveReport, validateSelections } from "./reports";
 import { lockSite } from "./stock-ledger";
+import { requireDprCoverage } from "./dpr-roster";
 
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -37,7 +38,8 @@ export async function requestChange(
     }
     const existing = live?.lines.filter((line) => !line.deletedAt) ?? [];
     requireVehicleEntries(input.lines, existing);
-    await validateSelections(tx, siteId, input.lines, existing);
+    await validateSelections(tx, siteId, date, input.lines, existing);
+    await requireDprCoverage(tx, siteId, date, input.lines);
     if (await tx.changeRequest.count({ where: { siteId, reportDate: asDate(date), status: "pending" } })) {
       throw new Refused("A change request for this day is already waiting.");
     }

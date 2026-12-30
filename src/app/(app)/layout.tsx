@@ -17,6 +17,7 @@ const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
   { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
+  { href: "/dpr", label: "DPR", icon: "dpr", needs: "report.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
   { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },

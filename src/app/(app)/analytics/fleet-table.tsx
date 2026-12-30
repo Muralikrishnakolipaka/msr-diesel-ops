@@ -1,26 +1,52 @@
-/** Fleet category cards and the existing document compliance breakdown. */
+/** Fleet category cards and register insights use the same authorised fleet. */
 import Link from "next/link";
+import { ChartCard, Donut, Stacks } from "@/components/charts/charts";
+import { registerStats } from "@/features/plant/domain/register-stats";
+import { addDays, today } from "@/features/operations/domain/report";
+import { getSettings } from "@/features/settings/application/settings";
 import { ChartIcon } from "@/components/charts/icons";
 import { fleetRegister, RECENT_DAYS } from "@/features/analytics/application/fleet-register";
 import type { AccessScope } from "@/features/identity/domain/access";
 import { DOCUMENT_KEYS } from "@/features/plant/domain/expiry";
-import { type FleetFilter, type FleetRow, fleetSummary, PAPER_KEYS, PAPER_NAMES, PAPER_STATES, STATES } from "@/features/plant/domain/fleet-summary";
+import { type FleetFilter, type FleetRow, fleetSummary, STATES, type MachineState } from "@/features/plant/domain/fleet-summary";
 import { db } from "@/infrastructure/db";
 
-const TONE = { expired: "bad", due: "warn", ok: "good", missing: "none" } as const;
 const CARD_STATES = ["working", "breakdown", "idle"] as const;
 
 export async function FleetTable({ scope, siteId, download }: { scope: AccessScope; siteId?: number; download: boolean }) {
-  return <FleetCards {...fleetSummary(await fleetRegister(db(), scope, siteId))} siteId={siteId} download={download} />;
+  const now = today();
+  const [machines, settings] = await Promise.all([fleetRegister(db(), scope, siteId, now), getSettings(db())]);
+  const summary = fleetSummary(machines);
+  const stats = registerStats(machines, now, addDays(now, settings.warningDays));
+  const registerLink = (key: string, value: string) => `/analytics/register?${new URLSearchParams({ [key]: value, ...(siteId && machines[0]?.site ? { site: machines[0].site } : {}) })}`;
+  const fleetLink = (filter: Record<string, string>) => `/analytics/vehicles?${new URLSearchParams({ ...filter, ...(siteId ? { site: String(siteId) } : {}) })}`;
+  return <>
+    <FleetCards {...summary} siteId={siteId} download={download} />
+    {machines.length > 0 && <section className="fleet-insights" aria-label="Fleet insights">
+      <h2>Fleet insights</h2>
+      <div className="fleet-insights__grid">
+        <ChartCard title="Ownership"><Donut data={stats.byOwner.map(d => ({ ...d, href: registerLink("owner", d.label) }))} unit="machines" /></ChartCard>
+        <ChartCard title="Age of the fleet"><Donut data={stats.byAge.map(d => ({ ...d, href: d.value ? registerLink("age", d.label) : undefined }))} unit="machines" /></ChartCard>
+        <ChartCard title="Status"><Donut colors={{ Working: "var(--good)", Breakdown: "var(--bad)", Idle: "var(--warn)", "Not set": "var(--muted)" }} data={(Object.keys(STATES) as MachineState[]).map(state => ({ label: STATES[state], value: summary.all.states[state], href: summary.all.states[state] ? fleetLink({ state }) : undefined }))} unit="machines" /></ChartCard>
+        <ChartCard title="Documents" sub="Each paper across the machines shown" className="fleet-insights__documents">
+          <Stacks data={stats.documents.map((d, i) => ({
+            label: d.label, parts: [
+              { label: "In order", value: d.ok, tone: "good", href: fleetLink({ doc: DOCUMENT_KEYS[i], paper: "ok" }) },
+              { label: "Due soon", value: d.due, tone: "warn", href: fleetLink({ doc: DOCUMENT_KEYS[i], paper: "due" }) },
+              { label: "Expired", value: d.expired, tone: "bad", href: fleetLink({ doc: DOCUMENT_KEYS[i], paper: "expired" }) },
+              { label: "Not recorded", value: d.missing, tone: "none", href: fleetLink({ doc: DOCUMENT_KEYS[i], paper: "missing" }) },
+            ],
+          }))} />
+        </ChartCard>
+      </div>
+    </section>}
+  </>;
 }
 
 /** Uses the same authorised fleet summary for every number and drill-down. */
 export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; all: FleetRow; siteId?: number; download: boolean }) {
   if (!all.total) return null;
   const link = (filter: FleetFilter) => `/analytics/vehicles?${new URLSearchParams(Object.entries({ ...filter, site: siteId ? String(siteId) : "" }).filter(([, v]) => v))}`;
-  const Count = ({ value, filter, words, tone }: { value: number; filter: FleetFilter; words: string; tone?: string }) =>
-    value ? <Link prefetch={false} className={tone ? `count count--${tone}` : "count"} href={link(filter)} aria-label={`${value} ${words}`} data-tip={`${value} ${words}`}>{value}</Link> : <span className="count count--zero">0</span>;
-
   const card = (r: FleetRow, type?: string) => (
     <article key={r.category} className={`fleet__card${type === undefined ? " fleet__card--all" : ""}`}>
       <div className="fleet__card-head">
@@ -39,21 +65,6 @@ export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; 
       {r.states.unset > 0 && <Link prefetch={false} className="fleet__unset" href={link({ type, state: "unset" })}>{r.states.unset.toLocaleString("en-IN")} status not set</Link>}
     </article>
   );
-  const papers = (r: FleetRow, doc: (typeof DOCUMENT_KEYS)[number], type?: string) => (
-    <span className="fleet__papers">{PAPER_KEYS.filter((p) => r.papers[doc][p] > 0).map((p) => <Count key={p} value={r.papers[doc][p]} filter={{ type, doc, paper: p }} words={`${PAPER_NAMES[doc].toLowerCase()} ${PAPER_STATES[p].toLowerCase()}, ${r.category}`} tone={TONE[p]} />)}</span>
-  );
-  const row = (r: FleetRow, type?: string) => (
-    <tr key={r.category}>
-      <th scope="row">{r.category}</th>
-      {DOCUMENT_KEYS.map((doc) => <td key={doc}>{papers(r, doc, type)}</td>)}
-    </tr>
-  );
-  const fold = (r: FleetRow, type?: string) => (
-    <details key={r.category} open={!type}>
-      <summary><b>{r.category}</b><span>{r.total} vehicles</span></summary>
-      <dl className="fleet__docs">{DOCUMENT_KEYS.map((doc) => <div key={doc}><dt>{PAPER_NAMES[doc]}</dt><dd>{papers(r, doc, type)}</dd></div>)}</dl>
-    </details>
-  );
   return (
     <section className="fleet" aria-labelledby="fleet-title">
       <div className="fleet__head">
@@ -61,19 +72,7 @@ export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; 
         {download && <a className="button button--quiet button--small" href={`/analytics/reports/excel?show=fleet${siteId ? `&site=${siteId}` : ""}`}>Excel</a>}
       </div>
       <div className="fleet__cards">{card(all)}{rows.map((r) => card(r, r.category))}</div>
-      <p className="hint">Select a count to see its vehicles. Working and breakdown use the latest daily entry in the last {RECENT_DAYS} days, otherwise the status in Machines.</p>
-      <details className="card fleet__compliance">
-        <summary>Document compliance</summary>
-        <ul className="fleet__key" aria-label="Colours of the document counts">{PAPER_KEYS.map((p) => <li key={p}><i className={`tone-${TONE[p]}`} aria-hidden="true" />{PAPER_STATES[p]}</li>)}</ul>
-        <div className="fleet__folds">{fold(all)}{rows.map((r) => fold(r, r.category))}</div>
-        <div className="scroll fleet__wide">
-          <table className="table fleet__table">
-            <thead><tr><th scope="col">Category</th>{DOCUMENT_KEYS.map((doc) => <th key={doc} scope="col">{PAPER_NAMES[doc]}</th>)}</tr></thead>
-            <tbody>{rows.map((r) => row(r, r.category))}</tbody>
-            <tfoot>{row(all)}</tfoot>
-          </table>
-        </div>
-      </details>
+      <p className="hint">Select a count to see its vehicles. Working, breakdown and idle use the latest submitted or verified daily entry in the last {RECENT_DAYS} days, otherwise the status in Machines.</p>
     </section>
   );
 }

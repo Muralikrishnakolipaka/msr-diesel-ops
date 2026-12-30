@@ -114,7 +114,6 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
   .page .tile { padding: 11px 13px; }
   .page .tile .chart-icon { display: none; }
   .page .tile__value { font-size: 20px; }
-  .page .fleet__folds .count { min-width: 36px; height: 36px; padding: 0 6px; }
   .page .live { min-height: 32px; padding: 0 10px; font-size: 12.5px; }
   .page .live__meter { display: none; }
   .page .site-list { gap: 6px; }

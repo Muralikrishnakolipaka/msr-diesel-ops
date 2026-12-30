@@ -8,6 +8,7 @@ import { getSettings } from "@/features/settings/application/settings";
 import { type Place, placeInput, timeNow, windowOpen } from "../domain/entry";
 import { reportInput, requireVehicleEntries, validateVehicleRows, type ReportInput } from "./input";
 import { lockSite, recalculate, type Tx } from "./stock-ledger";
+import { assignedMachines, requireDprCoverage } from "./dpr-roster";
 
 const asDate = (date: string) => new Date(`${date}T00:00:00Z`);
 const num = (value: Prisma.Decimal | null) => (value === null ? null : Number(value));
@@ -172,9 +173,7 @@ export async function getReport(db: PrismaClient, actor: AccessScope, siteId: nu
     opening: carried,
     previousPrice,
     lastClose: Object.fromEntries(lastClose),
-    machines: (
-      await db.asset.findMany({ where: { siteId, soldOn: null, retiredAt: null }, include: { type: true }, orderBy: { registration: "asc" } })
-    ).map((a) => ({ id: a.id, typeId: a.typeId, registration: a.registration ?? "", label: [a.type?.label || [a.make, a.model].filter(Boolean).join(" ") || "Machine", a.registration].filter(Boolean).join(" — ") })),
+    machines: await assignedMachines(db, siteId, date),
     fields: await listFields(db),
     flags: report
       ? [...flags(report.lines, report, lastClose), ...stockFlags(report, previous ? carried : null, totals(report.lines).used)]
@@ -244,15 +243,15 @@ function requireChange(actor: AccessScope, status: ReportStatus, reason: string)
 }
 
 /** The existing row alone may retain a machine which has since moved; new selections must be at this site. */
-export async function validateSelections(tx: Tx, siteId: number, lines: ReturnType<typeof reportInput.parse>["lines"], existing: readonly (VehicleIdentity & { id: number; vehicleTypeId: number | null })[]) {
-  const picked = lines.flatMap(l => l.assetId === null ? [] : [l.assetId]);
-  const machines = await tx.asset.findMany({ where: { id: { in: picked }, siteId, soldOn: null, retiredAt: null }, select: { id: true, registration: true, typeId: true } });
+export async function validateSelections(tx: Tx, siteId: number, date: string, lines: ReturnType<typeof reportInput.parse>["lines"], existing: readonly (VehicleIdentity & { id: number; vehicleTypeId: number | null })[]) {
+  const machines = await assignedMachines(tx, siteId, date);
   for (const line of lines) {
     if (line.assetId === null) continue;
     const old = existing.find(l => l.id === line.id && l.assetId === line.assetId);
     const machine = machines.find(m => m.id === line.assetId);
     if (!machine && !old) throw new Refused("A chosen machine is not at this site. Reload the page.");
-    line.registration = old ? old.registration : machine!.registration ?? "";
+    if (line.crusherRole && (line.crusherRole !== "fuel" || (!old && !/crusher/i.test(machine!.type)))) throw new Refused("Choose a registered crusher for the shared HSD row.");
+    line.registration = old ? old.registration : machine!.registration;
     line.vehicleTypeId = old ? old.vehicleTypeId : machine!.typeId;
   }
   validateVehicleRows(lines, existing);
@@ -261,6 +260,8 @@ export async function validateSelections(tx: Tx, siteId: number, lines: ReturnTy
 export interface SaveOptions {
   /** An approved change request: checked by the approver's right to verify, not their right to enter. */
   approving?: (tx: Tx, reportId: number) => Promise<void>;
+  /** Save and submit in one transaction: an incomplete report never changes the saved draft. */
+  submit?: { place: Place | null };
 }
 
 export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, raw: ReportInput, options: SaveOptions = {}) {
@@ -269,6 +270,8 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
   await requireUnlocked(db, actor, date);
   await requireOpen(db, actor);
   const input = reportInput.parse(raw);
+  const place = options.submit ? requirePlace(actor, options.submit.place) : null;
+  if (options.submit) requirePermission(actor, "report.create");
 
   return db.$transaction(async (tx) => {
     await lockSite(tx, siteId);
@@ -281,6 +284,7 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     if ((live?.version ?? null) !== input.version) {
       throw new Refused("Someone else saved this report after you opened it. Reload the page and enter your change again.");
     }
+    if (options.submit && live && live.status !== "draft") throw new Refused("This report has already been submitted.");
     if (options.approving) {
       requirePermission(actor, "report.verify");
       if (live?.status === "verified") requirePermission(actor, "report.edit_verified");
@@ -311,7 +315,10 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     }
 
     // Canonicalize the selected machines and enforce site/day uniqueness.
-    await validateSelections(tx, siteId, input.lines, live?.lines ?? []);
+    await validateSelections(tx, siteId, date, input.lines, live?.lines ?? []);
+    if (options.submit || options.approving || (live && live.status !== "draft")) {
+      await requireDprCoverage(tx, siteId, date, input.lines);
+    }
 
     const definitions = await listFields(tx);
     const custom = customFor(definitions, "report", input.custom, live?.custom);
@@ -373,7 +380,8 @@ export async function saveReport(db: PrismaClient, actor: AccessScope, siteId: n
     await recalculate(tx, siteId);
     await options.approving?.(tx, report.id);
     await audit(tx, actor, live ? "report.changed" : "report.created", report.id, siteId, before, await loadSnapshot(tx, report.id), input.reason);
-    return { id: report.id, version: report.version };
+    if (options.submit) await markSubmitted(tx, actor, siteId, report.id, place);
+    return { id: report.id, version: report.version + (options.submit ? 1 : 0) };
   });
 }
 
@@ -394,6 +402,15 @@ function requireSameVersion(report: StoredReport, version: number) {
   if (report.version !== version) throw new Refused("This report changed after you opened it. Reload and check it again.");
 }
 
+async function markSubmitted(tx: Tx, actor: AccessScope, siteId: number, id: number, place: Place | null) {
+  await tx.dailyReport.update({
+    where: { id },
+    data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },
+  });
+  await audit(tx, actor, "report.submitted", id, siteId, undefined,
+    place ? { Location: `${place.lat}, ${place.lng} (within ${place.accuracy} m)` } : undefined);
+}
+
 export async function submitReport(db: PrismaClient, actor: AccessScope, siteId: number, date: string, version: number, where: Place | null = null) {
   requirePermission(actor, "report.create");
   await requireOpen(db, actor);
@@ -403,12 +420,8 @@ export async function submitReport(db: PrismaClient, actor: AccessScope, siteId:
     if (report.status !== "draft") throw new Refused("This report has already been submitted.");
     requireVehicleEntries(report.lines, report.lines);
     if (hasDuplicateVehicles(report.lines, report.lines)) throw new Refused(duplicateVehicleMessage);
-    await tx.dailyReport.update({
-      where: { id: report.id },
-      data: { status: "submitted", submittedBy: actor.userName, submittedAt: new Date(), ...placeColumns(place), version: { increment: 1 } },
-    });
-    await audit(tx, actor, "report.submitted", report.id, siteId, undefined,
-      place ? { Location: `${place.lat}, ${place.lng} (within ${place.accuracy} m)` } : undefined);
+    await requireDprCoverage(tx, siteId, date, report.lines);
+    await markSubmitted(tx, actor, siteId, report.id, place);
   });
 }
 

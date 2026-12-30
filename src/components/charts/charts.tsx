@@ -120,12 +120,13 @@ export function Gauge({ percent: share, label, days }: { percent: number | null;
 /** Two to four figures along the foot of a card. */
 export const Minis = ({ items }: { items: [string, string][] }) => <dl className="minis">{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 
-export function Donut({ data, unit = "total" }: { data: Datum[]; unit?: string }) {
+export function Donut({ data, unit = "total", colors }: { data: Datum[]; unit?: string; colors?: Record<string, string> }) {
   const present = data.filter((d) => d.value > 0);
   const slices = present.length > 6 ? [...present.slice(0, 5), { label: "Other", value: total(present.slice(5)) }] : present;
   const sum = total(slices);
   if (!sum) return <p className="hint">Nothing to split.</p>;
   const shares = slices.map((d) => (d.value / sum) * 100);
+  const color = (label: string, index: number) => colors?.[label] ?? `var(--series-${index + 1})`;
   return (
     <div className="pie">
       <div className="pie__chart">
@@ -135,7 +136,7 @@ export function Donut({ data, unit = "total" }: { data: Datum[]; unit?: string }
             // Begin at twelve o'clock, after the slices before this one.
             const offset = 25 - shares.slice(0, i).reduce((s, v) => s + v, 0);
             return (
-              <circle key={d.label} cx="21" cy="21" r="15.915" pathLength="100" stroke={`var(--series-${i + 1})`} strokeDasharray={`${length} ${100 - length}`} strokeDashoffset={offset} data-tip={`${d.label}\n${figure(d.value)} ${unit}\n${Math.round(shares[i])}%`} />
+              <circle key={d.label} cx="21" cy="21" r="15.915" pathLength="100" stroke={color(d.label, i)} strokeDasharray={`${length} ${100 - length}`} strokeDashoffset={offset} data-tip={`${d.label}\n${figure(d.value)} ${unit}\n${Math.round(shares[i])}%`} />
             );
           })}
         </svg>
@@ -144,7 +145,7 @@ export function Donut({ data, unit = "total" }: { data: Datum[]; unit?: string }
       <ul>
         {slices.map((d, i) => (
           <li key={d.label} data-tip={`${d.label}\n${figure(d.value)} ${unit}\n${Math.round(shares[i])}%`}>
-            <i style={{ background: `var(--series-${i + 1})` }} aria-hidden="true" />
+            <i style={{ background: color(d.label, i) }} aria-hidden="true" />
             <span><Name d={d} /></span>
             <strong>{figure(d.value)}</strong>
             <small>{Math.round(shares[i])}%</small>
@@ -173,7 +174,7 @@ export function Stacks({ data }: { data: Stack[] }) {
               <span className="stacks__bar" aria-hidden="true">
                 {row.parts.filter((p) => p.value > 0).map((p) => <i key={p.label} className={`tone-${p.tone}`} style={{ width: `${(p.value / sum) * 100}%` }} data-tip={`${row.label}\n${p.label}: ${figure(p.value)}\n${percent(p.value, sum)}%`} />)}
               </span>
-              <span className="stacks__text">{row.parts.map((p) => <span key={p.label}><i className={`tone-${p.tone}`} aria-hidden="true" />{p.label} <b>{figure(p.value)}</b></span>)}</span>
+              <span className="stacks__text">{row.parts.map((p) => <span key={p.label}><i className={`tone-${p.tone}`} aria-hidden="true" />{p.label} {p.href && p.value > 0 ? <Link prefetch={false} href={p.href} aria-label={`${row.label}: ${p.value} ${p.label}`}><b>{figure(p.value)}</b></Link> : <b>{figure(p.value)}</b>}</span>)}</span>
             </li>
           );
         })}

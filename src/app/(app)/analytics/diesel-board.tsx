@@ -1,14 +1,12 @@
-/** Diesel at a glance, laid out as Cadra's reporting overview: figures, a trend beside a dial, a ranking, then every site. */
+/** Diesel at a glance, laid out as Cadra's reporting overview: figures, a trend and a ranking. */
 import Link from "next/link";
-import { AreaLine, ChartCard, Columns, Gauge, Minis, RankBars } from "@/components/charts/charts";
-import { DataTable } from "@/components/charts/data-table";
+import { AreaLine, ChartCard, Columns, Minis, RankBars } from "@/components/charts/charts";
 import { figure } from "@/components/charts/figure";
 import { KpiCard } from "@/components/charts/kpi-card";
 import type { DailyOverview } from "@/features/analytics/application/overview";
 import { sum } from "@/features/operations/domain/report";
 import { type Chosen, keep } from "./filters";
 
-const STATUS = { draft: "Draft", submitted: "To check", verified: "Verified" } as const;
 const whole = (value: number | null) => (value === null ? "—" : Math.round(value).toLocaleString("en-IN"));
 
 /** The first of these with anything in it; sites differ in what they write down. */
@@ -50,9 +48,6 @@ export function DieselBoard({ data, chosen }: { data: DailyOverview; chosen: Cho
         <ChartCard className="cockpit__two" icon="trend" title="Used and received" sub="Litres a day">
           <AreaLine label="Used" data={days.map((d) => ({ label: d.date, value: d.used }))} second={{ label: "Received", values: days.map((d) => d.received) }} />
         </ChartCard>
-        <ChartCard icon="gauge" title="Reporting" sub={`${data.reporting.expected - data.reporting.missing} of ${data.reporting.expected} reports in`}>
-          <Gauge percent={data.reporting.percent} label="reported" days={data.reporting.days} />
-        </ChartCard>
         {done && (
           <ChartCard icon="bars" title={done[1]} sub="Last 14 days">
             <Columns data={recent.map((d) => ({ label: d.date, value: d[done[0]] }))} unit={done[2]} />
@@ -60,12 +55,9 @@ export function DieselBoard({ data, chosen }: { data: DailyOverview; chosen: Cho
           </ChartCard>
         )}
         {ranking.length > 0 && (
-          <ChartCard className={done ? "cockpit__two" : "chartcard--wide"} icon={several ? "site" : "machine"} title={several ? "Diesel by site" : "Diesel by machine type"} sub="Litres in these dates"><RankBars data={ranking} open={6} /></ChartCard>
+          <ChartCard className={done ? undefined : "chartcard--wide"} icon={several ? "site" : "machine"} title={several ? "Diesel by site" : "Diesel by machine type"} sub="Litres in these dates"><RankBars data={ranking} open={6} /></ChartCard>
         )}
       </div>
-      <h2>Sites today</h2>
-      <DataTable noun="site" columns={[{ label: "Site" }, { label: "Today" }, { label: "Left (L)", numeric: true }, { label: "Days left", numeric: true }, { label: "Order by" }, { label: "Used (L)", numeric: true }, { label: "L per hour", numeric: true }, { label: "Reported %", numeric: true }]}
-        rows={data.sites.map((s) => ({ id: String(s.id), href: `/reports/${s.id}/${data.today}`, cells: [s.name, s.status ? STATUS[s.status] : "Not entered", s.left, s.cover, s.orderBy, s.used, s.perHour, s.reporting] }))} />
     </section>
   );
 }

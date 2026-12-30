@@ -60,7 +60,7 @@ export const meterKeyForLine = (line: Omit<VehicleIdentity, "id">) =>
   line.crusherRole ? (line.crusherRole === "fuel" || !line.crusherGroup ? "" : `crusher:${crusherNameKey(line.crusherGroup)}:${line.crusherRole}`) : meterKeyFor(line.registration, line.assetId);
 
 export function vehicleKeys(line: Omit<VehicleIdentity, "id">): string[] {
-  if (line.crusherRole && line.crusherGroup) return [`crusher:${crusherNameKey(line.crusherGroup)}:${line.crusherRole}`];
+  if (line.crusherRole && line.crusherGroup) return [`crusher:${crusherNameKey(line.crusherGroup)}:${line.crusherRole}`, ...(line.crusherRole === "fuel" && line.assetId != null ? [`asset:${line.assetId}`, ...(hasSerial(line.registration) ? [`reg:${registrationKey(line.registration)}`] : [])] : [])];
   return [...(line.assetId != null ? [`asset:${line.assetId}`] : []), ...(hasSerial(line.registration) ? [`reg:${registrationKey(line.registration)}`] : [])];
 }
 
