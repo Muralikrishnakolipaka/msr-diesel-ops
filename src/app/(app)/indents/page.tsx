@@ -8,12 +8,12 @@ import { listIndents, indentSuppliers } from "@/features/records/application/rec
 import { indianToday } from "@/features/payments/domain/payment";
 import { RecordTabs,RecordFiltersBar,RecordPagination } from "@/components/app/record-ui";
 import { IndentEntry,ConfirmPurchase } from "./entry";
-export const metadata={title:"Indent Creation & Records"};
+export const metadata={title:"Indent"};
 export default async function Indents({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const {scope}=await requireUser();
   if(!scope.permissions.has("indent.view"))return <h1>Not available to your role</h1>;
   const params=await searchParams,canCreate=scope.permissions.has("indent.create"),entry=canCreate&&params.tab!=="records",sites=await listSites(db(),scope),today=indianToday();
-  return <section className="records-module"><h1>Indent Creation &amp; Records</h1><RecordTabs base="/indents" entry={entry} canCreate={canCreate} entryLabel="Create indent"/>
+  return <section className="records-module"><h1>Indent</h1><RecordTabs base="/indents" entry={entry} canCreate={canCreate} entryLabel="Create indent"/>
     {entry?<IndentEntry sites={sites.filter(s=>s.active).map(({id,name})=>({id,name}))} today={today} firstId={randomUUID()} suppliers={await indentSuppliers(db(),scope)}/>:await (async()=>{
       try{const result=await listIndents(db(),scope,params);
       return <section className="card record-panel"><header className="record-panel-head"><h2>Material requests &amp; purchases</h2><span className="hint">{result.count} records</span></header><RecordFiltersBar base="/indents" filters={result.filters} sites={sites} canExport={scope.permissions.has("indent.export")}/>

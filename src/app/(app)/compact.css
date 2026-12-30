@@ -14,9 +14,8 @@ html:has(.app-header) body { font-size: 14px; line-height: 1.45; }
 .app-header .theme-toggle { flex: 0 0 auto; width: 40px; height: 40px; }
 
 /* One row only when there is room for the entire company name, navigation and account. */
-@media (min-width: 1180px) {
+@media (min-width: 1680px) {
   .app-header { grid-template-columns: minmax(150px, max-content) minmax(0, 1fr) auto; min-height: 52px; padding-block: 6px; }
-  .app-header .app-nav--desktop .app-nav__icon { display: none; }
   .app-header .app-nav--desktop { grid-column: 2; grid-row: 1; }
   .app-header__right { grid-column: 3; }
 }

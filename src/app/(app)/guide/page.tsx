@@ -30,15 +30,15 @@ const TOPICS: Topic[] = [
     title: "Look back at diesel stock", needs: "report.view", open: { href: "/ledger", label: "Open Ledger" },
     steps: [
       "Choose the site and dates, then press Show to see opening, received, used and balance for each day.",
-      "Open a day to print it or download it as Excel.",
+      "Open a day to print it or download it as Excel or PDF.",
     ],
   },
   {
-    title: "Read the charts and forecasts", needs: "dashboard.view", open: { href: "/analytics", label: "Open Analytics" },
+    title: "Read the charts and forecasts", needs: "dashboard.view", open: { href: "/analytics", label: "Open Home" },
     steps: [
-      "Analytics opens first when you sign in. The buttons at the top show what is waiting for you.",
+      "Home opens first for dashboard users. The buttons at the top show what is waiting for you.",
       "Under Vehicles and machinery, press a number to see those vehicles, for example the tippers with expired insurance.",
-      "Under Reports, choose a report on the left. Download Excel saves what you see.",
+      "Under Reports, choose a report on the left. Download Excel or PDF saves what you see.",
       "Choose a site or period at the top right; the figures change at once. On Register, press a bar to narrow the list.",
       "Stock and forecast shows how many days of diesel are left and when to order.",
     ],

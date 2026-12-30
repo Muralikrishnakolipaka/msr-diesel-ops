@@ -12,7 +12,7 @@ import { filters } from "./filters";
 import { PaymentsBoard } from "./payments-board";
 import { refusable } from "./refusal";
 
-export const metadata: Metadata = { title: "Analytics" };
+export const metadata: Metadata = { title: "Home" };
 
 export default async function Overview({ searchParams }: PageProps<"/analytics">) {
   const { scope } = await requireUser();
@@ -48,7 +48,7 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
 
   return (
     <>
-      <AnalyticsHead scope={scope} here="/analytics" title="Analytics" chosen={chosen} side={overview && overview.sites.length > 0 ? <LivePill data={overview} /> : null} />
+      <AnalyticsHead scope={scope} here="/analytics" title="Home" chosen={chosen} side={overview && overview.sites.length > 0 ? <LivePill data={overview} /> : null} />
       {problem && <p role="alert">{problem}</p>}
       {data && (todo.length > 0
         ? <ul className="todo" aria-label="Waiting for you">{todo.map((t) => <li key={t.many}><Link href={t.href}><b>{t.count}</b> {t.count === 1 ? t.one : t.many}</Link></li>)}</ul>

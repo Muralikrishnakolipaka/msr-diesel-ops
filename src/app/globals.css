@@ -1825,3 +1825,88 @@ label.filefield .filefield__box input[type="file"] {
 .fleet-machine-icon[data-machine="breaker"] { --machine-body:#e69434; }
 .fleet-machine-icon[data-machine="tanker"] { --machine-body:#63b2dc; }
 .fleet-machine-icon[data-machine="tractor"] { --machine-body:#3e954b; }
+
+/* Enterprise signed-in palette. Keep state colours distinct from module identity. */
+:root {
+  --app-canvas:#edf2f7;
+  --app-panel:#ffffff;
+  --app-panel-line:#d9e1eb;
+  --app-primary:#1c4f91;
+  --app-primary-soft:#e5effc;
+  --app-primary-text:#183c68;
+  --app-card-shadow:0 5px 18px rgba(35,55,86,.07);
+  --nav-blue:#2563a8;
+  --nav-green:#238054;
+  --nav-violet:#7351b5;
+  --nav-amber:#a36412;
+  --nav-cyan:#167d91;
+  --nav-orange:#c65f16;
+  --nav-slate:#5c748c;
+  --nav-red:#b64c42;
+}
+:root[data-theme="dark"] {
+  --app-canvas:#111926;
+  --app-panel:#1b2737;
+  --app-panel-line:#354356;
+  --app-primary:#2c67b1;
+  --app-primary-soft:#253c59;
+  --app-primary-text:#d8e8ff;
+  --app-card-shadow:0 4px 16px rgba(0,0,0,.16);
+  --nav-blue:#7cb6fb;
+  --nav-green:#75d8a8;
+  --nav-violet:#bea7f8;
+  --nav-amber:#f0c36d;
+  --nav-cyan:#6ed2e2;
+  --nav-orange:#ffab69;
+  --nav-slate:#b8cbe0;
+  --nav-red:#f69a8d;
+}
+/* Screen-only styling leaves printed daily-report sheets unchanged. */
+@media screen {
+  html:has(.app-header) body { background:var(--app-canvas); }
+  html:has(.app-header) body::before { background:none; }
+  .page .card:not(.fleet__card--all) { border:1px solid var(--app-panel-line); box-shadow:var(--app-card-shadow); }
+  .page .button:not(.button--quiet):not(.button--danger) { background:var(--app-primary); color:white; }
+  .page .button:not(.button--quiet):not(.button--danger):hover { filter:brightness(1.06); }
+  .app-header .app-nav--desktop { background:var(--app-panel); border:1px solid var(--app-panel-line); box-shadow:var(--app-card-shadow); border-radius:16px; }
+  .app-header .app-nav--desktop .app-nav__item { border-radius:12px; gap:7px; min-height:40px; padding-inline:8px; font-weight:650; }
+  .app-header .app-nav__item.is-active { background:var(--app-primary-soft); color:var(--app-primary-text); box-shadow:inset 0 -2px var(--app-primary); }
+  .app-nav__icon { display:block; --module-color:var(--nav-slate); width:27px; height:27px; padding:4px; border-radius:8px; color:var(--module-color); background:color-mix(in srgb,var(--module-color) 13%,var(--app-panel)); flex:none; }
+  .app-nav__icon:is([data-nav-icon="analytics"],[data-nav-icon="home"],[data-nav-icon="charts"],[data-nav-icon="sites"]) { --module-color:var(--nav-blue); }
+  .app-nav__icon:is([data-nav-icon="payments"],[data-nav-icon="check"],[data-nav-icon="roles"]) { --module-color:var(--nav-green); }
+  .app-nav__icon:is([data-nav-icon="dpr"],[data-nav-icon="fields"],[data-nav-icon="users"]) { --module-color:var(--nav-violet); }
+  .app-nav__icon:is([data-nav-icon="indents"],[data-nav-icon="lists"],[data-nav-icon="documents"]) { --module-color:var(--nav-amber); }
+  .app-nav__icon:is([data-nav-icon="service"],[data-nav-icon="backups"]) { --module-color:var(--nav-cyan); }
+  .app-nav__icon:is([data-nav-icon="ledger"],[data-nav-icon="activity"]) { --module-color:var(--nav-orange); }
+  .app-nav__icon[data-nav-icon="machines"] { --module-color:var(--nav-red); }
+  .app-dock { background:var(--app-panel); border:1px solid var(--app-panel-line); color:var(--text); box-shadow:var(--app-card-shadow); }
+  .app-dock__btn:hover,.app-dock__btn:focus-visible,.app-dock__btn[aria-current="page"] { background:var(--app-primary-soft); color:var(--app-primary-text); }
+  .app-nav--mobile { background:var(--app-panel); color:var(--text); border:1px solid var(--app-panel-line); box-shadow:var(--app-card-shadow); }
+  .app-nav--mobile .app-nav__item,.app-nav--mobile .app-nav__more>summary { color:var(--muted); }
+  .app-nav--mobile .app-nav__item.is-active,.app-nav--mobile .app-nav__more>summary.is-current { background:var(--app-primary-soft); color:var(--app-primary-text); }
+  .app-nav--mobile .app-nav__more-dots { color:var(--nav-blue); }
+  .app-nav--mobile .app-nav__icon { width:26px; height:26px; }
+  .app-nav--mobile .app-nav__menu .app-nav__item.is-active { background:var(--app-primary-soft); color:var(--app-primary-text); }
+  .report-downloads { display:inline-flex; gap:7px; align-items:center; flex-wrap:wrap; max-width:100%; }
+  .report-downloads .button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; white-space:nowrap; font-weight:650; }
+  .report-download--excel { color:var(--nav-green); border-color:color-mix(in srgb,var(--nav-green) 32%,var(--app-panel-line)); }
+  .report-download--pdf { color:var(--nav-red); border-color:color-mix(in srgb,var(--nav-red) 32%,var(--app-panel-line)); }
+  .dpr-site-summary { gap:12px; }
+  .page .dpr-site-summary .dpr-metric { --metric-tone:var(--nav-blue); background:var(--app-panel); border:1px solid var(--app-panel-line); border-top:3px solid var(--metric-tone); border-radius:16px; padding:16px; min-width:0; display:grid; gap:13px; box-shadow:var(--app-card-shadow); }
+  .page .dpr-site-summary .dpr-metric[data-tone="submitted"] { --metric-tone:var(--nav-green); }
+  .page .dpr-site-summary .dpr-metric[data-tone="draft"] { --metric-tone:var(--nav-amber); }
+  .page .dpr-site-summary .dpr-metric[data-tone="missing"] { --metric-tone:var(--nav-orange); }
+  .dpr-metric__head { display:flex; align-items:center; gap:9px; min-width:0; }
+  .dpr-metric .dpr-metric__icon { display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:10px; background:color-mix(in srgb,var(--metric-tone) 13%,var(--app-panel)); color:var(--metric-tone); }
+  .dpr-metric .dpr-metric__head>span:last-child { color:var(--muted); font-size:13px; font-weight:650; overflow-wrap:anywhere; }
+  .dpr-metric strong { font-size:clamp(27px,2.8vw,37px); line-height:1.1; letter-spacing:-.04em; color:var(--text); }
+  .page .dpr-list-title { margin-top:10px; }
+  @media(max-width:760px) {
+    .dpr-site-summary { gap:8px; }
+    .page .dpr-site-summary .dpr-metric { padding:12px; gap:8px; }
+    .dpr-metric__head { align-items:flex-start; gap:6px; flex-direction:column; }
+    .dpr-metric .dpr-metric__icon { width:30px;height:30px; }
+    .dpr-metric .dpr-metric__head>span:last-child { min-height:2.4em; font-size:12px; }
+    .report-downloads .button { min-height:44px; }
+  }
+}

@@ -1,5 +1,5 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 import Link from "next/link";
-import { Download } from "lucide-react";
 import type { RecordFilters } from "@/features/records/application/records";
 
 export type SiteChoice={id:number;name:string};
@@ -15,7 +15,7 @@ export function RecordFiltersBar({base,filters:f,sites,canExport,machineChoices}
     <label>Site<select name="site" defaultValue={f.site}><option value="0">All sites</option><Sites sites={sites}/></select></label>
     {machineChoices?<><label>Machine type<select name="machine" defaultValue={f.machine}><option value="">All machine types</option>{machineChoices.machines.map(m=><option key={m}>{m}</option>)}</select></label><label>Vehicle<select name="vehicle" defaultValue={f.vehicle}><option value="0">All vehicles</option>{machineChoices.vehicles.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label></>:<><label>Item<input name="item" placeholder="Exact item description" defaultValue={f.item} maxLength={250}/></label><label>Supplier<input name="supplier" defaultValue={f.supplier} placeholder="All suppliers" maxLength={120}/></label><label>Status<select name="status" defaultValue={f.status}><option value="">All statuses</option><option value="requested">Requested</option><option value="purchased">Purchased</option></select></label></>}
     <label>From<input type="date" name="from" defaultValue={f.from}/></label><label>To<input type="date" name="to" defaultValue={f.to}/></label>
-    <div className="record-filter-actions"><button className="button" type="submit">Apply filters</button><Link className="button button--quiet" href={base+"?tab=records"}>Clear</Link>{canExport&&<a className="button button--quiet" href={base+"/excel?"+query(f)}><Download size={16}/>Excel</a>}</div>
+    <div className="record-filter-actions"><button className="button" type="submit">Apply filters</button><Link className="button button--quiet" href={base+"?tab=records"}>Clear</Link>{canExport&&<ReportDownloads href={base+"/excel?"+query(f)} compact/>}</div>
   </form>;
 }
 export function RecordPagination({base,filters:f,count}:{base:string;filters:RecordFilters;count:number}){

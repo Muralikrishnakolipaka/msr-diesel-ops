@@ -1,3 +1,4 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable } from "@/components/charts/data-table";
@@ -40,7 +41,7 @@ export default async function Reports({ searchParams }: PageProps<"/analytics/re
         <section className="library__report" aria-labelledby="report-name">
           <div className="library__head">
             <div><h2 id="report-name">{report.name}</h2><p className="hint">{report.about}</p></div>
-            {report.download && data && data.rows.length > 0 && <a className="button button--small" href={`/analytics/reports/excel?${new URLSearchParams({ show, from: chosen.range.from, to: chosen.range.to, ...(chosen.range.siteId ? { site: String(chosen.range.siteId) } : {}) })}`}>Download Excel</a>}
+            {report.download && data && data.rows.length > 0 && <ReportDownloads href={`/analytics/reports/excel?${new URLSearchParams({ show, from: chosen.range.from, to: chosen.range.to, ...(chosen.range.siteId ? { site: String(chosen.range.siteId) } : {}) })}`} compact/>}
           </div>
           {problem && <p role="alert">{problem}</p>}
           {data && (data.rows.length === 0

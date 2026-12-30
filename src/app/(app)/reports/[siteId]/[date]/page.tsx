@@ -1,3 +1,4 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/app/action-form";
@@ -113,7 +114,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[siteId
             <SubmitButton siteId={site.id} date={date} version={report.version} />
           )}
           <Link className="button button--quiet" href={`${base}/${date}/print`}>Print view</Link>
-          {can.has("report.export") && <a className="button button--quiet" href={`${base}/${date}/excel`}>Download Excel</a>}
+          {can.has("report.export") && <ReportDownloads href={`${base}/${date}/excel`}/>}
         </div>
       )}
 

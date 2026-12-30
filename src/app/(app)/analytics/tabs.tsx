@@ -12,7 +12,7 @@ export function Tabs({ tabs, here }: { tabs: { href: string; label: string; page
     if (tab && row) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.clientWidth) / 2;
   }, [here]);
   return (
-    <nav className="tabs" aria-label="Analytics">
+    <nav className="tabs" aria-label="Home dashboard views">
       {tabs.map((t) => <Link key={t.page} ref={t.page === here ? current : undefined} href={t.href} aria-current={t.page === here ? "page" : undefined}>{t.label}</Link>)}
     </nav>
   );

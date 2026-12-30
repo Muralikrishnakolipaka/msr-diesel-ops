@@ -15,11 +15,11 @@ import "./compact.css";
 
 const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
-  { href: "/analytics", label: "Analytics", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
+  { href: "/analytics", label: "Home", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
   { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
   { href: "/dpr", label: "DPR", icon: "dpr", needs: "report.view" },
-  { href: "/indents", label: "Indent Creation & Records", icon: "indents", needs: "indent.view" },
-  { href: "/service", label: "Service Report", icon: "service", needs: "service.view" },
+  { href: "/indents", label: "Indent", icon: "indents", needs: "indent.view" },
+  { href: "/service", label: "Service", icon: "service", needs: "service.view" },
   { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
   { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
@@ -43,7 +43,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
   const home = homeOf(scope);
   // Analytics is the home page of everyone who does not enter reports, so they have no second "Home".
-  const links = LINKS.filter((item) => item.href !== "/home" || home === "/home").filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
+  const permitted = LINKS.filter((item) => item.href !== "/home" || home === "/home").filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
+  const hasDashboard=permitted.some(item=>item.href==="/analytics");
+  const links=permitted.map(item=>item.href==="/home"&&hasDashboard?{...item,label:"My sites"}:item);
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
   return (
     <>
