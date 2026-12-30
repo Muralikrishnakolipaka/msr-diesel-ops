@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import { DIRECTOR } from "@/features/identity/domain/permissions";
-import { type InsightRow, PERIOD } from "../domain/insights";
+import { type InsightRow, paymentPeriod } from "../domain/insights";
 import { decisionError, editable, indianToday, MAX_INVOICE_BYTES, PAYMENT_STATUSES, rupees, submissionError, toPaise } from "../domain/payment";
 import { decisionInput, filterInput, idInput, rowVersionInput, saveInput, submitInput, type DecisionInput, type FilterInput, type SaveInput, type SubmitInput } from "./input";
 
@@ -210,6 +210,16 @@ export async function discardDraft(db: PrismaClient, actor: AccessScope, raw: { 
   });
 }
 
+/** Only these columns can be sorted on; the words come from a fixed list, never into a query. */
+function chosenOrder(sort: string): Prisma.PaymentOrderByWithRelationInput[] {
+  const [column, way] = sort.split("_") as [string, "asc" | "desc"];
+  if (column === "date") return [{ batch: { paymentDate: way } }];
+  if (column === "supplier") return [{ supplier: way }];
+  if (column === "amount") return [{ amount: way }];
+  if (column === "site") return [{ site: { name: way } }];
+  if (column === "status") return [{ status: way }];
+  return [];
+}
 export async function listPayments(db: PrismaClient, actor: AccessScope, raw: FilterInput, queue = false) {
   requirePermission(actor,"payment.view");
   if (queue) requireDirector(actor);
@@ -217,16 +227,16 @@ export async function listPayments(db: PrismaClient, actor: AccessScope, raw: Fi
   // Carry older pending/held payments forward before today's requests. History stays newest first.
   const direction = queue ? "asc" : "desc";
   const [list,count,totals] = await Promise.all([
-    db.payment.findMany({where,include:summaryInclude,orderBy:[{batch:{paymentDate:direction}},{createdAt:direction},{id:direction}],skip:(f.page-1)*pageSize,take:pageSize}),
+    db.payment.findMany({where,include:summaryInclude,orderBy:[...chosenOrder(f.sort),{batch:{paymentDate:direction}},{createdAt:direction},{id:direction}],skip:(f.page-1)*pageSize,take:pageSize}),
     db.payment.count({where}),
     db.payment.groupBy({by:["status"],where:scopedFilter(actor,f,false,true),_count:{_all:true},_sum:{amount:true}}),
   ]);
   return { rows:list.map(p=>view(p,actor)), count, pageSize, filters:f, summary:PAYMENT_STATUSES.map(status=>{const v=totals.find(t=>t.status===status);return {status,count:v?._count._all??0,amount:v?._sum.amount?.toFixed(2)??"0.00"};}) };
 }
 /** What the analytics page adds up: the same payments this person may list, without drafts. */
-export async function paymentRows(db: PrismaClient, actor: AccessScope, siteId?: number): Promise<InsightRow[]> {
+export async function paymentRows(db: PrismaClient, actor: AccessScope, siteId?: number, period = paymentPeriod(indianToday())): Promise<InsightRow[]> {
   requirePermission(actor,"payment.view");
-  const since = new Date(day(indianToday()).getTime() - (PERIOD * 2 - 1) * 86_400_000);
+  const since = new Date(Math.min(day(period.from).getTime(), day(period.to).getTime() - 13 * 86_400_000));
   const list = await db.payment.findMany({
     where: { AND: [scopedFilter(actor,{ site: siteId }), { status: { not: "draft" } }, { OR: [{ batch: { paymentDate: { gte: since } } }, { status: { in: ["pending","held","clarification"] } }] }] },
     select: { amount: true, status: true, supplier: true, submittedAt: true, decidedAt: true, site: { select: { name: true } }, batch: { select: { paymentDate: true } } },

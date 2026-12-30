@@ -25,6 +25,7 @@ export const filterInput = z.object({
   site: z.coerce.number().int().min(0).default(0),
   status: z.union([z.literal(""), z.enum(PAYMENT_STATUSES)]).default(""),
   from: optionalDate, to: optionalDate,
+  sort: z.enum(["", "date_asc", "date_desc", "supplier_asc", "supplier_desc", "amount_asc", "amount_desc", "site_asc", "site_desc", "status_asc", "status_desc"]).default(""),
   page: z.coerce.number().int().positive().max(100000).default(1),
 }).refine(v => !v.from || !v.to || v.from <= v.to, "From date must not be later than To date.");
 export type SaveInput = z.input<typeof saveInput>;

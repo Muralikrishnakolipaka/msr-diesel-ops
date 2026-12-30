@@ -37,5 +37,8 @@ A supervisor (may enter, may not verify) lands on the site list to enter the day
 ## Payment analytics
 The top of Analytics, for anyone with `payment.view`: four figures (raised, approved, waiting, time to decide), each with its last 14 days as bars; payments per day stacked by status; top suppliers, sites and waiting age. No targets are shown until the business sets some. Drafts are never counted.
 
+## Charts and tables
+Every chart mark carries a tooltip (`data-tip`, drawn by one `ChartTip`). Ranked bars sort and, when long, search. Tables use `DataTable`: sort on any column, search, and a filter for each column of repeating words. The payment list sorts on the server, so it orders every page. Printed sheets stay plain.
+
 ## Daily Payments
 The Daily Payments tab follows Home. Desktop has an editable sheet with local scrolling, phones have labeled individual cards, tablets use compact cards. Status colors use theme tokens; each Director decision has its own confirmation and required remarks for Hold/Clarification. On mobile where Payments is visible, Office check is available in More to keep four readable primary items.

@@ -51,6 +51,12 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     await expect(getPayment(db,other,saved[0].id)).rejects.toThrow("access");
     await expect(submitPayments(db,user,{rows:saved,response:""})).rejects.toThrow("supplier");
   });
+  it("sorts the whole list by a chosen column, and refuses any other", async()=>{
+    await saveDrafts(db,user,{batchId:randomUUID(),date,rows:[row(a,"20"),row(a,"100"),row(a,"3")]});
+    expect((await listPayments(db,user,{sort:"amount_asc"})).rows.map(r=>r.amount)).toEqual(["3.00","20.00","100.00"]);
+    expect((await listPayments(db,user,{sort:"amount_desc"})).rows.map(r=>r.amount)).toEqual(["100.00","20.00","3.00"]);
+    await expect(listPayments(db,user,{sort:"reference" as never})).rejects.toThrow();
+  });
   it("gives analytics only the submitted payments of the sites a person may see", async()=>{
     await saveDrafts(db,user,{batchId:randomUUID(),date,rows:[row(a)]});
     await submitted();
