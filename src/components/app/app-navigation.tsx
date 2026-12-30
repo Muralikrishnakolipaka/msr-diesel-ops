@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   House,
   IndianRupee,
-  ChartNoAxesCombined,
   ClipboardCheck,
   ClipboardList,
   PackageSearch,
@@ -16,6 +15,7 @@ import {
   UsersRound,
   ShieldCheck,
   MapPin,
+  MapPinned,
   ListChecks,
   SlidersHorizontal,
   Activity,
@@ -38,12 +38,12 @@ const mainHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/indents
 const mobileHrefs = new Set(["/home", "/payments", "/dpr", "/analytics", "/check", "/assets"]);
 
 const iconMap = {
-  home: House,
+  home: MapPinned,
   payments: IndianRupee,
   dpr: ClipboardList,
   indents: PackageSearch,
   service: Wrench,
-  analytics: ChartNoAxesCombined,
+  analytics: House,
   check: ClipboardCheck,
   ledger: Fuel,
   machines: Truck,
@@ -66,6 +66,7 @@ function NavIcon({ name }: { name: AppLink["icon"] }) {
   return (
     <Icon
       className="app-nav__icon"
+      data-nav-icon={name}
       size={20}
       strokeWidth={1.9}
       aria-hidden="true"

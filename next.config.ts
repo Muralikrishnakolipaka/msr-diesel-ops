@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
   // Without 127.0.0.1 here, `next dev` sends no scripts to it and signing in only reloads the page.
   allowedDevOrigins: ["127.0.0.1", ...(process.env.ALLOWED_DEV_ORIGIN ? [process.env.ALLOWED_DEV_ORIGIN] : [])],
   output: "standalone",
+  serverExternalPackages: ["pdfmake"],
+  outputFileTracingIncludes: {
+    "/**/excel": [
+      "./node_modules/@expo-google-fonts/noto-sans-telugu/{400Regular,700Bold}/*.ttf",
+      "./node_modules/@expo-google-fonts/noto-sans-devanagari/{400Regular,700Bold}/*.ttf",
+      "./node_modules/@expo-google-fonts/noto-sans-telugu/LICENSE_FONT",
+      "./node_modules/@expo-google-fonts/noto-sans-devanagari/LICENSE_FONT",
+    ],
+  },
   // Room for the register import; every other form is far smaller.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   turbopack: {

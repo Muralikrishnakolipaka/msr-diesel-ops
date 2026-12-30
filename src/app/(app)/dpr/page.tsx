@@ -1,3 +1,4 @@
+import { MapPinned, ClipboardCheck, FilePenLine, ClockAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/app/auto-form";
 import { DataTable } from "@/components/charts/data-table";
@@ -35,11 +36,19 @@ export default async function Dpr({ searchParams }: PageProps<"/dpr">) {
         <label>Report date<input type="date" name="date" defaultValue={date} max={now} required /></label>
       </AutoForm>
     </div>
-    <div className="dpr-site-summary">
-      {([["Project sites", sites.length], ["Submitted / verified", sent], ["Draft", drafts], ["Not entered", sites.length - sent - drafts]] as const).map(([label, value]) =>
-        <div className="card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
-    </div>
-    <h2>{date === now ? "Sites today" : "Sites on " + readable(date)}</h2>
+    <section className="dpr-site-summary" aria-label="Daily report status">
+      {([
+        ["Project sites", sites.length, "sites", MapPinned],
+        ["Submitted / verified", sent, "submitted", ClipboardCheck],
+        ["Draft", drafts, "draft", FilePenLine],
+        ["Not entered", sites.length - sent - drafts, "missing", ClockAlert],
+      ] as const).map(([label,value,tone,Icon])=>
+        <article className="card dpr-metric" data-tone={tone} key={label}>
+          <div className="dpr-metric__head"><span className="dpr-metric__icon"><Icon size={21} strokeWidth={1.9} aria-hidden="true"/></span><span>{label}</span></div>
+          <strong>{value.toLocaleString("en-IN")}</strong>
+        </article>)}
+    </section>
+    <h2 className="dpr-list-title">{date === now ? "Sites today" : "Sites on " + readable(date)}</h2>
     {diesel && <p className="hint">Fuel usage and reporting percentage cover the 30 days ending on the selected date.</p>}
     <DataTable noun="site" columns={columns} rows={sites.map(s => {
       const stock = bySite.get(s.id);

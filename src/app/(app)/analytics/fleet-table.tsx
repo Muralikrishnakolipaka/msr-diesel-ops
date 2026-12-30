@@ -1,3 +1,4 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 /** Fleet category cards and register insights use the same authorised fleet. */
 import Link from "next/link";
 import { ChartCard, Donut, Stacks } from "@/components/charts/charts";
@@ -70,7 +71,7 @@ export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; 
     <section className="fleet" aria-labelledby="fleet-title">
       <div className="fleet__head">
         <h2 id="fleet-title">Vehicles and machinery</h2>
-        {download && <a className="button button--quiet button--small" href={`/analytics/reports/excel?show=fleet${siteId ? `&site=${siteId}` : ""}`}>Excel</a>}
+        {download && <ReportDownloads href={`/analytics/reports/excel?show=fleet${siteId ? `&site=${siteId}` : ""}`} compact/>}
       </div>
       <div className="fleet__cards">{card(all)}{rows.map((r) => card(r, r.category))}</div>
       <p className="hint">Select a count to see its vehicles. Working, breakdown and idle use the latest submitted or verified daily entry in the last {RECENT_DAYS} days, otherwise the status in Machines.</p>

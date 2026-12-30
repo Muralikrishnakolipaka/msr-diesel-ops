@@ -9,12 +9,12 @@ import { indianToday } from "@/features/payments/domain/payment";
 import { RecordTabs,RecordFiltersBar,RecordPagination } from "@/components/app/record-ui";
 import { InvoicePreview } from "@/components/app/invoice-picker";
 import { ServiceEntry } from "./entry";
-export const metadata={title:"Service Report"};
+export const metadata={title:"Service"};
 export default async function Service({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const {scope}=await requireUser();
   if(!scope.permissions.has("service.view"))return <h1>Not available to your role</h1>;
   const params=await searchParams,canCreate=scope.permissions.has("service.create"),entry=canCreate&&params.tab!=="records",sites=await listSites(db(),scope);
-  return <section className="records-module"><h1>Service Report</h1><RecordTabs base="/service" entry={entry} canCreate={canCreate} entryLabel="Service entry"/>
+  return <section className="records-module"><h1>Service</h1><RecordTabs base="/service" entry={entry} canCreate={canCreate} entryLabel="Service entry"/>
     {entry?<ServiceEntry sites={sites.filter(s=>s.active).map(({id,name})=>({id,name}))} today={indianToday()} firstId={randomUUID()}/>:await (async()=>{
       try{const [result,choices]=await Promise.all([listServices(db(),scope,params),serviceFilterChoices(db(),scope)]);
       return <section className="card record-panel"><header className="record-panel-head"><h2>Service history</h2><span className="hint">{result.count} records</span></header><RecordFiltersBar base="/service" filters={result.filters} sites={sites} canExport={scope.permissions.has("service.export")} machineChoices={choices}/>

@@ -1,3 +1,4 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/app/auto-form";
 import { AreaLine, ChartCard, Columns } from "@/components/charts/charts";
@@ -63,7 +64,7 @@ export default async function Ledger({ searchParams }: PageProps<"/ledger">) {
             rows={book.rows.map((r) => ({ id: r.date, href: `/reports/${siteId}/${r.date}`, cells: [r.date, Number(r.opening), Number(r.received), Number(r.used), Number(r.adjustment), Number(r.closing), r.status] }))}
           />
           {scope.permissions.has("report.export") && (
-            <p><a className="button button--quiet" href={`/ledger/excel?site=${siteId}&from=${from}&to=${to}`}>Download Excel</a></p>
+            <ReportDownloads href={`/ledger/excel?site=${siteId}&from=${from}&to=${to}`}/>
           )}
         </>
       )}

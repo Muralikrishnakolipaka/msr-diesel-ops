@@ -1,5 +1,5 @@
+import { ReportDownloads } from "@/components/app/report-downloads";
 import Link from "next/link";
-import { Download } from "lucide-react";
 import { InvoicePreview } from "@/components/app/invoice-picker";
 import { AutoForm } from "@/components/app/auto-form";
 import { DirectorRowActions } from "./row-decision";
@@ -59,7 +59,7 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
     <div className={`pay-summary${queue?" pay-summary--director":""}`}>{summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card pay-summary-card--${s.status}${f.status===s.status?" pay-selected":""}`}>{queue?<span className="pay-summary-top"><Status status={s.status}/><strong>{s.count}</strong></span>:<><Status status={s.status}/><strong>{s.count}</strong></>}<span>{money(s.amount)}</span></Link>)}</div>
     <section className={`card pay-panel${queue?" pay-director-panel":""}`}>
       <div className="pay-panel-head"><div><h2>{queue?"Approval queue":"Payment History"}{queue&&<span className="pay-queue-count">{list.count} {list.count===1?"payment":"payments"}</span>}</h2>{queue&&<p className="hint pay-panel-description">Pending and held from all dates, oldest first, unless filtered.</p>}</div>
-        {!queue&&canExport&&<a className="button" href={`/payments/excel?${queryString(tab,f)}`}><Download size={16}/> Download Excel</a>}</div>
+        {!queue&&canExport&&<ReportDownloads href={`/payments/excel?${queryString(tab,f)}`}/>}</div>
       {queue?<DirectorFilters key={queryString(tab,{...f,page:undefined})} context={filterContext}>{filterForm}</DirectorFilters>:filterForm}
       {list.rows.length===0?<p className="pay-empty hint">No payments match these filters.</p>:<>
       <div className="pay-table-scroll" role="region" aria-label="Payment records" tabIndex={0}><table className={`table pay-history-table${queue?" pay-queue-table":""}`}>
