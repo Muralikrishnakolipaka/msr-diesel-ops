@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Eye, Download } from "lucide-react";
 import { DirectorRowActions } from "./row-decision";
+import { DirectorFilters } from "./director-filters";
 import type { PaymentView } from "@/features/payments/application/payments";
 import { money, STATUS_LABEL, type PaymentStatus } from "@/features/payments/domain/payment";
 
@@ -16,6 +17,14 @@ export function queryString(tab:string,filters:Partial<Filters>={}){
 }
 export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:number;name:string}[];queue:boolean;canExport:boolean}){
   const tab=queue?"director":"history",f=list.filters,pageCount=Math.max(1,Math.ceil(list.count/list.pageSize));
+  // Drafts are still available in History and Payment Entry, not the Director queue.
+  const summary=queue?(["pending","held","approved","clarification"] as const).flatMap(status=>list.summary.filter(s=>s.status===status)):list.summary;
+  const filterContext=[
+    f.status?STATUS_LABEL[f.status as PaymentStatus]:"Pending & Hold",
+    f.site?sites.find(s=>s.id===f.site)?.name??"Selected site":"All sites",
+    f.from&&f.to?`${f.from} to ${f.to}`:f.from?`From ${f.from}`:f.to?`Through ${f.to}`:"All dates",
+    f.q?`Search: ${f.q}`:"",
+  ].filter(Boolean).join(" · ");
   const historyHref=(status:PaymentStatus)=>`/payments?${queryString(queue&&status!=="pending"&&status!=="held"?"history":tab,{...f,status:f.status===status?"":status,page:1})}`;
   const rowAction=(p:PaymentView)=>queue
     ? p.canDecide
@@ -25,19 +34,20 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
   const inv=(p:PaymentView)=>p.invoice?<a className="pay-icon-button pay-invoice-link" href={`/payments/invoice/${p.invoice.id}`} target="_blank" rel="noopener noreferrer" aria-label="Preview invoice" title="Preview invoice"><Eye size={20} aria-hidden="true"/></a>:<span className="hint">—</span>;
   const serial=(index:number)=>(f.page-1)*list.pageSize+index+1;
   const supplier=(p:PaymentView)=>queue?<Link className="pay-id-link" href={`/payments/${p.id}`} title="Payment details">{p.supplier||"Untitled draft"}</Link>:p.supplier||"Untitled draft";
-  return <>
-    <div className="pay-summary">{list.summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card ${f.status===s.status?"pay-selected":""}`}><Status status={s.status}/><strong>{s.count}</strong><span>{money(s.amount)}</span></Link>)}</div>
-    <section className="card pay-panel">
-      <div className="pay-panel-head"><div><h2>{queue?"Approval queue":"Payment History"}</h2><p className="hint">{queue?"Pending and held payments from all dates, oldest first, unless filtered.":"Search payment records and approval history."}</p></div>
-        {!queue&&canExport&&<a className="button" href={`/payments/excel?${queryString(tab,f)}`}><Download size={16}/> Download Excel</a>}</div>
-      <form className="form pay-filters" action="/payments" method="get">
+  const filterForm=<form className="form pay-filters" action="/payments" method="get" aria-label="Payment filters">
         <input type="hidden" name="tab" value={tab}/>
         <label className="pay-search">Search<input name="q" placeholder="Supplier, reference or ID" maxLength={100} defaultValue={f.q}/></label>
         <label>Site<select name="site" defaultValue={String(f.site)}><option value="0">All sites</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>Status<select name="status" defaultValue={f.status}><option value="">{queue?"Pending & Hold":"All statuses"}</option>{(queue?(["pending","held"] as const):Object.keys(STATUS_LABEL) as PaymentStatus[]).map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></label>
         <label>From<input type="date" name="from" defaultValue={f.from}/></label><label>To<input type="date" name="to" defaultValue={f.to}/></label>
         <div className="pay-filter-buttons"><button className="button button--quiet">Apply</button><Link className="link" href={`/payments?tab=${tab}&from=&to=`}>Clear</Link></div>
-      </form>
+      </form>;
+  return <>
+    <div className={`pay-summary${queue?" pay-summary--director":""}`}>{summary.map(s=><Link key={s.status} href={historyHref(s.status)} aria-current={f.status===s.status?"true":undefined} className={`card pay-summary-card pay-summary-card--${s.status}${f.status===s.status?" pay-selected":""}`}>{queue?<span className="pay-summary-top"><Status status={s.status}/><strong>{s.count}</strong></span>:<><Status status={s.status}/><strong>{s.count}</strong></>}<span>{money(s.amount)}</span></Link>)}</div>
+    <section className={`card pay-panel${queue?" pay-director-panel":""}`}>
+      <div className="pay-panel-head"><div><h2>{queue?"Approval queue":"Payment History"}{queue&&<span className="pay-queue-count">{list.count} {list.count===1?"payment":"payments"}</span>}</h2><p className="hint pay-panel-description">{queue?"Pending and held payments from all dates, oldest first, unless filtered.":"Search payment records and approval history."}</p></div>
+        {!queue&&canExport&&<a className="button" href={`/payments/excel?${queryString(tab,f)}`}><Download size={16}/> Download Excel</a>}</div>
+      {queue?<DirectorFilters key={queryString(tab,{...f,page:undefined})} context={filterContext}>{filterForm}</DirectorFilters>:filterForm}
       {list.rows.length===0?<p className="pay-empty hint">No payments match these filters.</p>:<>
       <div className="pay-table-scroll" role="region" aria-label="Payment records" tabIndex={0}><table className={`table pay-history-table${queue?" pay-queue-table":""}`}>
         <thead><tr>{[queue?"S.No.":"Payment / Date","Supplier","Amount (₹)","Site","Purpose / Reference","Invoice","Status","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead>
