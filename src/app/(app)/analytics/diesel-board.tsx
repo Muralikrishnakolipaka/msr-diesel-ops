@@ -1,5 +1,4 @@
 /** Diesel at a glance, laid out as Cadra's reporting overview: figures, a trend beside a dial, a ranking, then every site. */
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { AreaLine, ChartCard, Columns, Gauge, Minis, RankBars } from "@/components/charts/charts";
 import { DataTable } from "@/components/charts/data-table";
@@ -26,7 +25,7 @@ export function LivePill({ data }: { data: DailyOverview }) {
   );
 }
 
-export function DieselBoard({ data, chosen, children }: { data: DailyOverview; chosen: Chosen; children?: ReactNode }) {
+export function DieselBoard({ data, chosen }: { data: DailyOverview; chosen: Chosen }) {
   const { days } = data;
   const recent = days.slice(-14);
   const change = (amount: number | null) => (amount === null ? null : { amount, unit: "%", against: "on the last period" });
@@ -47,7 +46,6 @@ export function DieselBoard({ data, chosen, children }: { data: DailyOverview; c
         <KpiCard icon="check" label="Missing reports" value={String(data.reporting.missing)} href={`/analytics/reports${keep(chosen, { show: "missing" })}`}
           badge={data.reporting.missing ? undefined : { text: "All in", tone: "good" }} note={`of ${data.reporting.expected} due in these dates`} />
       </div>
-      {children}
       <div className="cockpit__grid">
         <ChartCard className="cockpit__two" icon="trend" title="Used and received" sub="Litres a day">
           <AreaLine label="Used" data={days.map((d) => ({ label: d.date, value: d.used }))} second={{ label: "Received", values: days.map((d) => d.received) }} />
