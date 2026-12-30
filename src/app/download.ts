@@ -1,4 +1,4 @@
-import writeExcelFile from "write-excel-file/node";
+import writeExcelFile, { type FileContent, type Sheet } from "write-excel-file/node";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { Refused } from "@/features/identity/domain/access";
@@ -6,10 +6,11 @@ import type { Cell } from "@/features/operations/application/export";
 import { unexpected } from "./unexpected";
 
 /** Runs an export and answers with the file, or with the reason it was refused. */
-export async function excelResponse(build: () => Promise<{ rows: Cell[][]; filename: string }>) {
+export async function excelResponse(build: () => Promise<({ rows: Cell[][] } | { sheets: Sheet<FileContent>[] }) & { filename: string }>) {
   try {
-    const { rows, filename } = await build();
-    const file = await writeExcelFile(rows).toBuffer();
+    const workbook = await build();
+    const { filename } = workbook;
+    const file = await ("sheets" in workbook ? writeExcelFile(workbook.sheets) : writeExcelFile(workbook.rows)).toBuffer();
     return new Response(new Uint8Array(file), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

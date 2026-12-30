@@ -26,15 +26,30 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
     await createIndents(db,actor(a),[r]);
     await createIndents(db,actor(a),[r]);
     expect((await listIndents(db,actor(a),{})).count).toBe(1);
-    expect((await indentSuggestions(db,actor(a),"hydraulic filter")).history).toHaveLength(0);
-    expect((await indentSuggestions(db,actor(a),"hydraulic")).items).toEqual(["Hydraulic Filter"]);
+    expect((await indentSuggestions(db,actor(a),a,"hydraulic filter")).history).toHaveLength(0);
+    expect((await indentSuggestions(db,actor(a),a,"hydraulic")).items).toEqual(["Hydraulic Filter"]);
     await expect(createIndents(db,actor(a),[{...r,id:randomUUID(),description:" HYDRAULIC  FILTER "}])).rejects.toThrow("identical");
     await expect(confirmIndent(db,actor(b),{id:r.id,date:on,supplier:r.supplier})).rejects.toThrow();
     await confirmIndent(db,actor(a),{id:r.id,date:on,supplier:"Actual Supplier"});
     await expect(confirmIndent(db,actor(a),{id:r.id,date:on,supplier:r.supplier})).rejects.toThrow("already");
-    expect((await indentSuggestions(db,actor(a),"HYDRAULIC FILTER")).history[0].supplier).toBe("Actual Supplier");
-    expect((await indentSuggestions(db,actor(b),"hydraulic filter")).history).toHaveLength(0);
+    expect((await indentSuggestions(db,actor(a),a,"HYDRAULIC FILTER")).history[0].supplier).toBe("Actual Supplier");
+    expect((await indentSuggestions(db,actor(b),b,"hydraulic filter")).history).toHaveLength(0);
     expect((await listIndents(db,actor(a),{status:"purchased"},true)).rows).toHaveLength(1);
+  });
+  it("isolates live purchase history by selected site even for an all-sites user",async()=>{
+    const global:AccessScope={...actor(a),sites:"all"};
+    const first={...request(),description:"Hydraulic Oil",date:"2020-01-01"};
+    const second={...first,id:randomUUID(),siteId:b};
+    const unconfirmed={...first,id:randomUUID(),quantity:"3"};
+    await createIndents(db,global,[first,second,unconfirmed]);
+    await confirmIndent(db,global,{id:first.id,date:"2020-01-02",supplier:"Araku Supplier"});
+    await confirmIndent(db,global,{id:second.id,date:"2020-01-03",supplier:"Other Site Supplier"});
+    const found=await indentSuggestions(db,global,a," HYDRAULIC  OIL ");
+    expect(found.count).toBe(1);
+    expect(found.history).toMatchObject([{id:first.id,site:"Site A",purchaseDate:"2020-01-02",supplier:"Araku Supplier"}]);
+    expect((await indentSuggestions(db,global,b,"Hydraulic Oil")).history[0].id).toBe(second.id);
+    expect((await indentSuggestions(db,global,a,"Hydraulic")).history).toHaveLength(0);
+    await expect(indentSuggestions(db,actor(a),b,"Hydraulic Oil")).rejects.toThrow("Site outside");
   });
   it("enforces vehicle assignment and service uniqueness and protects invoice bytes by site",async()=>{
     const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
