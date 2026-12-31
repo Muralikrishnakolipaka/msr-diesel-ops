@@ -7,7 +7,8 @@ import { db } from "@/infrastructure/db";
 import type { Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { ThemeToggle } from "@/components/app/theme-toggle";
-import { signOut } from "../(auth)/actions";
+import { InstallApp } from "@/components/app/install-app";
+import { signOut, signOutEverywhere } from "../(auth)/actions";
 import { requireUser } from "../session";
 import { homeOf } from "./home/home-of";
 import "./insights.css";
@@ -73,9 +74,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 <Link href="/guide">How to use</Link>
                 <Link href="/change-password">Change password</Link>
                 {scope.permissions.has("user.manage") && <Link href="/users">Manage people</Link>}
+                <InstallApp />
               </div>
               <form action={signOut}>
                 <button className="profile-menu__signout">Sign out <span aria-hidden="true">↗</span></button>
+              </form>
+              <form action={signOutEverywhere}>
+                <button className="profile-menu__signout profile-menu__signout--all">Sign out of all devices</button>
               </form>
             </div>
           </details>

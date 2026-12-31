@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- the QR code is a data URL made for this one view */
 import { useActionState } from "react";
 import { ActionForm } from "@/components/app/action-form";
+import { PasswordInput } from "@/components/app/password-input";
 import { finishTwoStep, startTwoStep, type SetUpState } from "../actions";
 
 export function SetUp() {
@@ -14,7 +15,7 @@ export function SetUp() {
         <p>You will need an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator.</p>
         <label>
           Your password
-          <input name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput name="password" autoComplete="current-password" required />
         </label>
         <button className="button" disabled={pending}>Show the code to scan</button>
         {state.error && <p className="form__error" role="alert">{state.error}</p>}

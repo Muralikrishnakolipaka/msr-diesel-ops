@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Urbanist } from "next/font/google";
 import { cookies } from "next/headers";
+import { RegisterWorker } from "@/components/app/install-app";
 import "./globals.css";
 
 const appFont = Urbanist({ variable: "--font-app", subsets: ["latin"] });
@@ -11,19 +12,25 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/images/msr-logo.png", type: "image/png", sizes: "any" }],
     shortcut: "/images/msr-logo.png",
-    apple: "/images/msr-logo.png",
+    apple: "/images/app-icon-180.png",
   },
+  appleWebApp: { capable: true, title: "MSR Diesel", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 
 // Every page is rendered per request so it can carry that request's script nonce.
 export const dynamic = "force-dynamic";
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+const isDark = async () => (await cookies()).get("theme")?.value === "dark";
+
+/** Colours the installed app's title bar like the page under it. */
+export async function generateViewport(): Promise<Viewport> {
+  return { width: "device-width", initialScale: 1, themeColor: (await isDark()) ? "#0b0b0b" : "#efefec" };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Light unless the person chose dark with the switch.
-  const theme = (await cookies()).get("theme")?.value === "dark" ? "dark" : "light";
+  const theme = (await isDark()) ? "dark" : "light";
   return (
     <html lang="en" className={appFont.variable} data-theme={theme} suppressHydrationWarning>
       <body>
@@ -31,6 +38,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         {children}
+        <RegisterWorker />
       </body>
     </html>
   );

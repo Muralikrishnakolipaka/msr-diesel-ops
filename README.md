@@ -232,6 +232,17 @@ Sites come first, because people are given access to sites.
 Roles can be changed or added under **Roles**. From a person's entry under **Users** you can also **Reset
 password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them.
 
+## Install it as an app
+
+- **Android, Windows, Mac (Chrome or Edge):** press **Install app** on the sign-in page or in the menu under your name.
+- **iPhone, iPad:** press **Share**, then **Add to Home Screen**, and sign in once inside the app.
+- **Mac (Safari):** **File**, then **Add to Dock**.
+
+It needs a connection, and a server with a trusted certificate (step 5): browsers do not install a site they warn about.
+
+On your own device tick **Keep me signed in** and let the browser save the password. You stay signed in until 7 days
+without use, 90 days at most. For a lost phone, use **Sign out of all devices** in the menu under your name.
+
 ## Load your Excel register
 
 This loads **plant and machinery**: machines, their sites, serial and registration numbers, document expiry

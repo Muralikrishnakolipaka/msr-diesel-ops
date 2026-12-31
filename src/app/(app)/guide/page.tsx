@@ -98,7 +98,10 @@ export default async function Guide() {
         <summary>Signing in</summary>
         <ol>
           <li>Sign in with your mobile number and password. Change a temporary password when asked.</li>
+          <li>On your own phone or computer, tick Keep me signed in and let the browser save your password. Leave it off on a shared one.</li>
           <li>Set up two-step sign-in with an authenticator app. You can skip it once, for 15 days.</li>
+          <li>To install the app, open the menu under your name and press Install app. On an iPhone or iPad, press Share in the browser, then Add to Home Screen.</li>
+          <li>Lost a phone? Open the menu under your name on another device and press Sign out of all devices. Then change your password.</li>
           <li>The moon or sun button at the top switches between light and dark.</li>
         </ol>
         <Link href="/change-password">Change password</Link>

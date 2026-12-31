@@ -70,6 +70,14 @@ async function signOutEverywhere(tx: Prisma.TransactionClient, userId: string) {
   await tx.verification.deleteMany({ where: { value: userId } });
 }
 
+/** Needs no permission: it only ever ends the person's own sessions. */
+export async function signOutOwnDevices(db: PrismaClient, actor: AccessScope) {
+  await db.$transaction(async (tx) => {
+    await signOutEverywhere(tx, actor.userId);
+    await record(tx, { actor, action: "user.signed_out_everywhere", subjectType: "user", subjectId: actor.userId });
+  });
+}
+
 const newPassword = () => temporaryPassword((length) => randomBytes(length));
 
 export async function createUser(db: PrismaClient, actor: AccessScope, input: z.input<typeof newUserInput>) {
