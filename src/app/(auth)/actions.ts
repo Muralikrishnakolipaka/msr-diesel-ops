@@ -7,6 +7,7 @@ import { toDataURL } from "qrcode";
 import { record } from "@/features/audit/application/record";
 import { isLockedOut, recordFailedSignIn, recordWrongPassword, tooManyWrongPasswords } from "@/features/identity/application/sign-in-limit";
 import * as twoStep from "@/features/identity/application/two-step";
+import { signOutOwnDevices } from "@/features/identity/application/users";
 import { canSkipTwoStep, twoStepRequiredNow } from "@/features/identity/domain/two-step";
 import { normalizeMobile, PASSWORD_MIN_LENGTH } from "@/features/identity/domain/credentials";
 import { auth } from "@/infrastructure/auth";
@@ -44,7 +45,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   let needsCode: boolean;
   try {
     const result = await auth().api.signInPhoneNumber({
-      body: { phoneNumber: mobile, password: text(form, "password") },
+      body: { phoneNumber: mobile, password: text(form, "password"), rememberMe: checked(form, "remember") },
       headers: await headers(),
     });
     needsCode = "twoFactorRedirect" in result;
@@ -153,6 +154,13 @@ export async function skipTwoStep() {
   // A second press, or a stale page, changes nothing.
   if (canSkipTwoStep(user)) await twoStep.skipTwoStep(db(), user.scope);
   redirect("/home");
+}
+
+/** For a lost phone: this device is signed out too, so whoever holds any of them must sign in again. */
+export async function signOutEverywhere() {
+  const user = await currentUser();
+  if (user) await signOutOwnDevices(db(), user.scope);
+  await signOut();
 }
 
 export async function signOut() {

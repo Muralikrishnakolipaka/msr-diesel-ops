@@ -844,6 +844,58 @@ select:not([multiple]):not([size]) {
   background: var(--well);
   text-decoration: none;
 }
+.profile-menu__signout--all {
+  margin-top: 4px;
+}
+.password {
+  position: relative;
+  display: block;
+}
+.form .password input {
+  padding-right: 76px;
+}
+.password__show {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  min-width: 64px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--iris);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.password__show:focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: -4px;
+}
+.install {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--iris);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-menu__links .install {
+  padding-inline: 11px;
+  border-radius: 11px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+}
+.profile-menu__links .install:hover {
+  background: var(--well);
+}
+.profile-menu__links .install-help .hint {
+  padding: 0 11px 8px;
+}
 .profile-menu__signout {
   width: 100%;
   border: 0;

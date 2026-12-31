@@ -10,7 +10,7 @@ import { SEEDED_ROLES } from "../domain/permissions";
 import { loadActor } from "./actor";
 import { saveRole } from "./roles";
 import { isLockedOut, MAX_FAILURES, recordFailedSignIn } from "./sign-in-limit";
-import { createUser, listUsers, resetPassword, resetTwoStep, setUserActive, updateUser } from "./users";
+import { createUser, listUsers, resetPassword, resetTwoStep, setUserActive, signOutOwnDevices, updateUser } from "./users";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -109,6 +109,19 @@ describe.skipIf(!url)("access rules", () => {
 
     const second = (await add(ids.admin, "9000000002", "Administrator", [], true)).id;
     await expect(updateUser(db, await scopeOf(second), ids.admin, demoted)).resolves.toBeUndefined();
+  });
+
+  it("signs a person out of all their own devices, and nobody else", async () => {
+    const { id } = await add(ids.admin, "9000000002", "Viewer", [ids.siteA]);
+    const expiresAt = new Date(Date.now() + 60_000);
+    for (const userId of [id, id, ids.admin]) {
+      await db.session.create({ data: { id: crypto.randomUUID(), userId, token: crypto.randomUUID(), expiresAt } });
+      await db.verification.create({ data: { id: crypto.randomUUID(), identifier: "trust-device-x", value: userId, expiresAt } });
+    }
+    await signOutOwnDevices(db, await scopeOf(id));
+    expect((await db.session.findMany()).map((session) => session.userId)).toEqual([ids.admin]);
+    expect((await db.verification.findMany()).map((trusted) => trusted.value)).toEqual([ids.admin]);
+    expect(await db.auditLog.count({ where: { action: "user.signed_out_everywhere", subjectId: id } })).toBe(1);
   });
 
   it("ends sessions and trusted phones on reset and deactivation", async () => {

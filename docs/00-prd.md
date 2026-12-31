@@ -52,6 +52,8 @@ One page: company name and logo, what the system is for, sign-in. No sign-up, no
 Mobile number and password, then a second step. No public sign-up, no email, no SMS.
 - An administrator creates the user with a mobile number (10-digit Indian numbers, stored as `+91XXXXXXXXXX`) and a temporary password that must be changed at first sign-in.
 - **Two-step sign-in:** a 6-digit code from an authenticator app, set up by scanning a QR code at first sign-in, with printable backup codes. Required for everyone, but at first sign-in a person may skip it once for 15 days (owner, 25 December 2026; ADR-0008). "Trust this phone for 30 days" keeps daily use quick.
+- **Staying signed in** (owner, 31 December 2026; ADR-0013): "Keep me signed in on this device" lasts until 7 days without use, and 90 days at most. Without it, 12 hours. Anyone can sign out of all their devices at once. Passwords are remembered by the phone's or browser's own password manager, never by the app.
+- **Installing:** the site can be installed as an app on phones and computers. It needs a connection; without one it says so.
 - A forgotten password or a lost phone is handled by an administrator, who resets the password or the second step. Administrators can deactivate users and end their sessions.
 - The mobile number is a sign-in name only; the system does not verify that the person holds it.
 
@@ -159,7 +161,7 @@ Daily payment authorization with independent Director decisions, invoice evidenc
 | Superset or any external BI tool | The built-in chart builder cannot answer a real question |
 | PostgreSQL, and migrating old data (owner: start fresh) | Never for Postgres |
 | Admin-created modules or forms (a full form builder) | Custom fields prove insufficient twice |
-| Offline-first or native mobile app | Site connectivity proves too poor for the draft-and-retry behaviour |
+| Offline-first or native mobile app (the installable website in 5.2 is neither) | Site connectivity proves too poor for the draft-and-retry behaviour |
 | Fuel sensors, GPS, telematics | A customer asks and pays |
 | Purchase, billing, payroll, accounting (except the separate daily payment authorization described above) | Separate product decision |
 | SMS, WhatsApp or email messages | Admin resets stop being enough |
