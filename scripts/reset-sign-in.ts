@@ -13,6 +13,7 @@ if (!mobile) throw new Error("Usage: npx tsx scripts/reset-sign-in.ts <10-digit 
 const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
 try {
   const user = await db.user.findUniqueOrThrow({ where: { phoneNumber: mobile } });
+  if (user.deletedAt) throw new Error("That account was deleted and cannot be reset.");
   const temporary = randomBytes(12).toString("base64url");
   const password = await hashPassword(temporary);
   await db.$transaction(async (tx) => {

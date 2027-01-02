@@ -23,8 +23,10 @@ model User {
   role                Role     @relation(fields: [roleId], references: [id])
   allSites            Boolean  @default(false)
   active              Boolean  @default(true)
+  /// Deleted accounts retain their identity for business history, but can never sign in.
+  deletedAt           DateTime?
   mustChangePassword  Boolean  @default(true)
-  /// When the second step stops being optional; null until first skipped or set up.
+  /// Legacy grace-period value, retained for compatibility. Two-step setup is now optional.
   twoStepDueAt        DateTime?
 
   sessions  Session[]

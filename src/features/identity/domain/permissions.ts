@@ -40,11 +40,19 @@ export const isPermission = (value: string): value is Permission => Object.hasOw
 
 export const ADMINISTRATOR = "Administrator";
 export const DIRECTOR = "Director";
+export const PAYMENT_USER = "Payment user";
+export const PAYMENT_USER_PERMISSIONS = ["payment.view", "payment.create", "payment.export"] as const satisfies readonly Permission[];
+export const isPaymentUser = (name?: string) => name?.trim().toLowerCase() === PAYMENT_USER.toLowerCase();
+
+/** The payment-only role is fixed even if old or manually edited grants contain extra permissions. */
+export function effectivePermissions(roleName: string, permissions: Iterable<string>): Permission[] {
+  return isPaymentUser(roleName) ? [...PAYMENT_USER_PERMISSIONS] : [...permissions].filter(isPermission);
+}
 
 export const SEEDED_ROLES: Record<string, readonly Permission[]> = {
   [ADMINISTRATOR]: ALL_PERMISSIONS,
   [DIRECTOR]: ["payment.view", "payment.approve", "payment.export"],
-  "Payment user": ["payment.view", "payment.create", "payment.export"],
+  [PAYMENT_USER]: PAYMENT_USER_PERMISSIONS,
   "Site manager": ["indent.view", "indent.create", "indent.export", "service.view", "service.create", "service.export", "report.view", "report.create", "report.edit", "report.export", "asset.view", "dashboard.view"],
   "Office checker": ["indent.view", "indent.confirm", "indent.export", "service.view", "service.export", "report.view", "report.verify", "report.edit", "report.export", "asset.view", "dashboard.view"],
   Viewer: ["indent.view", "indent.export", "service.view", "service.export", "report.view", "report.export", "asset.view", "dashboard.view"],

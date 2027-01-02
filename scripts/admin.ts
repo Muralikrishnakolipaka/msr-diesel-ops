@@ -54,7 +54,7 @@ async function main(command: string | undefined) {
     } else if (command === "password") {
       console.log(`Password changed for ${await setPassword(db, mobile, await newPassword())}. They have been signed out.`);
     } else {
-      console.log(`Two-step sign-in removed for ${await removeTwoStep(db, mobile)}. They set it up again at the next sign-in.`);
+      console.log(`Two-step sign-in removed for ${await removeTwoStep(db, mobile)}. Setting it up again is optional.`);
     }
   } finally {
     input.close();

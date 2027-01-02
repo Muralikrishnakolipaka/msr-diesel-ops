@@ -8,19 +8,21 @@ interface Props {
   submit: string;
   children?: ReactNode;
   quiet?: boolean;
+  confirm?: string;
+  danger?: boolean;
 }
 
 /** A form that reports what happened next to its button and keeps what was typed when it fails. */
-export function ActionForm({ action, submit, children, quiet }: Props) {
+export function ActionForm({ action, submit, children, quiet, confirm, danger }: Props) {
   const [state, run, pending] = useActionState(action, {});
 
   return (
-    <form className="form" action={run}>
+    <form className="form" action={run} onSubmit={confirm ? (event) => { if (!window.confirm(confirm)) event.preventDefault(); } : undefined}>
       {children}
 
       <button
         type="submit"
-        className={quiet ? "button button--quiet" : "button"}
+        className={danger ? "button button--quiet user-delete-button" : quiet ? "button button--quiet" : "button"}
         disabled={pending}
       >
         {pending ? "Working…" : submit}

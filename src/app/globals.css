@@ -1966,3 +1966,6 @@ label.filefield .filefield__box input[type="file"] {
     .report-downloads .button { min-height:44px; }
   }
 }
+
+/* Account deletion is distinct from reversible deactivation. */
+.user-delete-button { color: var(--danger, #b42318); border-color: currentColor; }

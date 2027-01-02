@@ -10,7 +10,7 @@ import { SEEDED_ROLES } from "../domain/permissions";
 import { loadActor } from "./actor";
 import { saveRole } from "./roles";
 import { isLockedOut, MAX_FAILURES, recordFailedSignIn } from "./sign-in-limit";
-import { createUser, listUsers, resetPassword, resetTwoStep, setUserActive, signOutOwnDevices, updateUser } from "./users";
+import { createUser, deleteUser, listUsers, resetPassword, resetTwoStep, setUserActive, signOutOwnDevices, updateUser } from "./users";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -67,6 +67,7 @@ describe.skipIf(!url)("access rules", () => {
       () => resetPassword(db, manager, ids.admin),
       () => resetTwoStep(db, manager, ids.admin),
       () => setUserActive(db, manager, ids.admin, false),
+      () => deleteUser(db, manager, ids.admin),
       () => saveRole(db, manager, null, { name: "New", permissions: [] }),
       () => createSite(db, manager, { name: "Site C", code: "C1" }),
       () => updateSite(db, manager, ids.siteA, { name: "Renamed", code: "A1", active: true }),
@@ -109,6 +110,35 @@ describe.skipIf(!url)("access rules", () => {
 
     const second = (await add(ids.admin, "9000000002", "Administrator", [], true)).id;
     await expect(updateUser(db, await scopeOf(second), ids.admin, demoted)).resolves.toBeUndefined();
+  });
+
+  it("archives a removed user, revokes their credentials and keeps their identity", async () => {
+    const admin = await scopeOf(ids.admin);
+    const id = (await add(ids.admin, "9000000002", "Payment user", [ids.siteA])).id;
+    await db.session.create({ data: { id: "deleted-session", token: "deleted-token", userId: id, expiresAt: new Date(Date.now() + 60_000) } });
+    const lead = (await add(ids.admin, "9000000003", "Site lead", [ids.siteA])).id;
+    await expect(deleteUser(db, await scopeOf(lead), id)).rejects.toThrow(Refused);
+    await expect(deleteUser(db, admin, ids.admin)).rejects.toThrow("own account");
+    await deleteUser(db, admin, id);
+    expect(await loadActor(db, id)).toBeNull();
+    expect(await db.user.findUniqueOrThrow({ where: { id } })).toMatchObject({ active: false, deletedAt: expect.any(Date), name: "Person 9000000002" });
+    expect(await db.account.count({ where: { userId: id } })).toBe(0);
+    expect(await db.session.count({ where: { userId: id } })).toBe(0);
+    expect((await listUsers(db, admin)).map((u) => u.id)).not.toContain(id);
+    await expect(setUserActive(db, admin, id, true)).rejects.toThrow(Refused);
+    await expect(resetPassword(db, admin, id)).rejects.toThrow(Refused);
+    expect(await db.auditLog.count({ where: { action: "user.deleted", subjectId: id } })).toBe(1);
+  });
+
+  it("ignores extra database permissions on Payment user and prevents editing the fixed role", async () => {
+    const admin = await scopeOf(ids.admin);
+    const id = (await add(ids.admin, "9000000002", "Payment user", [ids.siteA])).id;
+    await db.rolePermission.createMany({ data: ["user.manage", "payment.approve", "dashboard.view"].map(permission => ({ roleId: ids.role["Payment user"], permission })) });
+    const actor = await scopeOf(id);
+    expect([...actor.permissions]).toEqual(["payment.view", "payment.create", "payment.export"]);
+    expect(actor.sites).toEqual([ids.siteA]);
+    await expect(listUsers(db, actor)).rejects.toThrow(Refused);
+    await expect(saveRole(db, admin, ids.role["Payment user"], { name: "Payment user", permissions: ["user.manage"] })).rejects.toThrow("fixed payment-only");
   });
 
   it("signs a person out of all their own devices, and nobody else", async () => {

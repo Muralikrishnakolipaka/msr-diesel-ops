@@ -24,11 +24,15 @@ describe("DPR notifications endpoint", () => {
   it("requires a signed-in reviewer with both permissions and completed account gates", async () => {
     currentUser.mockResolvedValueOnce(null);
     expect((await GET()).status).toBe(401);
-    for (const user of [reviewer(["report.view"]), reviewer(["report.verify"]), {...reviewer(),mustChangePassword:true}, {...reviewer(),twoStepEnabled:false}]) {
+    for (const user of [reviewer(["report.view"]), reviewer(["report.verify"]), {...reviewer(),mustChangePassword:true}]) {
       currentUser.mockResolvedValueOnce(user);
       expect((await GET()).status).toBe(403);
     }
     expect(query).not.toHaveBeenCalled();
+  });
+  it("does not require optional two-step setup, even after a legacy deadline", async () => {
+    currentUser.mockResolvedValue({...reviewer(), twoStepEnabled: false, twoStepDueAt: new Date("2026-01-01")});
+    expect((await GET()).status).toBe(200);
   });
   it("uses the real pending queue with site scope, no date filter or limit, and no private caching", async () => {
     const response = await GET();

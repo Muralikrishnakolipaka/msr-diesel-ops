@@ -47,7 +47,7 @@ export async function resetPassword(userId: string) {
 export async function resetTwoStep(userId: string) {
   return attempt(async () => {
     await users.resetTwoStep(db(), await actor(), userId);
-    return done("/users", "Two-step sign-in cleared. They set it up again at next sign-in.");
+    return done("/users", "Two-step sign-in cleared. Setting it up again is optional.");
   });
 }
 
@@ -55,6 +55,13 @@ export async function setActive(userId: string, active: boolean) {
   return attempt(async () => {
     await users.setUserActive(db(), await actor(), userId, active);
     return done("/users", active ? "Activated." : "Deactivated and signed out.");
+  });
+}
+
+export async function deleteUser(userId: string) {
+  return attempt(async () => {
+    await users.deleteUser(db(), await actor(), userId);
+    return done("/users", "User deleted. Historical records retained.");
   });
 }
 

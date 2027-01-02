@@ -1,3 +1,4 @@
+import { isPaymentUser } from "@/features/identity/domain/permissions";
 /** The day-to-day reports on the Reports tab. Each states who it is for and which permissions it needs. */
 import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
@@ -327,7 +328,7 @@ const REPORTS = {
 
 export type DayReportKey = keyof typeof REPORTS;
 export const isDayReport = (key: string): key is DayReportKey => Object.hasOwn(REPORTS, key);
-const allowed = (actor: AccessScope, entry: Entry) => entry.needs.every((p) => actor.permissions.has(p));
+const allowed = (actor: AccessScope, entry: Entry) => !isPaymentUser(actor.roleName) && entry.needs.every((p) => actor.permissions.has(p));
 
 /** The reports this person may open, in the order they are listed. */
 export const dayReports = (actor: AccessScope) =>
@@ -335,6 +336,7 @@ export const dayReports = (actor: AccessScope) =>
     .map(([key, { name, about, group, noun, download }]) => ({ key, name, about, group, noun, download: actor.permissions.has(download) }));
 
 export async function runDayReport(db: PrismaClient, actor: AccessScope, key: DayReportKey, range: Range, now = today()): Promise<DayReport> {
+  if (isPaymentUser(actor.roleName)) throw new Refused();
   const entry: Entry = REPORTS[key];
   for (const permission of entry.needs) requirePermission(actor, permission);
   return entry.run(db, actor, range, now);

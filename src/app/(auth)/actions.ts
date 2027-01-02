@@ -6,9 +6,7 @@ import { isAPIError } from "better-auth/api";
 import { toDataURL } from "qrcode";
 import { record } from "@/features/audit/application/record";
 import { isLockedOut, recordFailedSignIn, recordWrongPassword, tooManyWrongPasswords } from "@/features/identity/application/sign-in-limit";
-import * as twoStep from "@/features/identity/application/two-step";
 import { signOutOwnDevices } from "@/features/identity/application/users";
-import { canSkipTwoStep, twoStepRequiredNow } from "@/features/identity/domain/two-step";
 import { normalizeMobile, PASSWORD_MIN_LENGTH } from "@/features/identity/domain/credentials";
 import { auth } from "@/infrastructure/auth";
 import { db } from "@/infrastructure/db";
@@ -102,7 +100,7 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   }
   await db().user.update({ where: { id: userId }, data: { mustChangePassword: false } });
   await record(db(), { actor: { userId, userName }, action: "user.password_changed", subjectType: "user", subjectId: userId });
-  redirect(twoStepRequiredNow(user) ? "/set-up-two-step" : "/home");
+  redirect("/home");
 }
 
 export interface SetUpState extends FormState {
@@ -142,17 +140,7 @@ export async function finishTwoStep(_: FormState, form: FormData): Promise<FormS
     return { error: "That code was not accepted. Wait for the next one and try again." };
   }
   const { userId, userName } = user.scope;
-  // Set-up spends the one-time skip, so a later reset cannot be put off.
-  await db().user.updateMany({ where: { id: userId, twoStepDueAt: null }, data: { twoStepDueAt: new Date() } });
   await record(db(), { actor: { userId, userName }, action: "user.two_step_set_up", subjectType: "user", subjectId: userId });
-  redirect("/home");
-}
-
-export async function skipTwoStep() {
-  const user = await currentUser();
-  if (!user || user.mustChangePassword) redirect("/sign-in");
-  // A second press, or a stale page, changes nothing.
-  if (canSkipTwoStep(user)) await twoStep.skipTwoStep(db(), user.scope);
   redirect("/home");
 }
 

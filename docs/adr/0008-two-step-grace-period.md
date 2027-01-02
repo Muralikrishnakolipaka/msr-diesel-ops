@@ -1,5 +1,7 @@
 # ADR-0008: Two-step set-up may be put off for 15 days
 
+**Superseded:** Two-step setup is now optional. Existing enrolled accounts still use their authenticator; password-only users no longer face setup deadlines.
+
 **Status:** Accepted, 25 December 2026 (owner). Changes "required for all users" in ADR-0006.
 
 ## Context
