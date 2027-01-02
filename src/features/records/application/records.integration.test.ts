@@ -13,7 +13,7 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
   let a:number,b:number,assetId:number;
   const on=indianToday();
   const actor=(site:number):AccessScope=>({userId:"test-actor",userName:"Test actor",permissions:new Set(ALL_PERMISSIONS),sites:[site]});
-  const request=()=>({id:randomUUID(),date:on,siteId:a,description:"Hydraulic Filter",uom:"No",quantity:"2",supplier:"Supplier A"});
+  const request=()=>({id:randomUUID(),date:on,siteId:a,subcontract:"SMR",description:"Hydraulic Filter",uom:"No",quantity:"2",supplier:"Supplier A"});
   beforeEach(async()=>{
     await emptyTestDatabase(owner);
     a=(await db.site.create({data:{name:"Site A",code:"A1"}})).id;
@@ -26,6 +26,8 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
     await createIndents(db,actor(a),[r]);
     await createIndents(db,actor(a),[r]);
     expect((await listIndents(db,actor(a),{})).count).toBe(1);
+    expect((await listIndents(db,actor(a),{})).rows[0].subcontract).toBe("SMR");
+    await expect(createIndents(db,actor(a),[{...r,subcontract:"Balaji"}])).rejects.toThrow("already saved");
     expect((await indentSuggestions(db,actor(a),a,"hydraulic filter")).history).toHaveLength(0);
     expect((await indentSuggestions(db,actor(a),a,"hydraulic")).items).toEqual(["Hydraulic Filter"]);
     await expect(createIndents(db,actor(a),[{...r,id:randomUUID(),description:" HYDRAULIC  FILTER "}])).rejects.toThrow("identical");
@@ -35,6 +37,18 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
     expect((await indentSuggestions(db,actor(a),a,"HYDRAULIC FILTER")).history[0].supplier).toBe("Actual Supplier");
     expect((await indentSuggestions(db,actor(b),b,"hydraulic filter")).history).toHaveLength(0);
     expect((await listIndents(db,actor(a),{status:"purchased"},true)).rows).toHaveLength(1);
+  });
+  it("keeps legacy unknown subcontractors and persists all four payment choices",async()=>{
+    const rows=["SMR","Rockteck","Balaji","MSR"].map((subcontract,i)=>({...request(),subcontract,description:"Item "+i}));
+    await createIndents(db,actor(a),rows);
+    const legacy=await db.indentItem.create({data:{id:randomUUID(),requestDate:new Date(on+"T00:00:00Z"),siteId:a,description:"Legacy",descriptionKey:"legacy",uom:"No",quantity:1,supplier:"Old supplier",requestKey:"legacy".padEnd(64,"0"),createdBy:"test-actor",createdByName:"Test actor"}});
+    expect(legacy.subcontract).toBeNull();
+    const listed=(await listIndents(db,actor(a),{},true)).rows;
+    expect(listed.find(r=>r.id===legacy.id)?.subcontract).toBeNull();
+    for(const row of rows)expect(listed.find(r=>r.id===row.id)?.subcontract).toBe(row.subcontract);
+    await confirmIndent(db,actor(a),{id:rows[1].id,date:on,supplier:"New supplier"});
+    expect((await indentSuggestions(db,actor(a),a,rows[1].description)).history[0].subcontract).toBe("Rockteck");
+    expect((await db.indentItem.findUniqueOrThrow({where:{id:legacy.id}})).subcontract).toBeNull();
   });
   it("isolates live purchase history by selected site even for an all-sites user",async()=>{
     const global:AccessScope={...actor(a),sites:"all"};
