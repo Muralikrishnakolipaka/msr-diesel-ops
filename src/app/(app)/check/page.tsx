@@ -8,11 +8,11 @@ import { isDate, today } from "@/features/operations/domain/report";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
 
-export const metadata: Metadata = { title: "Office check" };
+export const metadata: Metadata = { title: "DPR Review" };
 
 export default async function Check({ searchParams }: PageProps<"/check">) {
   const { scope } = await requireUser();
-  if (!scope.permissions.has("report.verify")) return <h1>Not available to your role</h1>;
+  if (!scope.permissions.has("report.verify") || !scope.permissions.has("report.view")) return <h1>Not available to your role</h1>;
   const { date: asked } = await searchParams;
   const date = typeof asked === "string" && isDate(asked) ? asked : today();
   const [sites, waiting, requests] = await Promise.all([sitesForDay(db(), scope, date), waitingForCheck(db(), scope), pendingRequests(db(), scope)]);
@@ -20,7 +20,7 @@ export default async function Check({ searchParams }: PageProps<"/check">) {
 
   return (
     <>
-      <h1>Office check</h1>
+      <h1>DPR Review</h1>
       {requests.length > 0 && (
         <>
           <h2>Change requests</h2>
@@ -34,7 +34,7 @@ export default async function Check({ searchParams }: PageProps<"/check">) {
           </ul>
         </>
       )}
-      <h2>Waiting to be checked</h2>
+      <h2>Pending review</h2>
       {waiting.length === 0 ? <p>Nothing is waiting.</p> : (
         <ul className="rows">
           {waiting.map((r) => (

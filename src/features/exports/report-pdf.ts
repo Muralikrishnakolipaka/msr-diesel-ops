@@ -41,7 +41,7 @@ function pdfCell(cell:Cell,fontSize:number):TableCell {
   const c=typeof cell==="object"&&!(cell instanceof Date)?cell:null;
   const value=cellValue(cell);
   return {
-    text:textRuns(value),fontSize:c?.columnSpan&&c.columnSpan>1?Math.min(c.fontSize??13,15):fontSize,
+    text:textRuns(value),fontSize:c?.columnSpan&&c.columnSpan>1?Math.min(c.fontSize??13,15):Math.min(c?.fontSize??fontSize,fontSize),
     bold:c?.fontWeight==="bold",alignment:c?.align??"left",fillColor:c?.backgroundColor??"#FFFFFF",color:c?.textColor??"#111827",
     ...(c?.columnSpan&&c.columnSpan>1?{colSpan:c.columnSpan}:{}),
     margin:[0,2,0,2],

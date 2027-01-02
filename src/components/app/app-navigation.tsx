@@ -27,6 +27,7 @@ import {
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { DprReviewToast, ReviewBadge, useDprReviewNotices } from "./dpr-review-notices";
 
 export type AppLink = {
   href: string;
@@ -98,11 +99,12 @@ function useClosingMenus() {
   }, []);
 }
 
-function Item({ item, active, compact = false }: { item: AppLink; active: boolean; compact?: boolean }) {
+function Item({ item, active, pending = 0 }: { item: AppLink; active: boolean; pending?: number }) {
   return (
     <Link href={item.href} className={active ? "app-nav__item is-active" : "app-nav__item"} aria-current={active ? "page" : undefined}>
       <NavIcon name={item.icon} />
-      <span>{compact && item.label === "Office check" ? "Check" : compact && item.label === "Daily Payments" ? "Payments" : item.label}</span>
+      <span>{item.label}</span>
+      {item.href === "/check" && <ReviewBadge count={pending} />}
     </Link>
   );
 }
@@ -114,9 +116,9 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`) || (href === start && pathname.startsWith("/reports/"));
   const primary = links.filter((item) => mainHrefs.has(item.href));
   const secondary = links.filter((item) => !mainHrefs.has(item.href));
-  const hasPayments = links.some(item => item.href === "/payments");
-  const isMobilePrimary = (item: AppLink) => mobileHrefs.has(item.href) && !(hasPayments && item.href === "/check");
-  const mobile = links.filter(isMobilePrimary).slice(0, 4);
+  const canReview = links.some(item => item.href === "/check");
+  const { count, notices, dismiss } = useDprReviewNotices(canReview);
+  const mobile = links.filter(item => mobileHrefs.has(item.href)).slice(0, 4);
   const overflow = links.filter((item) => !mobile.includes(item));
   useClosingMenus();
   const holdsCurrent = (items: AppLink[]) => (items.some((item) => active(item.href)) ? "app-nav__summary is-current" : "app-nav__summary");
@@ -125,14 +127,14 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
     <>
       <nav className="app-nav app-nav--desktop wrap" aria-label="Main navigation">
         <div className="app-nav__primary">
-          {primary.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
+          {primary.map((item) => <Item key={item.href} item={item} active={active(item.href)} pending={count} />)}
         </div>
         {secondary.length > 0 && (
           <details className="app-nav__more" data-menu>
             <summary className={holdsCurrent(secondary)}><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>Manage</span><span className="app-nav__chevron" aria-hidden="true" /></summary>
             <div className="app-nav__menu">
               <p className="app-nav__menu-label">Administration</p>
-              {secondary.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
+              {secondary.map((item) => <Item key={item.href} item={item} active={active(item.href)} pending={count} />)}
             </div>
           </details>
         )}
@@ -152,16 +154,17 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
 
       <nav className="app-nav app-nav--mobile" aria-label="Main navigation">
         <div className="app-nav__mobile-items">
-          {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} compact />)}
+          {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} pending={count} />)}
         </div>
         <details className="app-nav__more app-nav__more--mobile" data-menu>
-          <summary className={holdsCurrent(overflow)}><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>More</span></summary>
+          <summary className={holdsCurrent(overflow)}><span className="app-nav__more-dots" aria-hidden="true">•••</span><span>More</span>{overflow.some(item => item.href === "/check") && <ReviewBadge count={count} />}</summary>
           <div className="app-nav__menu">
             <p className="app-nav__menu-label">More</p>
-            {overflow.map((item) => <Item key={item.href} item={item} active={active(item.href)} />)}
+            {overflow.map((item) => <Item key={item.href} item={item} active={active(item.href)} pending={count} />)}
           </div>
         </details>
       </nav>
+      {canReview && <DprReviewToast notices={notices} dismiss={dismiss} />}
     </>
   );
 }

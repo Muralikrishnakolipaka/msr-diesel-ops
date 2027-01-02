@@ -1895,6 +1895,8 @@ label.filefield .filefield__box input[type="file"] {
   --nav-orange:#c65f16;
   --nav-slate:#5c748c;
   --nav-red:#b64c42;
+  --dpr-review-red:#bc2540;
+  --dpr-review-on-red:#fff;
 }
 :root[data-theme="dark"] {
   --app-canvas:#111926;
@@ -1912,6 +1914,8 @@ label.filefield .filefield__box input[type="file"] {
   --nav-orange:#ffab69;
   --nav-slate:#b8cbe0;
   --nav-red:#f69a8d;
+  --dpr-review-red:#e04864;
+  --dpr-review-on-red:#101724;
 }
 /* Screen-only styling leaves printed daily-report sheets unchanged. */
 @media screen {

@@ -20,23 +20,43 @@ describe("payment proposal Excel export",()=>{
     for(const sheet of parsed.slice(0,2)){
       const rows=sheet.data;
       expect(rows.slice(0,3).map(r=>r[0])).toEqual(["M.S.R. Projects & Minerals (P) Ltd.","HO, Hyderabad","Payment Proposal Sheet "+sheet.sheet]);
-      expect(rows[3]).toEqual(["Supplier","Amount (INR)","Site","Subcontract","Purpose","Reference","Invoice","Status","Entered by","Submitted at (UTC)","Decision at (UTC)","Director","Director remarks"]);
-      expect(rows[4][1]).toBe(210200.50);
+      expect(rows[3]).toEqual(["S.No.","Supplier","Amount (₹)","Site","Subcontract","Purpose","Reference"]);
+      expect(rows[4].slice(0,3)).toEqual([1,expect.any(String),210200.50]);
+      expect(rows[6][0]).toBe("Entered By: Accountant");
+      expect(rows[6][4]).toBe("Approved By: Director");
       expect(JSON.stringify(rows)).not.toContain("private-payment-id");
     }
-    expect(parsed[0].data[4][0]).toBe("Supplier A");
-    expect(parsed[0].data[5].slice(0,2)).toEqual(["TOTAL",210200.50]);
-    expect(parsed[2].data.at(-1)?.slice(0,3)).toEqual(["TOTAL",420401,2]);
-    expect(parsed[1].data[4][0]).toBe("Supplier B");
-    expect(sheets[0]).toMatchObject({stickyRowsCount:4,showGridLines:false,columns:expect.arrayContaining([{width:50}]),data:expect.arrayContaining([expect.arrayContaining([expect.objectContaining({columnSpan:13,backgroundColor:"#C4D7EB",align:"center"})])])});
+    expect(parsed[0].data[4][1]).toBe("Supplier A");
+    expect(parsed[0].data[5].slice(1,3)).toEqual(["TOTAL",210200.50]);
+    expect(parsed[2].data.at(-2)?.slice(0,3)).toEqual(["TOTAL",420401,2]);
+    expect(parsed[1].data[4][1]).toBe("Supplier B");
+    expect(sheets[0]).toMatchObject({stickyRowsCount:4,showGridLines:false,columns:expect.arrayContaining([{width:50}]),data:expect.arrayContaining([expect.arrayContaining([expect.objectContaining({columnSpan:7,backgroundColor:"#C4D7EB",align:"center"})])])});
   });
   it("adds a numeric bold black formula total directly beneath Amount",async()=>{
     const sheets=paymentWorkbook(["10000.10","20000.20","15000.30","25000.40"].map((amount,i)=>({...payment("2026-10-31",`Supplier ${i}`),amount})));
-    const row=sheets[0].data.at(-1)!;
-    expect(row[0]).toMatchObject({value:"TOTAL",fontWeight:"bold",textColor:"#000000"});
-    expect(row[1]).toMatchObject({value:70001,type:Number,formula:"SUM(B5:B8)",fontWeight:"bold",textColor:"#000000"});
+    const row=sheets[0].data.at(-2)!;
+    expect(row[1]).toMatchObject({value:"TOTAL",fontWeight:"bold",textColor:"#000000"});
+    expect(row[2]).toMatchObject({value:70001,type:Number,formula:"SUM(C5:C8)",fontWeight:"bold",textColor:"#000000"});
     const [sheet]=await readExcelFile(Buffer.from(await writeExcelFile(sheets).toBuffer()));
-    expect(sheet.data.at(-1)?.slice(0,2)).toEqual(["TOTAL",70001]);
+    expect(sheet.data.at(-2)?.slice(1,3)).toEqual(["TOTAL",70001]);
+    expect(sheet.data.slice(4,8).map(row=>row[0])).toEqual([1,2,3,4]);
+  });
+  it("deduplicates entered-by and approved-by names without attributing unapproved payments",async()=>{
+    const rows = [
+      payment("2026-10-31","First"),
+      {...payment("2026-10-31","Second"),creator:"Murali",status:"held" as const,decidedBy:"Holding Director"},
+      {...payment("2026-10-31","Third"),creator:"Murali",status:"clarification" as const,decidedBy:"Clarifying Director"},
+      {...payment("2026-10-31","Fourth"),creator:"Murali",decidedBy:"Second Director"},
+      payment("2026-10-31","Fifth"),
+    ];
+    const [sheet]=paymentWorkbook(rows);
+    const footer=sheet.data.at(-1)!;
+    expect(footer[0]).toMatchObject({value:"Entered By: Accountant, Murali",align:"left",fontSize:9,columnSpan:4});
+    expect(footer[4]).toMatchObject({value:"Approved By: Director, Second Director",align:"right",fontSize:9,columnSpan:3});
+    const [pending]=paymentWorkbook([{...rows[1],status:"pending"}]);
+    expect(pending.data.at(-1)?.[4]).toMatchObject({value:"Approved By: —"});
+    expect(JSON.stringify(sheet.data)).not.toContain("Holding Director");
+    expect(JSON.stringify(sheet.data)).not.toContain("Clarifying Director");
   });
   it("uses the requested date even when there are no payments",async()=>{
     const [sheet]=await readExcelFile(Buffer.from(await writeExcelFile(paymentWorkbook([],"2026-10-31","2026-10-31")).toBuffer()));

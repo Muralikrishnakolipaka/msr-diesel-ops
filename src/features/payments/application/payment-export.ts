@@ -1,14 +1,12 @@
 import type { Row, CellObject } from "write-excel-file/node";
 import { Refused } from "@/features/identity/domain/access";
 import type { PaymentView } from "./payments";
-import { STATUS_LABEL, toPaise } from "../domain/payment";
+import { toPaise } from "../domain/payment";
 import { dateHeading, rangeHeading, reportStyle, reportHeading, reportCell, indianCurrencyFormat, type ReportSheet } from "@/features/exports/report-workbook";
 
 const columns = [
-  ["Supplier", 30], ["Amount (INR)", 18], ["Site", 22], ["Subcontract", 16],
-  ["Purpose", 50], ["Reference", 30], ["Invoice", 26], ["Status", 22],
-  ["Entered by", 20], ["Submitted at (UTC)", 28], ["Decision at (UTC)", 28],
-  ["Director", 20], ["Director remarks", 40],
+  ["S.No.", 8], ["Supplier", 30], ["Amount (₹)", 20], ["Site", 22],
+  ["Subcontract", 16], ["Purpose", 50], ["Reference", 30],
 ] as const;
 export const paymentDateHeading = dateHeading;
 function total(payments:PaymentView[]){
@@ -21,9 +19,27 @@ const totalStyle = {...reportStyle,backgroundColor:"#DCE8F4",fontWeight:"bold",t
 
 function totalRow(amount:number,count:number,formula?:string):Row {
   return [
+    {...totalStyle,value:"",type:String},
     {...totalStyle,value:"TOTAL",type:String,align:"right"},
     {...totalStyle,value:amount,type:Number,format:indianCurrencyFormat(amount),align:"right",...(formula?{formula}:{})},
-    ...Array.from({length:count-2},():CellObject=>({...totalStyle,value:"",type:String})),
+    ...Array.from({length:count-3},():CellObject=>({...totalStyle,value:"",type:String})),
+  ];
+}
+/** Preserve recorded display names, not the exporting user's identity.
+ * A report may include multiple enterers and approving Directors.
+ */
+function signatureRow(payments: PaymentView[], count: number): Row {
+  const names = (values: string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))].join(", ") || "—";
+  const entered = `Entered By: ${names(payments.map(p => p.creator))}`;
+  const approved = `Approved By: ${names(payments.filter(p => p.status === "approved").map(p => p.decidedBy))}`;
+  const left = Math.ceil(count / 2), right = count - left;
+  const height = Math.max(23, 13 * Math.ceil(Math.max(entered.length, approved.length) / (count === 3 ? 34 : 65)) + 8);
+  const style = {...reportStyle, fontSize: 9, textColor: "#000000", backgroundColor: "#FFFFFF", height} as const;
+  return [
+    {...style, value: entered, type: String, align: "left", columnSpan: left},
+    ...Array<null>(left - 1).fill(null),
+    {...style, value: approved, type: String, align: "right", ...(right > 1 ? {columnSpan: right} : {})},
+    ...Array<null>(right - 1).fill(null),
   ];
 }
 function makeSheet(payments: PaymentView[], heading: string, name: string): ReportSheet {
@@ -32,10 +48,11 @@ function makeSheet(payments: PaymentView[], heading: string, name: string): Repo
     columns.map(([value]) => ({ ...reportStyle, value, type: String, fontWeight: "bold", backgroundColor: "#DCE8F4", align: "center", height: 25 })),
   ];
   for (const [index,p] of payments.entries()) {
-    const values = [p.supplier, p.amount ? Number(p.amount) : "", p.site, p.subcontract ?? "", p.purpose, p.reference, p.invoice?.filename ?? "", STATUS_LABEL[p.status], p.creator, p.submittedAt ?? "", p.decidedAt ?? "", p.decidedBy, p.directorRemarks];
-    rows.push(values.map((value,i)=>reportCell(value,columns[i][1],index,i===1)));
+    const values = [index + 1, p.supplier, p.amount ? Number(p.amount) : "", p.site, p.subcontract ?? "", p.purpose, p.reference];
+    rows.push(values.map((value,i)=>i === 0 ? {...reportCell(value,columns[i][1],index),align:"center"} : reportCell(value,columns[i][1],index,i===2)));
   }
-  rows.push(totalRow(total(payments),columns.length,payments.length?`SUM(B5:B${4+payments.length})`:undefined));
+  rows.push(totalRow(total(payments),columns.length,payments.length?`SUM(C5:C${4+payments.length})`:undefined));
+  rows.push(signatureRow(payments,columns.length));
   return {sheet:name,data:rows,columns:columns.map(([,width])=>({width})),headerRows:4,stickyRowsCount:4,showGridLines:false,orientation:"landscape"};
 }
 
@@ -55,11 +72,12 @@ export function paymentWorkbook(payments: PaymentView[], from = "", to = ""): Re
   if(ordered.length>1){
     const summaryRows:Row[]=[
       ...reportHeading(`Payment Proposal Sheet ${rangeHeading(from,to)} – Grand Total`,3),
-      ["Payment day","Amount (INR)","Payments"].map(value=>({...reportStyle,value,type:String,fontWeight:"bold",backgroundColor:"#DCE8F4",align:"center",height:25})),
+      ["Payment day","Amount (₹)","Payments"].map(value=>({...reportStyle,value,type:String,fontWeight:"bold",backgroundColor:"#DCE8F4",align:"center",height:25})),
       ...ordered.map(([date,values],i)=>[reportCell(dateHeading(date),28,i),reportCell(total(values),20,i,true),reportCell(values.length,14,i)]),
       [{...totalStyle,value:"TOTAL",type:String,align:"right"},{...totalStyle,value:total(payments),type:Number,format:indianCurrencyFormat(total(payments)),align:"right",formula:`SUM(B5:B${4+ordered.length})`},{...totalStyle,value:payments.length,type:Number,align:"right",formula:`SUM(C5:C${4+ordered.length})`}],
     ];
-    sheets.push({sheet:"Grand total",data:summaryRows,columns:[{width:36},{width:24},{width:16}],headerRows:4,stickyRowsCount:4,showGridLines:false,orientation:"landscape"});
+    summaryRows.push(signatureRow(payments,3));
+    sheets.push({sheet:"Grand total",data:summaryRows,columns:[{width:36},{width:24},{width:36}],headerRows:4,stickyRowsCount:4,showGridLines:false,orientation:"landscape"});
   }
   return sheets;
 }

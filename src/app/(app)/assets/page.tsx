@@ -6,7 +6,7 @@ import { listAssets } from "@/features/plant/application/assets";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
 
-export const metadata: Metadata = { title: "Machines" };
+export const metadata: Metadata = { title: "Asset" };
 
 export default async function Assets({ searchParams }: PageProps<"/assets">) {
   const { scope } = await requireUser();

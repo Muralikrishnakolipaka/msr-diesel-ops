@@ -273,6 +273,22 @@ describe.skipIf(!url)("daily reports", () => {
     expect(history[0].after).toMatchObject({ "Diesel received": 5, Reason: "Correction" });
   });
 
+  it("returns all authorized pending DPR dates, submission identity, and removes verified reports from the queue", async () => {
+    const office = actor(SEEDED_ROLES["Office checker"], [site]);
+    const submitter = { ...admin(), userName: "Murali" };
+    for (const [siteId, date] of [[site, day(2)], [site, day(1)], [other, day(1)]] as const) {
+      await saveReport(db, submitter, siteId, date, report({ openingLitres: 100, lines: [line(5)] }), { submit: { place: null } });
+    }
+    // A saved draft is not reviewable.
+    await saveReport(db, submitter, site, today(), report({ lines: [line(5)] }));
+    const pending = await waitingForCheck(db, office);
+    expect(pending.map(r => [r.siteId, r.date, r.submittedBy])).toEqual([[site, day(2), "Murali"], [site, day(1), "Murali"]]);
+    expect(pending.every(r => r.id > 0 && r.submittedAt !== null)).toBe(true);
+    await verifyReport(db, office, site, day(2), (await read(2)).version);
+    expect((await waitingForCheck(db, office)).map(r => r.date)).toEqual([day(1)]);
+    expect(await waitingForCheck(db, admin())).toHaveLength(2);
+  });
+
   it("requires a vehicle and a daily category before saving or requesting approval", async () => {
     const noCategory = report({ openingLitres: 100, lines: [line(5), line(6, { vehicleCategory: null })], reason: "Entry" });
     await expect(saveReport(db, manager(), site, today(), noCategory)).rejects.toThrow("Line 2: Select Own or Hire");

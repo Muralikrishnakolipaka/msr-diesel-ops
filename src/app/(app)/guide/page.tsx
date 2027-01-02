@@ -19,9 +19,9 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-    title: "Check and verify reports", needs: "report.verify", open: { href: "/check", label: "Open Office check" },
+    title: "Check and verify reports", needs: "report.verify", open: { href: "/check", label: "Open DPR Review" },
     steps: [
-      "Office check lists the reports waiting for you and the sites that have not submitted.",
+      "DPR Review lists the reports waiting for you and the sites that have not submitted.",
       "Open a report, read anything listed under To check, then press Verify.",
       "To correct a submitted report, change it and write why you are changing it.",
     ],
@@ -44,7 +44,7 @@ const TOPICS: Topic[] = [
     ],
   },
   {
-    title: "Machines and their documents", needs: "asset.view", open: { href: "/assets", label: "Open Machines" },
+    title: "Machines and their documents", needs: "asset.view", open: { href: "/assets", label: "Open Asset" },
     steps: [
       "Search or filter the list, then press a number to open that machine.",
       "Documents lists insurance, fitness, permit, tax and pollution papers that have expired or are due soon.",
@@ -53,7 +53,7 @@ const TOPICS: Topic[] = [
   {
     title: "Add or import machines", needs: "asset.manage", open: { href: "/assets/import", label: "Open Import" },
     steps: [
-      "For one machine, press Add a machine on the Machines page.",
+      "For one machine, press Add a machine on the Asset page.",
       "For many, choose your Excel or CSV file, press Preview, read the problems listed, then press Import. Nothing is saved before that.",
     ],
   },
