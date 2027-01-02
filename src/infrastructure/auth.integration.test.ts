@@ -16,7 +16,7 @@ describe.skipIf(!url)("sign-in", () => {
     const role = await db().role.upsert({ where: { name: "Sign-in test" }, create: { name: "Sign-in test" }, update: {} });
     await db().user.deleteMany({ where: { phoneNumber: mobile } }).catch(() => undefined);
     userId = randomUUID();
-    await db().user.create({ data: { id: userId, name: "T", email: `${userId}@mobile.invalid`, phoneNumber: mobile, roleId: role.id } });
+    await db().user.create({ data: { id: userId, name: "T", email: `${userId}@mobile.invalid`, phoneNumber: mobile, roleId: role.id, allSites: true } });
     await db().account.create({ data: { id: randomUUID(), userId, accountId: userId, providerId: "credential", password: await hashPassword(password) } });
   });
 
@@ -38,6 +38,17 @@ describe.skipIf(!url)("sign-in", () => {
     await db().user.update({ where: { id: userId }, data: { twoFactorEnabled: false, active: false } });
     await expect(signIn()).rejects.toThrow();
     expect(await sessions()).toBe(0);
+  });
+
+  it("does not issue a session to an account without any assigned site", async () => {
+    const { db } = await import("./db");
+    await db().user.update({ where: { id: userId }, data: { twoFactorEnabled: false, active: true, allSites: false } });
+    try {
+      await expect(signIn()).rejects.toThrow();
+      expect(await sessions()).toBe(0);
+    } finally {
+      await db().user.update({ where: { id: userId }, data: { allSites: true } });
+    }
   });
 
   describe("how long it lasts", () => {
