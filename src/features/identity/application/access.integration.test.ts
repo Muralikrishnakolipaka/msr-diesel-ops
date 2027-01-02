@@ -10,7 +10,7 @@ import { SEEDED_ROLES } from "../domain/permissions";
 import { loadActor } from "./actor";
 import { saveRole } from "./roles";
 import { isLockedOut, MAX_FAILURES, recordFailedSignIn } from "./sign-in-limit";
-import { createUser, deleteUser, listUsers, resetPassword, resetTwoStep, setUserActive, signOutOwnDevices, updateUser } from "./users";
+import { createUser, deleteUser, listArchivedUsers, listUsers, resetPassword, resetTwoStep, restoreUser, setUserActive, signOutOwnDevices, updateUser } from "./users";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -54,6 +54,77 @@ describe.skipIf(!url)("access rules", () => {
     expect(await verifyPassword({ hash: account.password!, password })).toBe(true);
     expect((await db.user.findUniqueOrThrow({ where: { id } })).mustChangePassword).toBe(true);
     expect(await db.auditLog.count({ where: { action: "user.created", subjectId: id } })).toBe(1);
+  });
+
+  it("rejects missing or invalid sites without reserving a mobile and permits a corrected retry", async () => {
+    const mobile = "9000000002";
+    await expect(add(ids.admin, mobile, "Viewer", [])).rejects.toThrow("Choose at least one site");
+    await expect(add(ids.admin, mobile, "Viewer", [2_000_000_000])).rejects.toThrow("selected sites no longer exist");
+    expect(await db.user.count({ where: { phoneNumber: "+91" + mobile } })).toBe(0);
+    expect(await db.account.count()).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "user.created" } })).toBe(0);
+    const added = await add(ids.admin, mobile, "Viewer", [ids.siteA, ids.siteA]);
+    expect(await db.userSite.count({ where: { userId: added.id } })).toBe(1);
+    expect(await db.account.count({ where: { userId: added.id } })).toBe(1);
+    expect((await listUsers(db, await scopeOf(ids.admin))).map(u => u.id)).toContain(added.id);
+  });
+
+  it("rolls back identity, site assignments and credentials when the final audit write fails", async () => {
+    const actor = await scopeOf(ids.admin);
+    // actorId is limited to VARCHAR(36); this forces the final insert to fail in MySQL strict mode.
+    const request = { mobile: "9000000002", name: "Retry user", roleId: ids.role.Viewer, siteIds: [ids.siteA], allSites: false };
+    await expect(createUser(db, { ...actor, userId: "x".repeat(80) }, request)).rejects.toThrow();
+    expect(await db.user.count({ where: { phoneNumber: "+919000000002" } })).toBe(0);
+    expect(await db.userSite.count()).toBe(0);
+    expect(await db.account.count()).toBe(0);
+    expect(await db.auditLog.count({ where: { action: "user.created" } })).toBe(0);
+    await expect(createUser(db, actor, request)).resolves.toBeDefined();
+  });
+
+  it("shows and repairs an incomplete legacy account without creating a duplicate identity", async () => {
+    const actor = await scopeOf(ids.admin);
+    const id = "legacy-incomplete";
+    await db.user.create({ data: { id, name: "Legacy user", phoneNumber: "+919000000002", email: "919000000002@mobile.invalid", roleId: ids.role.Viewer } });
+    expect(await loadActor(db, id)).toBeNull();
+    expect((await listUsers(db, actor)).find(u => u.id === id)).toMatchObject({ sites: [], accounts: [] });
+    await expect(add(ids.admin, "9000000002", "Viewer", [ids.siteA])).rejects.toThrow("existing user needs a site assignment");
+    await expect(resetPassword(db, actor, id)).rejects.toThrow("Choose at least one site");
+    await updateUser(db, actor, id, { name: "Legacy user", allSites: false, roleId: ids.role.Viewer, siteIds: [ids.siteA] });
+    const { password } = await resetPassword(db, actor, id);
+    const account = await db.account.findFirstOrThrow({ where: { userId: id } });
+    expect(await verifyPassword({ hash: account.password!, password })).toBe(true);
+    expect(await db.user.count({ where: { phoneNumber: "+919000000002" } })).toBe(1);
+    expect((await loadActor(db, id))?.scope.sites).toEqual([ids.siteA]);
+  });
+
+  it("explains archived duplicates and permits only explicit same-person recovery with new credentials", async () => {
+    const actor = await scopeOf(ids.admin);
+    const { id } = await add(ids.admin, "9000000002", "Viewer", [ids.siteA]);
+    const lead = (await add(ids.admin, "9000000003", "Site lead", [ids.siteA])).id;
+    await deleteUser(db, actor, id);
+    expect((await listArchivedUsers(db, actor)).map(u => u.id)).toContain(id);
+    await expect(listArchivedUsers(db, await scopeOf(lead))).rejects.toThrow(Refused);
+    await expect(add(ids.admin, "9000000002", "Viewer", [ids.siteA])).rejects.toThrow("deleted account");
+    const input = { name: "Do not replace original name", roleId: ids.role.Viewer, allSites: false, siteIds: [ids.siteB] };
+    await expect(restoreUser(db, await scopeOf(lead), id, input)).rejects.toThrow(Refused);
+    await expect(restoreUser(db, actor, id, { ...input, siteIds: [] })).rejects.toThrow("Choose at least one site");
+    expect(await loadActor(db, id)).toBeNull();
+    const { password } = await restoreUser(db, actor, id, input);
+    const restored = await db.user.findUniqueOrThrow({ where: { id } });
+    expect(restored).toMatchObject({ id, name: "Person 9000000002", active: true, deletedAt: null, mustChangePassword: true, twoFactorEnabled: false });
+    expect((await loadActor(db, id))?.scope.sites).toEqual([ids.siteB]);
+    expect(await db.user.count({ where: { phoneNumber: "+919000000002" } })).toBe(1);
+    expect(await verifyPassword({ hash: (await db.account.findFirstOrThrow({ where: { userId: id } })).password!, password })).toBe(true);
+    expect(await db.auditLog.count({ where: { subjectId: id, action: "user.restored" } })).toBe(1);
+  });
+
+  it("accepts just one creation when the same mobile is submitted concurrently", async () => {
+    const request = () => add(ids.admin, "9000000002", "Viewer", [ids.siteA]);
+    const outcomes = await Promise.allSettled([request(), request()]);
+    expect(outcomes.filter(value => value.status === "fulfilled")).toHaveLength(1);
+    expect(await db.user.count({ where: { phoneNumber: "+919000000002" } })).toBe(1);
+    expect(await db.account.count()).toBe(1);
+    expect(await db.userSite.count()).toBe(1);
   });
 
   it("refuses every administration use case to someone without the permission", async () => {

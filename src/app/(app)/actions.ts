@@ -65,6 +65,13 @@ export async function deleteUser(userId: string) {
   });
 }
 
+export async function restoreUser(userId: string, _: FormState, form: FormData) {
+  return attempt(async () => {
+    const { password } = await users.restoreUser(db(), await actor(), userId, assignment(form));
+    return done("/users", "Account restored. Give them this new temporary password:", password);
+  });
+}
+
 export async function storeRole(roleId: number | null, _: FormState, form: FormData) {
   return attempt(async () => {
     await saveRole(db(), await actor(), roleId, { name: text(form, "name"), permissions: form.getAll("permissions").map(String) });

@@ -1972,3 +1972,7 @@ label.filefield .filefield__box input[type="file"] {
 
 /* Account deletion is distinct from reversible deactivation. */
 .user-delete-button { color: var(--danger, #b42318); border-color: currentColor; }
+
+/* Required site assignment: compact, touch-friendly, and responsive. */
+.user-site-options { display: grid; gap: 4px 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.user-site-options .check { min-height: 36px; }

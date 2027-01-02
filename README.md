@@ -230,7 +230,7 @@ Sites come first, because people are given access to sites.
 | Viewer | Read and download only |
 
 Roles can be changed or added under **Roles**. From a person's entry under **Users** you can also **Reset
-password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them. Administrators can also **Delete user** to remove login access permanently while retaining historical attribution. Deleted mobile numbers remain reserved. Payment user is a fixed role limited to payment entry, history, and payment Excel/PDF downloads.
+password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them. Administrators can also **Delete user** to remove login access and revoke credentials while retaining historical attribution. Deleted mobile numbers remain reserved. Administrators can view deleted accounts separately and explicitly restore the same person with new credentials, role and sites. A user must have at least one site (or all sites) before creation or sign-in. Payment user is a fixed role limited to payment entry, history, and payment Excel/PDF downloads.
 
 ## Install it as an app
 

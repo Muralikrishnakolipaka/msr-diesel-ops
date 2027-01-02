@@ -64,7 +64,7 @@ const TOPICS: Topic[] = [
       "Open Add a user, enter the mobile number, name, role and sites, then press Add user.",
       "Give them the temporary password shown. It is shown only once.",
       "If someone forgets their password or changes phone, open their name and press Reset password or Reset two-step sign-in.",
-      "Deactivate someone temporarily, or Delete user to permanently remove sign-in access while retaining their historical records.",
+      "Deactivate someone temporarily, or Delete user to revoke sign-in access while retaining their historical records. Administrators can explicitly restore the same person from Deleted users with new credentials.",
     ],
   },
   {

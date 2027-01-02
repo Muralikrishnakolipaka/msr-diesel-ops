@@ -21,6 +21,11 @@ describe("fixed payment role", () => {
     await expect(dayReportSheet({} as PrismaClient, actor, "suppliers", {from:"2027-01-02",to:"2027-01-02"})).rejects.toThrow("permission");
   });
 
+  it("rejects users without a site assignment, while all-sites accounts remain available", async () => {
+    expect(await loadActor(fakeUser({sites: [], allSites: false}), "pay")).toBeNull();
+    expect((await loadActor(fakeUser({sites: [], allSites: true}), "pay"))?.scope.sites).toBe("all");
+  });
+
   it("never loads deleted accounts, even if an old active flag is set", async () => {
     expect(await loadActor(fakeUser({deletedAt: new Date()}), "pay")).toBeNull();
   });

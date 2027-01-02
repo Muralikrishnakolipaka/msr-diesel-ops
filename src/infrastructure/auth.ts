@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { phoneNumber, twoFactor } from "better-auth/plugins";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/features/identity/domain/credentials";
 import { isRemembered, LIMIT_MS, rememberedUntil, SHORT_MS } from "@/features/identity/domain/session";
+import { hasSiteAssignment } from "@/features/identity/domain/site-assignment";
 import { INSTALLED_APP_NAME } from "@/features/settings/domain/branding";
 import { db } from "./db";
 import { requireEnv } from "./env";
@@ -25,8 +26,8 @@ function createAuth() {
         create: {
           // A deactivated person cannot start a session by any route.
           before: async (session, ctx) => {
-            const user = await db().user.findUnique({ where: { id: session.userId }, select: { active: true, deletedAt: true } });
-            if (!user?.active || user.deletedAt) return false;
+            const user = await db().user.findUnique({ where: { id: session.userId }, select: { active: true, deletedAt: true, allSites: true, sites: { select: { siteId: true } } } });
+            if (!user?.active || user.deletedAt || !hasSiteAssignment(user.allSites, user.sites)) return false;
             // Changing a password or setting up two-step replaces the session; that must not lengthen a short one.
             const replaced = ctx?.context.session?.session;
             if (replaced && !isRemembered(replaced)) return { data: { expiresAt: replaced.expiresAt } };
