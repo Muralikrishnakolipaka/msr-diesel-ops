@@ -23,7 +23,7 @@ describe("optional two-step setup", () => {
   });
   it("still requires changing a temporary password and rejects deleted or signed-out users",async () => {
     getSession.mockResolvedValue({user:{id:"pay"},session:{id:"session"}});
-    actor.mockResolvedValue({mustChangePassword:true});
+    actor.mockResolvedValue({scope:{userId:"pay"},mustChangePassword:true});
     await expect(requireUser()).rejects.toThrow("/change-password");
     actor.mockResolvedValue(null);
     await expect(requireUser()).rejects.toThrow("/sign-in");

@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { record } from "@/features/audit/application/record";
+import { type Actor, record } from "@/features/audit/application/record";
 
 const WINDOW_MINUTES = 15;
 export const MAX_FAILURES = 5;
@@ -19,9 +19,10 @@ export async function isLockedOut(db: PrismaClient, mobile: string, address?: st
 
 const nobody = { userId: null, userName: "Not signed in" };
 
-export async function recordFailedSignIn(db: PrismaClient, mobile: string, address?: string) {
-  await record(db, { actor: nobody, action: FAILED, subjectType: "mobile", subjectId: mobile });
-  if (address) await record(db, { actor: nobody, action: FAILED_FROM, subjectType: "address", subjectId: address.slice(0, 64) });
+export async function recordFailedSignIn(db: PrismaClient, mobile: string, address?: string, device?: string) {
+  const actor = { ...nobody, origin: { address, device } };
+  await record(db, { actor, action: FAILED, subjectType: "mobile", subjectId: mobile });
+  if (address) await record(db, { actor, action: FAILED_FROM, subjectType: "address", subjectId: address.slice(0, 64) });
 }
 
 const WRONG_PASSWORD = "password.failed";
@@ -32,6 +33,6 @@ export async function tooManyWrongPasswords(db: PrismaClient, userId: string, no
   return (await db.auditLog.count({ where: { action: WRONG_PASSWORD, subjectId: userId, at: { gte: since } } })) >= MAX_FAILURES;
 }
 
-export async function recordWrongPassword(db: PrismaClient, actor: { userId: string; userName: string }) {
+export async function recordWrongPassword(db: PrismaClient, actor: Actor & { userId: string }) {
   await record(db, { actor, action: WRONG_PASSWORD, subjectType: "user", subjectId: actor.userId });
 }

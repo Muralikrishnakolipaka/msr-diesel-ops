@@ -4,6 +4,7 @@ import { cache } from "react";
 import { loadActor } from "@/features/identity/application/actor";
 import { keepSignedIn } from "@/features/identity/application/sessions";
 import { auth } from "@/infrastructure/auth";
+import { requestOrigin } from "./origin";
 import { db } from "@/infrastructure/db";
 
 // Background reads (such as pending-review polling) must not keep an idle session signed in.
@@ -11,7 +12,9 @@ export const currentUser = cache(async (countAsActivity = true) => {
   const session = await auth().api.getSession({ headers: await headers() });
   if (!session) return null;
   const user = await loadActor(db(), session.user.id);
-  if (user && countAsActivity) await keepSignedIn(db(), session.session);
+  if (!user) return null;
+  if (countAsActivity) await keepSignedIn(db(), session.session);
+  user.scope.origin = await requestOrigin();
   return user;
 });
 

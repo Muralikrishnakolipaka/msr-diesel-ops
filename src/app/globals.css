@@ -1976,3 +1976,9 @@ label.filefield .filefield__box input[type="file"] {
 /* Required site assignment: compact, touch-friendly, and responsive. */
 .user-site-options { display: grid; gap: 4px 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
 .user-site-options .check { min-height: 36px; }
+
+/* Activity log check. */
+.log-check-form { max-width:460px; }
+.log-check-form p,.log-check p { margin:0; }
+.log-check { display:grid; gap:8px; margin-top:16px; }
+.log-check__mark { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; user-select:all; }

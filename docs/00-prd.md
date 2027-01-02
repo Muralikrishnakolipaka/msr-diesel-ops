@@ -91,7 +91,7 @@ Asset register (type, make, model, registration, chassis, engine, year, owner, s
 - **Charts and dashboards** (5.7).
 - **Backups** (5.8).
 - Settings: company name and logo, lock period, expiry warning days, delivery lead time, unusual-use threshold.
-- Activity log: who changed what, before and after.
+- Activity log: who changed what, before and after. Added 2 Jan 2027 at the owner's request: from which device and address, search, download, and a check that finds entries changed or deleted in the database.
 
 ### 5.7 Charts and analytics
 An administrator builds a chart without writing SQL: choose data (diesel stock, issue lines, assets), a measure (sum, average, count, including number custom fields), a grouping (day, week, month, site, vehicle type, status, choice field), filters, and a shape (number tile, line, bar, donut, table). A live preview shows real data. Charts are placed on dashboards and shown to chosen roles. Every viewer sees only their own sites. Ships with a default dashboard equal to today's: received, used, stock left, 30-day trend, use by vehicle type, breakdowns.

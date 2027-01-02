@@ -185,7 +185,7 @@ export async function moveAsset(db: PrismaClient, actor: AccessScope, id: number
     await tx.assetAssignment.create({ data: { assetId: id, siteId, fromDate: toDate(on)!, movedBy: actor.userName } });
     await tx.asset.update({ where: { id }, data: { siteId, version: { increment: 1 } } });
     await record(tx, {
-      actor, action: "asset.moved", subjectType: "asset", subjectId: String(id), siteId: siteId ?? undefined,
+      actor, action: "asset.moved", subjectType: "asset", subjectId: String(id), subjectName: asset.registration || undefined, siteId: siteId ?? undefined,
       before: { siteId: asset.siteId }, after: { siteId, on },
     });
   });
@@ -210,7 +210,7 @@ export async function disposeAsset(db: PrismaClient, actor: AccessScope, id: num
       if (current) await tx.assetAssignment.update({ where: { id: current.id }, data: { toDate: left < current.fromDate ? current.fromDate : left } });
     }
     await tx.asset.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
-    await record(tx, { actor, action: `asset.${how === "back" ? "restored" : how}`, subjectType: "asset", subjectId: String(id), after: how === "sold" ? { on } : undefined });
+    await record(tx, { actor, action: `asset.${how === "back" ? "restored" : how}`, subjectType: "asset", subjectId: String(id), subjectName: asset.registration || undefined, siteId: asset.siteId ?? undefined, after: how === "sold" ? { on } : undefined });
   });
 }
 

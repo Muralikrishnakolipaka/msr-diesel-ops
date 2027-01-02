@@ -7,6 +7,8 @@
 | Is it up? | `https://<domain>/health` answers `{"ok":true}` |
 | Errors | `dc logs web --since 1h` (one JSON line per error, with the request id nginx logged) |
 | Who did what | Activity screen in the app |
+| Prove the log was not altered | Activity screen, **Check the log**. Once a month, send the fingerprint it shows to someone outside the server; next time, enter it there |
+| Entries stay "not tied in yet" | The worker is down: `dc ps worker`, `dc logs worker --since 10m` |
 | A person forgot their password or lost their phone | Users screen: reset |
 | Create the first administrator | `./scripts/admin.sh --production create` |
 | The last administrator is locked out | `./scripts/admin.sh --production password`, or `two-step` for a lost phone |

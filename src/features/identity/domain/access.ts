@@ -1,3 +1,4 @@
+import type { Origin } from "@/features/audit/domain/device";
 import type { Permission } from "./permissions";
 
 /** Who is acting, what they may do and where. Every use case receives one. */
@@ -8,6 +9,8 @@ export interface AccessScope {
   roleName?: string;
   permissions: ReadonlySet<Permission>;
   sites: "all" | readonly number[];
+  /** Where the request came from, for the activity log. Never used to decide anything. */
+  origin?: Origin;
 }
 
 export class Refused extends Error {

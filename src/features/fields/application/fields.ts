@@ -34,8 +34,9 @@ export async function changeField(db: PrismaClient, actor: AccessScope, id: numb
   requirePermission(actor, "field.manage");
   const data = { required: change.required, archived: change.archived };
   await db.$transaction(async (tx) => {
+    const { label, required, archived } = await tx.fieldDefinition.findUniqueOrThrow({ where: { id } });
     await tx.fieldDefinition.update({ where: { id }, data });
-    await record(tx, { actor, action: "field.changed", subjectType: "field", subjectId: String(id), after: data });
+    await record(tx, { actor, action: "field.changed", subjectType: "field", subjectId: String(id), subjectName: label, before: { required, archived }, after: data });
   });
 }
 

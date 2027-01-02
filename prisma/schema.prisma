@@ -174,7 +174,11 @@ model AuditLog {
   action      String   @db.VarChar(60)
   subjectType String   @db.VarChar(40)
   subjectId   String   @db.VarChar(64)
+  /// As it was called at the time.
+  subjectName String?  @db.VarChar(200)
   siteId      Int?
+  address     String?  @db.VarChar(64)
+  device      String?  @db.VarChar(60)
   before      Json?
   after       Json?
 
@@ -182,6 +186,18 @@ model AuditLog {
   @@index([subjectType, subjectId])
   @@index([action, subjectId, at])
   @@map("audit_log")
+}
+
+/// Ties each entry to the one before, so a changed or missing entry shows. Not a relation: it must outlive a deleted entry.
+model AuditSeal {
+  seq          BigInt   @id
+  auditId      BigInt   @unique
+  previousHash String   @db.Char(64)
+  hash         String   @db.Char(64)
+  sealedAt     DateTime @default(now())
+
+  @@index([hash])
+  @@map("audit_seal")
 }
 
 /// Drop-down lists an administrator can change.

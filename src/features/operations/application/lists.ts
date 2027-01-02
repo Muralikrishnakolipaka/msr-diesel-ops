@@ -25,7 +25,8 @@ export async function addListItem(db: PrismaClient, actor: AccessScope, listKey:
 export async function setListItemActive(db: PrismaClient, actor: AccessScope, id: number, active: boolean) {
   requirePermission(actor, "list.manage");
   await db.$transaction(async (tx) => {
+    const { label, active: before } = await tx.listItem.findUniqueOrThrow({ where: { id } });
     await tx.listItem.update({ where: { id }, data: { active } });
-    await record(tx, { actor, action: "list.changed", subjectType: "list_item", subjectId: String(id), after: { active } });
+    await record(tx, { actor, action: "list.changed", subjectType: "list_item", subjectId: String(id), subjectName: label, before: { active: before }, after: { active } });
   });
 }

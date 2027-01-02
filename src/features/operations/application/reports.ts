@@ -224,9 +224,10 @@ async function loadSnapshot(tx: Tx, reportId: number) {
   return snapshot(present(await tx.dailyReport.findUniqueOrThrow({ where: { id: reportId }, include: withDetail })), await listFields(tx));
 }
 
-function audit(tx: Tx, actor: AccessScope, action: string, reportId: number, siteId: number, before?: Snapshot, after?: Snapshot, reason?: string) {
-  return record(tx, {
-    actor, action, subjectType: "daily_report", subjectId: String(reportId), siteId,
+async function audit(tx: Tx, actor: AccessScope, action: string, reportId: number, siteId: number, before?: Snapshot, after?: Snapshot, reason?: string) {
+  const { reportDate } = await tx.dailyReport.findUniqueOrThrow({ where: { id: reportId }, select: { reportDate: true } });
+  await record(tx, {
+    actor, action, subjectType: "daily_report", subjectId: String(reportId), subjectName: reportDate.toISOString().slice(0, 10), siteId,
     before, after: after ? { ...after, ...(reason ? { Reason: reason } : {}) } : reason ? { Reason: reason } : undefined,
   });
 }

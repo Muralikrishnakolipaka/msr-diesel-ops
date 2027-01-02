@@ -27,7 +27,8 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `backup_plan` | One row: daily time, days and months to keep |
 | `backup_run` | trigger (schedule, manual); requested_by; status; queued_at, started_at, finished_at; bytes; sha256; error |
 | `backup_upload` | run_id; destination (s3, gdrive); status; object_name; error; verified_at; removed_at |
-| `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; site_id NULL; before JSON; after JSON; request_id |
+| `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; subject_name NULL (as it was called then); site_id NULL; address NULL; device NULL; before JSON; after JSON |
+| `audit_seal` | seq (place in the chain); audit_id UNIQUE; previous_hash; hash; sealed_at. One per audit entry, written by the worker. INSERT and SELECT only, like `audit_log`. No foreign key: a link must outlive a deleted entry |
 
 ## Stock integrity
 - `CHECK (received >= 0 AND used >= 0 AND closing >= 0 AND opening >= 0)` and `CHECK (closing = opening + received + adjustment - used)`.

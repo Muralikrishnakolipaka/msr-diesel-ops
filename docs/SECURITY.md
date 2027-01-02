@@ -48,10 +48,14 @@ A user can never grant a permission they do not hold.
 Response headers: CSP, HSTS, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy; `no-store` on signed-in pages.
 
 ## Activity log
-Sign-ins and failures, every change to business data and settings, exports, backup actions. Append-only at the database grant level. Never stores passwords, tokens or storage secrets.
+Sign-ins and failures, every change to business data and settings, exports, backup actions. Append-only at the database grant level. Never stores passwords, tokens or storage secrets. Opening a screen is not recorded.
+
+Each entry keeps the network address and the browser and device type it came from. The address is the one nginx sees; the device is what the browser says of itself. Both are hints, not proof of a person.
+
+The worker ties each entry to the one before with a SHA-256 link in `audit_seal`, normally within seconds (ADR-0016). **Check the log** works the links out again and lists entries changed, deleted or out of order. What this does not do: it cannot stop someone with full control of the server, who could also rebuild every link. A rebuilt log no longer contains a fingerprint noted earlier, so keep fingerprints and backups off the server.
 
 ## Personal data
-Names, mobile numbers and activity of employees. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.
+Names, mobile numbers and activity of employees, with the network address and device type of each change. Tell staff that these are kept. No other personal data is planned. Keep the activity log 2 years, then purge by a scheduled job run with the migration account.
 
 ## Location
 Asked only when a supervisor submits or requests a change; refused without it. It comes from the person's own device, so it can be faked: treat it as a guide. Browsers give it only over HTTPS or on localhost.

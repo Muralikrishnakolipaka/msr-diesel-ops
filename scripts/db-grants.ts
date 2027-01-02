@@ -14,7 +14,7 @@ export async function grant(migrateUrl: string) {
     for (const { name } of tables) {
       // Migration history is read so backups include it: without it a restored database cannot be updated.
       // The activity log can be added to and read, never rewritten.
-      const rights = name === "_prisma_migrations" ? "SELECT" : ["audit_log", "payment_event", "payment_invoice", "service_record"].includes(name) ? "SELECT, INSERT" : `SELECT, INSERT, UPDATE${MAY_DELETE.has(name) ? ", DELETE" : ""}`;
+      const rights = name === "_prisma_migrations" ? "SELECT" : ["audit_log", "audit_seal", "payment_event", "payment_invoice", "service_record"].includes(name) ? "SELECT, INSERT" : `SELECT, INSERT, UPDATE${MAY_DELETE.has(name) ? ", DELETE" : ""}`;
       // Table names come from the database's own catalogue, never from a user.
       await db.$executeRawUnsafe(`GRANT ${rights} ON \`${schema}\`.\`${name}\` TO ${APP}`);
     }

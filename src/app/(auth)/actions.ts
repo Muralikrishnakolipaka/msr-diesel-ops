@@ -12,6 +12,7 @@ import { auth } from "@/infrastructure/auth";
 import { db } from "@/infrastructure/db";
 import { count } from "@/infrastructure/telemetry/metrics";
 import { checked, text, type FormState } from "../form-state";
+import { requestOrigin } from "../origin";
 import { currentUser } from "../session";
 
 const WRONG_SIGN_IN = "That mobile number and password do not match an active account.";
@@ -19,22 +20,17 @@ const LOCKED = "Too many wrong attempts. Wait 15 minutes, or ask an administrato
 
 const TOO_MANY_PASSWORDS = "Too many wrong passwords. Wait 15 minutes, then try again.";
 
-/** Set by nginx in production, which discards whatever the browser sent. */
-async function clientAddress() {
-  return (await headers()).get("x-forwarded-for")?.split(",")[0].trim().slice(0, 64) || undefined;
-}
-
 const signIns = (result: "succeeded" | "failed" | "locked") => count("msr.sign_in", { result });
 
-const signedIn = (user: { id: string; name: string }) => (
-  signIns("succeeded"),
-  record(db(), { actor: { userId: user.id, userName: user.name }, action: "sign_in.succeeded", subjectType: "user", subjectId: user.id })
-);
+async function signedIn(user: { id: string; name: string }) {
+  signIns("succeeded");
+  await record(db(), { actor: { userId: user.id, userName: user.name, origin: await requestOrigin() }, action: "sign_in.succeeded", subjectType: "user", subjectId: user.id });
+}
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const mobile = normalizeMobile(text(form, "mobile"));
   if (!mobile) return { error: "Enter your 10-digit mobile number." };
-  const address = await clientAddress();
+  const { address, device } = await requestOrigin();
   if (await isLockedOut(db(), mobile, address)) {
     signIns("locked");
     return { error: LOCKED };
@@ -50,7 +46,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     if (!needsCode && "user" in result) await signedIn(result.user);
   } catch (error) {
     if (!isAPIError(error)) throw error;
-    await recordFailedSignIn(db(), mobile, address);
+    await recordFailedSignIn(db(), mobile, address, device);
     signIns("failed");
     return { error: WRONG_SIGN_IN };
   }
@@ -74,8 +70,9 @@ export async function confirmCode(_: FormState, form: FormData): Promise<FormSta
       return { error: LOCKED };
     }
     signIns("failed");
-    const nobody = { userId: null, userName: "Not signed in" };
-    await record(db(), { actor: nobody, action: "sign_in.code_failed", subjectType: "address", subjectId: (await clientAddress()) ?? "unknown" });
+    const origin = await requestOrigin();
+    const nobody = { userId: null, userName: "Not signed in", origin };
+    await record(db(), { actor: nobody, action: "sign_in.code_failed", subjectType: "address", subjectId: origin.address ?? "unknown" });
     return { error: "That code was not accepted. Check the time on your phone, or sign in again." };
   }
   redirect("/home");
@@ -89,17 +86,17 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   if (newPassword === currentPassword) return { error: "Choose a password different from the current one." };
   if (newPassword !== text(form, "repeat")) return { error: "The two new passwords do not match." };
 
-  const { userId, userName } = user.scope;
+  const { userId } = user.scope;
   if (await tooManyWrongPasswords(db(), userId)) return { error: TOO_MANY_PASSWORDS };
   try {
     await auth().api.changePassword({ body: { currentPassword, newPassword, revokeOtherSessions: true }, headers: await headers() });
   } catch (error) {
     if (!isAPIError(error)) throw error;
-    await recordWrongPassword(db(), { userId, userName });
+    await recordWrongPassword(db(), user.scope);
     return { error: "The current password was not accepted." };
   }
   await db().user.update({ where: { id: userId }, data: { mustChangePassword: false } });
-  await record(db(), { actor: { userId, userName }, action: "user.password_changed", subjectType: "user", subjectId: userId });
+  await record(db(), { actor: user.scope, action: "user.password_changed", subjectType: "user", subjectId: userId });
   redirect("/home");
 }
 
@@ -125,7 +122,7 @@ export async function startTwoStep(_: SetUpState, form: FormData): Promise<SetUp
     };
   } catch (error) {
     if (!isAPIError(error)) throw error;
-    await recordWrongPassword(db(), { userId: user.scope.userId, userName: user.scope.userName });
+    await recordWrongPassword(db(), user.scope);
     return { error: "That password was not accepted." };
   }
 }
@@ -139,8 +136,7 @@ export async function finishTwoStep(_: FormState, form: FormData): Promise<FormS
     if (!isAPIError(error)) throw error;
     return { error: "That code was not accepted. Wait for the next one and try again." };
   }
-  const { userId, userName } = user.scope;
-  await record(db(), { actor: { userId, userName }, action: "user.two_step_set_up", subjectType: "user", subjectId: userId });
+  await record(db(), { actor: user.scope, action: "user.two_step_set_up", subjectType: "user", subjectId: user.scope.userId });
   redirect("/home");
 }
 
@@ -148,10 +144,16 @@ export async function finishTwoStep(_: FormState, form: FormData): Promise<FormS
 export async function signOutEverywhere() {
   const user = await currentUser();
   if (user) await signOutOwnDevices(db(), user.scope);
-  await signOut();
+  await endSession();
 }
 
 export async function signOut() {
+  const user = await currentUser(false);
+  if (user) await record(db(), { actor: user.scope, action: "user.signed_out", subjectType: "user", subjectId: user.scope.userId });
+  await endSession();
+}
+
+async function endSession() {
   await auth().api.signOut({ headers: await headers() });
   redirect("/sign-in");
 }
