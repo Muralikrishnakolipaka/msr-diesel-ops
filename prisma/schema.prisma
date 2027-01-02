@@ -717,6 +717,8 @@ model IndentItem {
   requestDate    DateTime  @db.Date
   siteId         Int
   site           Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  /// Legacy requests are unknown; new requests choose the same subcontract as Payments.
+  subcontract    Subcontract?
   description    String    @db.VarChar(250)
   descriptionKey String    @db.VarChar(250)
   uom            IndentUom

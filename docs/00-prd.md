@@ -151,6 +151,10 @@ Each forecast shows its method and, once there is history, how far off it was ov
 ### 5.10 Telemetry and protection (owner, 26 December 2026)
 Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits. Every error explained on screen. Acceptance: `specs/m7-observability-hardening.md`.
 
+### Indent subcontractor (owner, 2 January 2027)
+
+New material requests capture the same subcontractor choices as Payments; historical unknown values remain unassigned. See [Indent subcontractor](specs/indent-subcontractor.md).
+
 ### Daily Payments (v1.2 proposed addition)
 
 Daily payment authorization with independent Director decisions, invoice evidence, clarification, history, notifications and Excel export, following [the approved design spec](specs/daily-payments.md). No automatic bank transfers, accounting, payroll or stock changes. Merge accepts this scope extension.

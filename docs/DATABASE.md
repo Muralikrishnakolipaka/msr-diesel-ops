@@ -30,6 +30,8 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; subject_name NULL (as it was called then); site_id NULL; address NULL; device NULL; before JSON; after JSON |
 | `audit_seal` | seq (place in the chain); audit_id UNIQUE; previous_hash; hash; sealed_at. One per audit entry, written by the worker. INSERT and SELECT only, like `audit_log`. No foreign key: a link must outlive a deleted entry |
 
+The Indent table has a nullable `subcontract` column (migration 0018), using the same enum and display mapping as Payments. New requests must select a value. Existing records remain NULL; the original immutable request identity, uniqueness, and purchase confirmation fields are unchanged.
+
 ## Stock integrity
 - `CHECK (received >= 0 AND used >= 0 AND closing >= 0 AND opening >= 0)` and `CHECK (closing = opening + received + adjustment - used)`.
 - `used` equals the sum of the report's live lines; `adjustment` equals the sum of its adjustments. Both are written only by the recalculation function.
