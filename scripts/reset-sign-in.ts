@@ -21,7 +21,7 @@ try {
     await tx.twoFactor.deleteMany({ where: { userId: user.id } });
     await tx.session.deleteMany({ where: { userId: user.id } });
     await tx.user.update({ where: { id: user.id }, data: { twoFactorEnabled: false, mustChangePassword: true, active: true } });
-    await record(tx, { actor: { userId: null, userName: "Server console" }, action: "user.sign_in_reset", subjectType: "user", subjectId: user.id });
+    await record(tx, { actor: { userId: null, userName: "Server console" }, action: "user.sign_in_reset", subjectType: "user", subjectId: user.id, subjectName: user.name });
   });
   console.log(`Temporary password for ${user.name}: ${temporary}`);
 } finally {

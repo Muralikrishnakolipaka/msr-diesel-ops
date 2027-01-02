@@ -1,7 +1,8 @@
-// Runs scheduled and requested backups, one at a time, and sends payment alerts.
+// Runs scheduled and requested backups, one at a time, and sends payment alerts and links activity-log entries.
 import "dotenv/config";
 import { context, trace } from "@opentelemetry/api";
 import { suppressTracing } from "@opentelemetry/core";
+import { sealNew } from "../src/features/audit/application/seal";
 import { deliverDue } from "../src/features/alerts/application/deliver";
 import { openDestinations } from "../src/features/backup/application/destinations";
 import { performNext, queueIfDue } from "../src/features/backup/application/runs";
@@ -16,6 +17,7 @@ import { startTelemetry } from "../src/infrastructure/telemetry/start";
 
 const EVERY_MS = 30_000;
 const ALERTS_EVERY_MS = 5_000;
+const LINK_EVERY_MS = 2_000;
 const telemetry = process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? startTelemetry("msr-worker") : undefined;
 const databaseUrl = requireEnv("DATABASE_URL");
 const db = connect(databaseUrl);
@@ -64,6 +66,19 @@ async function sendAlerts() {
   }
 }
 sendAlerts().catch((error) => log("error", String(error.message ?? error)));
+
+/** Soon after each change, so there is little time to alter an entry before it is linked. */
+async function linkActivity() {
+  for (;;) {
+    const linked = await context.with(suppressTracing(context.active()), () => sealNew(db)).catch((error) => {
+      log("error", `Activity log: ${error.message ?? error}`);
+      return 0;
+    });
+    // A backlog, such as the whole log on the first run, is worked off without waiting.
+    if (!linked) await new Promise((resolve) => setTimeout(resolve, LINK_EVERY_MS));
+  }
+}
+void linkActivity();
 for (;;) {
   await context
     .with(suppressTracing(context.active()), tick)

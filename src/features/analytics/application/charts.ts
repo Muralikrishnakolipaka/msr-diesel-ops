@@ -1,6 +1,6 @@
 /** Saved charts, dashboards, and running a chart for whoever is looking at it. */
 import { z } from "zod";
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { listFields } from "@/features/fields/application/fields";
 import { type AccessScope, Refused, requirePermission } from "@/features/identity/domain/access";
@@ -79,10 +79,11 @@ export async function saveChart(db: PrismaClient, actor: AccessScope, id: number
   if (problem) throw new Refused(problem);
   const data = { name: chartName.parse(name), definition };
   return db.$transaction(async (tx) => {
+    const old = id ? await tx.chart.findUniqueOrThrow({ where: { id } }) : null;
     const chart = id
       ? await tx.chart.update({ where: { id }, data })
       : await tx.chart.create({ data: { ...data, createdBy: actor.userName } });
-    await record(tx, { actor, action: id ? "chart.changed" : "chart.added", subjectType: "chart", subjectId: String(chart.id), after: data });
+    await record(tx, { actor, action: id ? "chart.changed" : "chart.added", subjectType: "chart", subjectId: String(chart.id), before: old ? { name: old.name, definition: old.definition as Prisma.InputJsonValue } : undefined, after: data });
     return chart.id;
   });
 }
@@ -90,8 +91,8 @@ export async function saveChart(db: PrismaClient, actor: AccessScope, id: number
 export async function archiveChart(db: PrismaClient, actor: AccessScope, id: number, archived: boolean) {
   requirePermission(actor, "chart.manage");
   await db.$transaction(async (tx) => {
-    await tx.chart.update({ where: { id }, data: { archived } });
-    await record(tx, { actor, action: archived ? "chart.archived" : "chart.restored", subjectType: "chart", subjectId: String(id) });
+    const { name } = await tx.chart.update({ where: { id }, data: { archived } });
+    await record(tx, { actor, action: archived ? "chart.archived" : "chart.restored", subjectType: "chart", subjectId: String(id), subjectName: name });
   });
 }
 
@@ -105,6 +106,7 @@ export async function saveDashboard(db: PrismaClient, actor: AccessScope, id: nu
   requirePermission(actor, "chart.manage");
   const { name, chartIds, roleIds } = dashboardInput.parse(input);
   await db.$transaction(async (tx) => {
+    const old = id ? await tx.dashboard.findUniqueOrThrow({ where: { id }, include: { charts: { orderBy: { position: "asc" } }, roles: true } }) : null;
     const dashboard = id ? await tx.dashboard.update({ where: { id }, data: { name } }) : await tx.dashboard.create({ data: { name } });
     // Charts already there keep their places; newly ticked ones go to the end.
     const kept = (await tx.dashboardChart.findMany({ where: { dashboardId: dashboard.id }, orderBy: { position: "asc" } }))
@@ -115,7 +117,8 @@ export async function saveDashboard(db: PrismaClient, actor: AccessScope, id: nu
     await tx.dashboardRole.deleteMany({ where: { dashboardId: dashboard.id } });
     await tx.dashboardChart.createMany({ data: ordered.map((chartId, position) => ({ dashboardId: dashboard.id, chartId, position })) });
     await tx.dashboardRole.createMany({ data: roleIds.map((roleId) => ({ dashboardId: dashboard.id, roleId })) });
-    await record(tx, { actor, action: "dashboard.saved", subjectType: "dashboard", subjectId: String(dashboard.id), after: { name, chartIds, roleIds } });
+    await record(tx, { actor, action: "dashboard.saved", subjectType: "dashboard", subjectId: String(dashboard.id),
+      before: old ? { name: old.name, chartIds: old.charts.map((c) => c.chartId), roleIds: old.roles.map((r) => r.roleId) } : undefined, after: { name, chartIds: ordered, roleIds } });
   });
 }
 

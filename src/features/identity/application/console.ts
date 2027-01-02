@@ -53,7 +53,7 @@ export async function setPassword(db: PrismaClient, mobile: string, password: st
     await tx.account.updateMany({ where: { userId: user.id, providerId: "credential" }, data: { password: hash } });
     await tx.user.update({ where: { id: user.id }, data: { mustChangePassword: false, active: true } });
     await endSessions(tx, user.id);
-    await record(tx, { actor: CONSOLE, action: "user.password_reset", subjectType: "user", subjectId: user.id });
+    await record(tx, { actor: CONSOLE, action: "user.password_reset", subjectType: "user", subjectId: user.id, subjectName: user.name });
   });
   return user.name;
 }
@@ -65,7 +65,7 @@ export async function removeTwoStep(db: PrismaClient, mobile: string) {
     await tx.twoFactor.deleteMany({ where: { userId: user.id } });
     await tx.user.update({ where: { id: user.id }, data: { twoFactorEnabled: false } });
     await endSessions(tx, user.id);
-    await record(tx, { actor: CONSOLE, action: "user.two_step_reset", subjectType: "user", subjectId: user.id });
+    await record(tx, { actor: CONSOLE, action: "user.two_step_reset", subjectType: "user", subjectId: user.id, subjectName: user.name });
   });
   return user.name;
 }
@@ -116,8 +116,9 @@ export async function cleanData(db: PrismaClient) {
       await tx.rolePermission.deleteMany({ where: { role: { isSystem: false } } });
       await tx.role.deleteMany({ where: { isSystem: false } });
       await tx.user.update({ where: { id: kept.id }, data: { active: true } });
+      await tx.auditSeal.deleteMany();
       await tx.auditLog.deleteMany();
-      await record(tx, { actor: CONSOLE, action: "database.cleaned", subjectType: "user", subjectId: kept.id });
+      await record(tx, { actor: CONSOLE, action: "database.cleaned", subjectType: "user", subjectId: kept.id, subjectName: kept.name });
     },
     { timeout: 120_000 },
   );

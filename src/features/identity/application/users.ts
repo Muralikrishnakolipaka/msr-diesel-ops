@@ -138,7 +138,7 @@ export async function createUser(db: PrismaClient, actor: AccessScope, input: z.
         data: { id, ...data, phoneNumber: mobile, email: placeholderEmail(mobile), sites: { create: data.allSites ? [] : siteIds.map((siteId) => ({ siteId })) } },
       });
       await tx.account.create({ data: { id: randomUUID(), userId: id, accountId: id, providerId: "credential", password: hash } });
-      await record(tx, { actor, action: "user.created", subjectType: "user", subjectId: id, after: { name: data.name, mobile, role: role.name } });
+      await record(tx, { actor, action: "user.created", subjectType: "user", subjectId: id, after: { name: data.name, mobile, role: role.name, sites: data.allSites ? "all" : siteIds } });
     });
   } catch (error) {
     // The unique index wins if two administrators create the same number simultaneously.
@@ -181,18 +181,18 @@ export async function resetPassword(db: PrismaClient, actor: AccessScope, userId
     if (updated.count === 0) await tx.account.create({ data: { id: randomUUID(), userId, accountId: userId, providerId: "credential", password: hash } });
     await tx.user.update({ where: { id: userId }, data: { mustChangePassword: true } });
     await signOutEverywhere(tx, userId);
-    await record(tx, { actor, action: "user.password_reset", subjectType: "user", subjectId: userId });
+    await record(tx, { actor, action: "user.password_reset", subjectType: "user", subjectId: userId, subjectName: user.name });
   });
   return { password };
 }
 
 export async function resetTwoStep(db: PrismaClient, actor: AccessScope, userId: string) {
   await db.$transaction(async (tx) => {
-    await manageable(tx, actor, userId);
+    const user = await manageable(tx, actor, userId);
     await tx.twoFactor.deleteMany({ where: { userId } });
     await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } });
     await signOutEverywhere(tx, userId);
-    await record(tx, { actor, action: "user.two_step_reset", subjectType: "user", subjectId: userId });
+    await record(tx, { actor, action: "user.two_step_reset", subjectType: "user", subjectId: userId, subjectName: user.name });
   });
 }
 
@@ -210,7 +210,7 @@ export async function setUserActive(db: PrismaClient, actor: AccessScope, userId
       await signOutEverywhere(tx, userId);
     }
     await tx.user.update({ where: { id: userId }, data: { active } });
-    await record(tx, { actor, action: active ? "user.activated" : "user.deactivated", subjectType: "user", subjectId: userId });
+    await record(tx, { actor, action: active ? "user.activated" : "user.deactivated", subjectType: "user", subjectId: userId, subjectName: user.name });
   });
 }
 
@@ -232,7 +232,7 @@ export async function deleteUser(db: PrismaClient, actor: AccessScope, userId: s
     await record(tx, {
       actor, action: "user.deleted", subjectType: "user", subjectId: userId,
       before: { name: user.name, role: user.role.name, active: user.active },
-      after: { archived: true },
+      after: { name: user.name, role: user.role.name, active: false, archived: true },
     });
   });
 }

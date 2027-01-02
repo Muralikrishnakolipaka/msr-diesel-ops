@@ -49,8 +49,8 @@ export async function listDestinations(db: PrismaClient, actor: AccessScope) {
   };
 }
 
-const saved = (actor: AccessScope, kind: Kind, after: object) =>
-  ({ actor, action: "backup.destination_saved", subjectType: "backup_destination", subjectId: kind, after }) as const;
+const saved = (actor: AccessScope, kind: Kind, after: object, before?: { config: unknown; enabled: boolean } | null) =>
+  ({ actor, action: "backup.destination_saved", subjectType: "backup_destination", subjectId: kind, before: before ? { ...(before.config as object), enabled: before.enabled } : undefined, after }) as const;
 
 export async function saveS3(db: PrismaClient, actor: AccessScope, raw: z.input<typeof s3Input>) {
   requirePermission(actor, "backup.manage");
@@ -67,7 +67,7 @@ export async function saveS3(db: PrismaClient, actor: AccessScope, raw: z.input<
   const secret = secretAccessKey ? seal({ secretAccessKey }) : existing!.secret;
   await db.$transaction(async (tx) => {
     await tx.backupDestination.upsert({ where: { kind: "s3" }, create: { kind: "s3", config, secret, enabled }, update: { config, secret, enabled } });
-    await record(tx, saved(actor, "s3", { ...config, enabled, secretReplaced: Boolean(secretAccessKey) }));
+    await record(tx, saved(actor, "s3", { ...config, enabled, secretReplaced: Boolean(secretAccessKey) }, existing));
   });
 }
 
@@ -82,7 +82,7 @@ export async function saveDrive(db: PrismaClient, actor: AccessScope, raw: z.inp
   const secret = same ? existing.secret : seal({ clientSecret });
   await db.$transaction(async (tx) => {
     await tx.backupDestination.upsert({ where: { kind: "gdrive" }, create: { kind: "gdrive", config, secret, enabled }, update: { config, secret, enabled } });
-    await record(tx, saved(actor, "gdrive", { clientId, enabled }));
+    await record(tx, saved(actor, "gdrive", { ...config, enabled }, existing));
   });
 }
 
@@ -97,8 +97,9 @@ export async function driveClient(db: PrismaClient, actor: AccessScope) {
 export async function connectDrive(db: PrismaClient, actor: AccessScope, refreshToken: string) {
   const { clientId, clientSecret } = await driveClient(db, actor);
   await db.$transaction(async (tx) => {
+    const existing = await tx.backupDestination.findUniqueOrThrow({ where: { kind: "gdrive" } });
     await tx.backupDestination.update({ where: { kind: "gdrive" }, data: { config: { clientId, connected: true }, secret: seal({ clientSecret, refreshToken }) } });
-    await record(tx, saved(actor, "gdrive", { connected: true }));
+    await record(tx, saved(actor, "gdrive", { clientId, connected: true, enabled: existing.enabled }, existing));
   });
 }
 
