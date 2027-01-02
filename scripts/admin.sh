@@ -1,7 +1,7 @@
 #!/bin/sh
-# Create a super administrator, change a password, remove two-step sign-in, or empty the database.
-#   ./scripts/admin.sh create|password|two-step|clean               on your computer
-#   ./scripts/admin.sh --production create|password|two-step|clean  on the server
+# Create a super administrator, change a password, remove two-step sign-in or one payment, or empty the database.
+#   ./scripts/admin.sh create|password|two-step|remove-payment|clean               on your computer
+#   ./scripts/admin.sh --production create|password|two-step|remove-payment|clean  on the server
 set -eu
 cd "$(dirname "$0")/.."
 if [ "${1:-}" = "--production" ]; then

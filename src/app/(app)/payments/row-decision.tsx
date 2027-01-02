@@ -72,7 +72,7 @@ export function DirectorRowActions({ id, version, supplier, amount, site }: {
             disabled={busy} onChange={e => { setRemark(e.target.value); setError(""); }}
             placeholder={requiresRemarks ? "Enter the reason" : "Add a comment"} />
         </label>
-        <p className="hint">{requiresRemarks ? "Remarks will be shared with the payment creator." : "Approval makes this payment read-only."}</p>
+        <p className="hint">{requiresRemarks ? "Remarks will be shared with the payment creator." : "Approval locks this payment. Only a Director can change it afterwards."}</p>
         {error && <p className="form__error" role="alert">{error}</p>}
         <div className="pay-dialog-buttons">
           <button type="button" className="button button--quiet" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>

@@ -57,7 +57,7 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
     if(!date){setError("Choose a payment date.");return;}
     if(submit){
       for(const [i,r] of rows.entries()){
-        const issue=submissionError({...r,invoice:!!(r.file||r.invoice)});
+        const issue=submissionError(r);
         if(issue){setError(`Payment ${i+1}: ${issue}`);return;}
       }
       if(clarification&&!response.trim()){setError("Enter your response to the Director.");return;}
@@ -88,11 +88,11 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
   return <div className="pay-entry">
     {clarification&&<div className="pay-note pay-note--blue"><strong>Director requested clarification</strong><p>{editing.directorRemarks}</p></div>}
     <section className="card pay-panel">
-      <div className="pay-panel-head"><div><h2>{editing?clarification?"Correct payment":"Edit draft":"Payment entries"}</h2><p className="hint">One invoice per payment. Submit all rows together.</p></div>
+      <div className="pay-panel-head"><div><h2>{editing?clarification?"Correct payment":"Edit draft":"Payment entries"}</h2><p className="hint">Add an invoice if there is one. Submit all rows together.</p></div>
         <label className="pay-date"><span>Payment date</span><input type="date" value={date} disabled={busy||dateLocked} onChange={e=>setDate(e.target.value)} /></label>
       </div>
       <div className="pay-sheet" role="region" aria-label="Payment entry sheet" tabIndex={0}>
-        <div className="pay-grid pay-head" aria-hidden="true">{["S.No.","Supplier *","Amount (₹) *","Site *","Subcontract *","Purpose *","Reference","Invoice Upload *",""].map((h,i)=><span key={i}>{h}</span>)}</div>
+        <div className="pay-grid pay-head" aria-hidden="true">{["S.No.","Supplier *","Amount (₹) *","Site *","Subcontract *","Purpose *","Reference","Invoice (optional)",""].map((h,i)=><span key={i}>{h}</span>)}</div>
         {rows.map((r,i)=><fieldset key={r.id} className="pay-grid pay-row" disabled={busy}>
           <legend className="sr-only">Payment {i+1}</legend>
           <div className="pay-row-title"><strong>Payment {i+1}</strong>{!clarification&&<button type="button" className="link link--danger" onClick={()=>void remove(r)}>Remove</button>}</div>
@@ -103,7 +103,7 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
           <label className="pay-field"><span>Subcontract *</span><select aria-label={`Subcontract, payment ${i+1}`} value={r.subcontract??""} onChange={e=>change(r.id,{subcontract:(e.target.value||null) as Subcontract|null})}><option value="">Select</option>{SUBCONTRACTS.map(s=><option key={s} value={s}>{subcontractLabel(s)}</option>)}</select></label>
           <label className="pay-field pay-purpose"><span>Purpose *</span><input aria-label={`Purpose, payment ${i+1}`} placeholder="Payment purpose" maxLength={300} value={r.purpose} onChange={e=>change(r.id,{purpose:e.target.value})}/></label>
           <label className="pay-field pay-reference"><span>Reference</span><input aria-label={`Reference, payment ${i+1}`} maxLength={100} placeholder="Invoice / ref. no." value={r.reference} onChange={e=>change(r.id,{reference:e.target.value})}/></label>
-          <div className="pay-field pay-invoice"><span>Invoice Upload *</span>
+          <div className="pay-field pay-invoice"><span>Invoice (optional)</span>
             <div className="msr-upload-row"><InvoicePicker label={`Upload invoice, payment ${i+1}`} disabled={busy} onSelect={file=>selectFile(r.id,file)}/>
               {r.file?<><span className="msr-file-name" title={r.file.name}><FileText size={15}/>{r.file.name}</span><button type="button" className="link" aria-label="Clear selected invoice" onClick={()=>change(r.id,{file:null})}>×</button></>:r.invoice?<><InvoicePreview url={`/payments/invoice/${r.invoice.id}`} contentType={r.invoice.contentType} filename={r.invoice.filename}/><button type="button" className="link" aria-label="Remove saved invoice" onClick={()=>void clearSaved(r)}>×</button></>:null}
             </div>

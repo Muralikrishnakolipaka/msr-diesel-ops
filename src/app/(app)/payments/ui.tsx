@@ -34,8 +34,8 @@ export function PaymentList({list,sites,queue,canExport}:{list:List;sites:{id:nu
     ? p.canDecide
       ? <DirectorRowActions key={`${p.id}-${p.version}`} id={p.id} version={p.version} supplier={p.supplier} amount={p.amount} site={p.site}/>
       : <span className="hint">—</span>
-    : <div className="pay-links"><Link className="button button--quiet button--small" href={`/payments/${p.id}`}>Details</Link>{p.canEdit&&<Link className="button button--small" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond":"Edit draft"}</Link>}</div>;
-  const inv=(p:PaymentView)=>p.invoice?<InvoicePreview url={`/payments/invoice/${p.invoice.id}`} contentType={p.invoice.contentType} filename={p.invoice.filename}/>:<span className="hint">—</span>;
+    : <div className="pay-links"><Link className="button button--quiet button--small" href={`/payments/${p.id}`}>Details</Link>{p.canEdit&&<Link className="button button--small" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond":"Edit draft"}</Link>}{p.canReopen&&<Link className="button button--quiet button--small" href={`/payments/${p.id}#change`}>Change approval</Link>}</div>;
+  const inv=(p:PaymentView)=>p.invoice?<InvoicePreview url={`/payments/invoice/${p.invoice.id}`} contentType={p.invoice.contentType} filename={p.invoice.filename}/>:<span className="hint">No invoice</span>;
   const serial=(index:number)=>(f.page-1)*list.pageSize+index+1;
   const supplier=(p:PaymentView)=>queue?<Link className="pay-id-link" href={`/payments/${p.id}`} title="Payment details">{p.supplier||"Untitled draft"}</Link>:p.supplier||"Untitled draft";
   const filterForm=<AutoForm className="form pay-filters" action="/payments" label="Payment filters" values={{q:f.q,site:String(f.site),subcontract:f.subcontract,status:f.status,from:f.from,to:f.to,sort:f.sort}}>

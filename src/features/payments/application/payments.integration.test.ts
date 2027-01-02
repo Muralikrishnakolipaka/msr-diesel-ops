@@ -6,7 +6,7 @@ import { deleteUser } from "@/features/identity/application/users";
 import { loadActor } from "@/features/identity/application/actor";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import type { AccessScope } from "@/features/identity/domain/access";
-import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, getInvoice, getPayment, listPayments, notifications, paymentRows, readNotifications, removeInvoice, saveDrafts, submitPayments } from "./payments";
+import { attachInvoice, decidePayment, directorAccess, discardDraft, exportPayments, findByCode, getInvoice, getPayment, listPayments, notifications, paymentRows, readNotifications, removeInvoice, removePayment, saveDrafts, submitPayments } from "./payments";
 import { validateInvoice } from "@/infrastructure/payment-invoice";
 import type { SaveInput } from "./input";
 
@@ -61,14 +61,13 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     expect(await db.paymentNotification.count()).toBe(notificationCount);
   });
 
-  it("filters subcontracts, retains removed invoice history and requires a replacement before submission",async()=>{
+  it("filters subcontracts, retains removed invoice history and accepts a replacement",async()=>{
     const {attached}=await fixture();
     const previous=attached[0],removed=await removeInvoice(db,user,previous);
     expect(removed.invoice).toBeNull();
     expect((await getPayment(db,user,previous.id)).invoices).toHaveLength(1);
     expect((await listPayments(db,user,{subcontract:"MSR"})).count).toBe(1);
     expect((await listPayments(db,user,{subcontract:"Balaji"})).count).toBe(0);
-    await expect(submitPayments(db,user,{rows:[removed],response:""})).rejects.toThrow("invoice");
     const invoice=await validateInvoice("replacement.pdf",new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF"));
     const replacement=await attachInvoice(db,user,removed,invoice);
     expect(replacement.invoice?.revision).toBe(2);
@@ -182,6 +181,51 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     const creator={...director,permissions:new Set(ALL_PERMISSIONS)};
     const [self]=await submitted(1,creator);
     await expect(decidePayment(db,creator,{id:self.id,version:self.version,decision:"approved",remark:""})).rejects.toThrow("own");
+  });
+  it("submits and approves a payment that has no invoice",async()=>{
+    const saved=await saveDrafts(db,user,{batchId:randomUUID(),date,rows:[row(a)]});
+    await submitPayments(db,user,{rows:saved,response:""});
+    const {payment}=await getPayment(db,director,saved[0].id);
+    expect([payment.status,payment.invoice]).toEqual(["pending",null]);
+    await decidePayment(db,director,{id:payment.id,version:payment.version,decision:"approved",remark:""});
+  });
+  it("lets only a Director withdraw an approval, with a reason, and keeps both decisions in history",async()=>{
+    const [p]=await submitted();
+    await decidePayment(db,director,{id:p.id,version:p.version,decision:"approved",remark:""});
+    const approved=(await getPayment(db,director,p.id)).payment;
+    expect([approved.canReopen,approved.canDecide]).toEqual([true,false]);
+    for(const actor of [user,admin]){
+      expect((await getPayment(db,actor,p.id)).payment.canReopen).toBe(false);
+      await expect(decidePayment(db,actor,{id:p.id,version:approved.version,decision:"held",remark:"Wrong"})).rejects.toThrow("Director");
+    }
+    await expect(decidePayment(db,{...director,sites:[b]},{id:p.id,version:approved.version,decision:"held",remark:"Wrong"})).rejects.toThrow("access");
+    await expect(decidePayment(db,director,{id:p.id,version:approved.version,decision:"held",remark:" "})).rejects.toThrow("remarks");
+    await decidePayment(db,director,{id:p.id,version:approved.version,decision:"clarification",remark:"Amount is wrong"});
+    const after=await getPayment(db,user,p.id);
+    expect([after.payment.status,after.payment.canEdit]).toEqual(["clarification",true]);
+    expect(after.events.slice(-2).map(e=>[e.action,e.fromStatus,e.remark])).toEqual([["approved","pending",""],["clarification","approved","Amount is wrong"]]);
+    expect((await listPayments(db,director,{})).summary.find(s=>s.status==="approved")?.count).toBe(0);
+    expect((await notifications(db,user)).items[0].message).toContain("approval withdrawn");
+    const own={...director,permissions:new Set(ALL_PERMISSIONS)},[self]=await submitted(1,own);
+    await db.payment.update({where:{id:self.id},data:{status:"approved"}});
+    await expect(decidePayment(db,own,{id:self.id,version:self.version,decision:"held",remark:"Mine"})).rejects.toThrow("own");
+  });
+  it("removes one payment by its code from every list and total, and keeps its record",async()=>{
+    const [test,real]=await submitted(2);
+    await decidePayment(db,director,{id:test.id,version:test.version,decision:"approved",remark:""});
+    const found=await findByCode(db,"PAY-"+test.id.slice(0,8).toUpperCase());
+    expect(found).toMatchObject({id:test.id,supplier:"Sample supplier",amount:"12.10",status:"approved"});
+    await expect(findByCode(db,"PAY-")).rejects.toThrow("code");
+    await expect(removePayment(db,{id:found.id,version:found.version-1})).rejects.toThrow("changed");
+    await removePayment(db,found);
+    expect((await listPayments(db,user,{})).rows.map(p=>p.id)).toEqual([real.id]);
+    expect((await exportPayments(db,user,{})).map(p=>p.id)).toEqual([real.id]);
+    expect((await paymentRows(db,director)).length).toBe(1);
+    expect((await notifications(db,user)).items).toEqual([]);
+    await expect(getPayment(db,director,test.id)).rejects.toThrow("access");
+    await expect(findByCode(db,test.id.slice(0,8))).rejects.toThrow("No payment");
+    expect(await db.auditLog.count({where:{action:"payment.removed",subjectId:test.id,actorName:"Server console"}})).toBe(1);
+    expect(await db.paymentInvoice.count({where:{paymentId:test.id}})).toBe(1);
   });
   it("does not double-decide a payment when concurrent requests use one version",async()=>{
     const [p]=await submitted();

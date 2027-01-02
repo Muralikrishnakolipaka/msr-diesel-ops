@@ -13,6 +13,7 @@ import { DirectorDecision } from "./decision";
 import "../payments.css";
 
 const actionLabel:Record<string,string>={draft_created:"Draft created",draft_saved:"Draft saved",invoice_attached:"Invoice attached",invoice_removed:"Invoice removed",submitted:"Submitted for approval",approved:"Approved",held:"Put on hold",clarification:"Clarification requested",correction_saved:"Corrections saved",resubmitted:"Resubmitted for approval",draft_discarded:"Draft discarded"};
+const eventLabel=(e:{action:string;fromStatus:string|null})=>e.fromStatus==="approved"&&e.action==="held"?"Approval withdrawn, put on hold":e.fromStatus==="approved"&&e.action==="clarification"?"Approval withdrawn, clarification requested":actionLabel[e.action]??e.action;
 const fields:Record<string,string>={supplier:"Supplier",amount:"Amount",siteId:"Site ID",subcontract:"Subcontract",purpose:"Purpose",reference:"Reference",invoiceId:"Invoice version ID"};
 function changes(before:unknown,after:unknown){
   if(!before||!after||typeof before!=="object"||typeof after!=="object")return [];
@@ -41,9 +42,10 @@ export default async function PaymentDetails({params}:{params:Promise<{id:string
         {p.directorRemarks&&<div className="pay-note pay-note--blue"><strong>Director remarks</strong><p>{p.directorRemarks}</p></div>}
         {p.canDecide&&<DirectorDecision id={p.id} version={p.version}/>}
         {p.canEdit&&<Link className="button" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond to clarification":"Edit draft"}</Link>}
-        {p.status==="approved"&&<p className="pay-note pay-note--good">Approved · this payment is read-only.</p>}
+        {p.status==="approved"&&<p className="pay-note pay-note--good">Approved · this payment is locked.</p>}
+        {p.canReopen&&<DirectorDecision id={p.id} version={p.version} approved/>}
       </section>
     </div>
-    <section className="card pay-detail"><h2>Approval history</h2>{events.length===0?<p className="hint">No history yet.</p>:<ol className="pay-timeline">{events.map(e=><li key={e.id}><strong>{actionLabel[e.action]??e.action} · {e.actorName}</strong><small>{localTime(e.createdAt)}</small>{e.remark&&<p>{e.remark}</p>}{changes(e.before,e.after).map(c=><p className="hint" key={c.label}>{c.label}: {c.from} → {c.to}</p>)}</li>)}</ol>}</section>
+    <section className="card pay-detail"><h2>Approval history</h2>{events.length===0?<p className="hint">No history yet.</p>:<ol className="pay-timeline">{events.map(e=><li key={e.id}><strong>{eventLabel(e)} · {e.actorName}</strong><small>{localTime(e.createdAt)}</small>{e.remark&&<p>{e.remark}</p>}{changes(e.before,e.after).map(c=><p className="hint" key={c.label}>{c.label}: {c.from} → {c.to}</p>)}</li>)}</ol>}</section>
   </section>;
 }

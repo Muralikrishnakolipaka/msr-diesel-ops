@@ -8,7 +8,7 @@ const payment = (date:string,supplier:string):PaymentView => ({
   id:"private-payment-id",version:1,invoice:null,batchId:"batch",date,siteId:1,site:"Araku",subcontract:"MSR",
   supplier,amount:"210200.50",purpose:"Hydraulic oil",reference:"INV-01",status:"approved",
   directorRemarks:"OK",creator:"Accountant",submittedAt:"2026-10-31T10:00:00.000Z",decidedAt:"2026-10-31T11:00:00.000Z",
-  decidedBy:"Director",canEdit:false,canDecide:false,
+  decidedBy:"Director",canEdit:false,canDecide:false, canReopen: false,
 });
 
 describe("payment proposal Excel export",()=>{
