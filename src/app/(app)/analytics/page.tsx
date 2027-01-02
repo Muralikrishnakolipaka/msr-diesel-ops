@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isPaymentUser } from "@/features/identity/domain/permissions";
 import { dailyOverview, seesDiesel, waitingWork } from "@/features/analytics/application/overview";
@@ -13,6 +12,7 @@ import { FleetTable } from "./fleet-table";
 import { filters } from "./filters";
 import { PaymentsBoard } from "./payments-board";
 import { refusable } from "./refusal";
+import { ActionCentre, type ActionItem } from "./action-centre";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -34,15 +34,15 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
   });
   const overview = data?.overview;
 
-  const todo = !data ? [] : [
-    { count: overview ? overview.sites.length - overview.reportedToday : 0, one: "site not reported today", many: "sites not reported today", href: "/analytics/reports?show=missing&period=today" },
-    { count: data.work.checks, one: "report to check", many: "reports to check", href: "/check" },
-    { count: data.work.requests, one: "change request", many: "change requests", href: "/check" },
-    { count: data.waiting, one: "payment waiting", many: "payments waiting", href: directorAccess(scope) ? "/payments?tab=director" : "/analytics/reports?show=open" },
-    { count: overview?.orderNow ?? 0, one: "site must order diesel", many: "sites must order diesel", href: "/analytics/reports?show=position" },
-    { count: overview?.unusual ?? 0, one: "unusual day to look at", many: "unusual days to look at", href: "/analytics/stock" },
-    { count: data.work.expired, one: "machine with expired papers", many: "machines with expired papers", href: "/analytics/vehicles?paper=expired" },
-  ].filter((t) => t.count > 0);
+  const todo = !data ? [] : ([
+    { count: overview ? overview.sites.length - overview.reportedToday : 0, one: "site not reported today", many: "sites not reported today", href: "/analytics/reports?show=missing&period=today", icon: "paper", tone: "warning" },
+    { count: data.work.checks, one: "report to check", many: "reports to check", href: "/check", icon: "check", tone: "warning" },
+    { count: data.work.requests, one: "change request", many: "change requests", href: "/check", icon: "paper", tone: "warning" },
+    { count: data.waiting, one: "payment waiting", many: "payments waiting", href: directorAccess(scope) ? "/payments?tab=director" : "/analytics/reports?show=open", icon: "rupee", tone: "payment" },
+    { count: overview?.orderNow ?? 0, one: "site must order diesel", many: "sites must order diesel", href: "/analytics/reports?show=position", icon: "fuel", tone: "urgent" },
+    { count: overview?.unusual ?? 0, one: "unusual day to look at", many: "unusual days to look at", href: "/analytics/stock", icon: "alert", tone: "warning" },
+    { count: data.work.expired, one: "machine with expired papers", many: "machines with expired papers", href: "/analytics/vehicles?paper=expired", icon: "paper", tone: "urgent" },
+  ] satisfies ActionItem[]).filter((t) => t.count > 0);
 
   const payments = may("payment.view") && !problem && <PaymentsBoard key="payments" scope={scope} chosen={chosen} />;
   const vehicles = may("asset.view") && !problem && <FleetTable scope={scope} siteId={siteId} download={may("report.export")} />;
@@ -53,9 +53,7 @@ export default async function Overview({ searchParams }: PageProps<"/analytics">
     <>
       <AnalyticsHead scope={scope} here="/analytics" title="Home" chosen={chosen} side={overview && overview.sites.length > 0 ? <LivePill data={overview} /> : null} />
       {problem && <p role="alert">{problem}</p>}
-      {data && (todo.length > 0
-        ? <ul className="todo" aria-label="Waiting for you">{todo.map((t) => <li key={t.many}><Link href={t.href}><b>{t.count}</b> {t.count === 1 ? t.one : t.many}</Link></li>)}</ul>
-        : <p className="hint">Nothing is waiting for you.</p>)}
+      {data && <ActionCentre items={todo} />}
       {moneyFirst && payments}
       {vehicles}
       {overview && <DieselBoard data={overview} chosen={chosen} />}

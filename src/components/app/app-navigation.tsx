@@ -140,18 +140,6 @@ export function AppNavigation({ links }: { links: AppLink[] }) {
         )}
       </nav>
 
-      {/* Cadra's floating dock: on wide screens the administration pages sit here instead of under "Manage". */}
-      {secondary.length > 0 && (
-        <aside className="app-dock" aria-label="Administration shortcuts">
-          {secondary.map((item) => (
-            <Link key={item.href} href={item.href} className="app-dock__btn" aria-label={item.label} aria-current={active(item.href) ? "page" : undefined}>
-              <NavIcon name={item.icon} />
-              <span className="app-dock__tip" aria-hidden="true">{item.label}</span>
-            </Link>
-          ))}
-        </aside>
-      )}
-
       <nav className="app-nav app-nav--mobile" aria-label="Main navigation">
         <div className="app-nav__mobile-items">
           {mobile.map((item) => <Item key={item.href} item={item} active={active(item.href)} pending={count} />)}

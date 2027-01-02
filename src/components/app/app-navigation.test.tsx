@@ -35,6 +35,17 @@ describe("payment navigation", () => {
     expect(html).toContain(">Home<");
   });
 
+  it("keeps administration in Manage on desktop and More on mobile, with no duplicate dock", () => {
+    const html = renderToStaticMarkup(<AppNavigation links={[...links, { href: "/users", label: "Users", icon: "users" }, { href: "/backups", label: "Backups", icon: "backups" }]} />);
+    const navs = html.split("<nav").slice(1);
+    expect(navs[0]).toContain(">Manage<");
+    expect(navs[0]).toContain('href="/users"');
+    expect(navs[1]).toContain('href="/users"');
+    expect(navs[0]).toContain('href="/backups"');
+    expect(navs[1]).toContain('href="/backups"');
+    expect(html).not.toContain('class="app-dock"');
+  });
+
   it("never shows reviewer counts or a notification popup without an authorized review link", () => {
     const html = renderToStaticMarkup(<AppNavigation links={links.filter(link => link.href !== "/check")} />);
     expect(useDprReviewNotices).toHaveBeenLastCalledWith(false);
