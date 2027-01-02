@@ -1,7 +1,7 @@
 import type { Row, CellObject } from "write-excel-file/node";
 import { Refused } from "@/features/identity/domain/access";
 import type { PaymentView } from "./payments";
-import { toPaise } from "../domain/payment";
+import { subcontractLabel, toPaise } from "../domain/payment";
 import { dateHeading, rangeHeading, reportStyle, reportHeading, reportCell, indianCurrencyFormat, type ReportSheet } from "@/features/exports/report-workbook";
 
 const columns = [
@@ -48,7 +48,7 @@ function makeSheet(payments: PaymentView[], heading: string, name: string): Repo
     columns.map(([value]) => ({ ...reportStyle, value, type: String, fontWeight: "bold", backgroundColor: "#DCE8F4", align: "center", height: 25 })),
   ];
   for (const [index,p] of payments.entries()) {
-    const values = [index + 1, p.supplier, p.amount ? Number(p.amount) : "", p.site, p.subcontract ?? "", p.purpose, p.reference];
+    const values = [index + 1, p.supplier, p.amount ? Number(p.amount) : "", p.site, subcontractLabel(p.subcontract, ""), p.purpose, p.reference];
     rows.push(values.map((value,i)=>i === 0 ? {...reportCell(value,columns[i][1],index),align:"center"} : reportCell(value,columns[i][1],index,i===2)));
   }
   rows.push(totalRow(total(payments),columns.length,payments.length?`SUM(C5:C${4+payments.length})`:undefined));

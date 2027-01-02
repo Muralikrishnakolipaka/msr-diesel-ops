@@ -5,7 +5,7 @@ import { FileText, Download } from "lucide-react";
 import { z } from "zod";
 import { Refused } from "@/features/identity/domain/access";
 import { getPayment } from "@/features/payments/application/payments";
-import { money } from "@/features/payments/domain/payment";
+import { money, subcontractLabel } from "@/features/payments/domain/payment";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "@/app/session";
 import { localTime, paymentCode, Status } from "../ui";
@@ -17,7 +17,8 @@ const fields:Record<string,string>={supplier:"Supplier",amount:"Amount",siteId:"
 function changes(before:unknown,after:unknown){
   if(!before||!after||typeof before!=="object"||typeof after!=="object")return [];
   const a=before as Record<string,unknown>,b=after as Record<string,unknown>;
-  return Object.entries(fields).filter(([key])=>a[key]!==b[key]).map(([key,label])=>({label,from:String(a[key]??"—"),to:String(b[key]??"—")}));
+  const display=(key:string,value:unknown)=>key==="subcontract"&&typeof value==="string"?subcontractLabel(value):String(value??"—");
+  return Object.entries(fields).filter(([key])=>a[key]!==b[key]).map(([key,label])=>({label,from:display(key,a[key]),to:display(key,b[key])}));
 }
 export default async function PaymentDetails({params}:{params:Promise<{id:string}>}){
   const {id}=await params,{scope}=await requireUser();
@@ -36,7 +37,7 @@ export default async function PaymentDetails({params}:{params:Promise<{id:string
         </>:<p className="hint">No invoice attached.</p>}
         {invoices.some(i=>i.id!==p.invoice?.id)&&<details className="more"><summary>Previous invoice versions</summary><ul className="pay-versions">{invoices.filter(i=>i.id!==p.invoice?.id).map(i=><li key={i.id}><a href={`/payments/invoice/${i.id}`} target="_blank" rel="noopener noreferrer">Version {i.revision} · {i.filename}</a><small>{localTime(i.createdAt)}</small></li>)}</ul></details>}
       </section>
-      <section className="card pay-detail"><h2>Payment details</h2><strong className="pay-detail-amount">{money(p.amount||null)}</strong><dl className="pay-card-data"><div><dt>Site</dt><dd>{p.site||"—"}</dd></div><div><dt>Subcontract</dt><dd>{p.subcontract||"—"}</dd></div><div><dt>Payment date</dt><dd>{p.date}</dd></div><div><dt>Reference</dt><dd>{p.reference||"—"}</dd></div><div><dt>Entered by</dt><dd>{p.creator}</dd></div><div className="pay-wide"><dt>Purpose</dt><dd>{p.purpose||"—"}</dd></div><div><dt>Submitted</dt><dd>{localTime(p.submittedAt)}</dd></div><div><dt>Decision</dt><dd>{localTime(p.decidedAt)}{p.decidedBy?` · ${p.decidedBy}`:""}</dd></div></dl>
+      <section className="card pay-detail"><h2>Payment details</h2><strong className="pay-detail-amount">{money(p.amount||null)}</strong><dl className="pay-card-data"><div><dt>Site</dt><dd>{p.site||"—"}</dd></div><div><dt>Subcontract</dt><dd>{subcontractLabel(p.subcontract)}</dd></div><div><dt>Payment date</dt><dd>{p.date}</dd></div><div><dt>Reference</dt><dd>{p.reference||"—"}</dd></div><div><dt>Entered by</dt><dd>{p.creator}</dd></div><div className="pay-wide"><dt>Purpose</dt><dd>{p.purpose||"—"}</dd></div><div><dt>Submitted</dt><dd>{localTime(p.submittedAt)}</dd></div><div><dt>Decision</dt><dd>{localTime(p.decidedAt)}{p.decidedBy?` · ${p.decidedBy}`:""}</dd></div></dl>
         {p.directorRemarks&&<div className="pay-note pay-note--blue"><strong>Director remarks</strong><p>{p.directorRemarks}</p></div>}
         {p.canDecide&&<DirectorDecision id={p.id} version={p.version}/>}
         {p.canEdit&&<Link className="button" href={`/payments?tab=entry&edit=${p.id}`}>{p.status==="clarification"?"Respond to clarification":"Edit draft"}</Link>}

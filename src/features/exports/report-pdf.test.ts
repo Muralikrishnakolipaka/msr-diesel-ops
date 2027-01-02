@@ -12,13 +12,16 @@ describe("shared Excel and PDF report format",()=>{
     expect(indianCurrencyFormat(210200)).toBe("#0\\,00\\,000.00");
   });
   it("generates an actual PDF with repeated headers, Indian scripts and numeric totals",async()=>{
-    const payments=[fixture("2026-12-30","210200.50","Araku"),fixture("2026-12-30","26400.25","తెలుగు हिंदी")];
+    const payments=[fixture("2026-12-30","210200.50","Araku"),{...fixture("2026-12-30","26400.25","తెలుగు हिंदी"),subcontract:"Rockteck" as const}];
     const sheets=paymentWorkbook(payments,"2026-12-30","2026-12-30");
     const definition=pdfDefinition(sheets);
     expect(definition.pageSize).toBe("A4");
     expect(definition.content).toMatchObject([{table:{headerRows:4,body:expect.any(Array)}}]);
     const document = JSON.stringify(definition.content);
     expect(document).toContain("Amount (₹)");
+    expect(document).toContain('"text":"N/A"');
+    expect(document).toContain('"text":"Rocktec"');
+    expect(document).not.toContain('"text":"Rockteck"');
     expect(document).toContain("Entered By: Murali");
     expect(document).toContain("Approved By: Director");
     expect(document).toContain("2,36,600.75");
