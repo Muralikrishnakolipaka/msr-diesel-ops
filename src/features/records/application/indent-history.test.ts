@@ -11,8 +11,8 @@ describe("live indent history query",()=>{
     const count=vi.fn().mockResolvedValue(42);
     const db={indentItem:{groupBy,findMany,count}} as unknown as PrismaClient;
     const result=await indentSuggestions(db,actor,7," HYDRAULIC  OIL ",2);
-    const where={siteId:7,descriptionKey:"hydraulic oil",purchaseDate:{not:null}};
-    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({where:{siteId:7,descriptionKey:{contains:"hydraulic oil"}}}));
+    const where={deletedAt:null,siteId:7,descriptionKey:"hydraulic oil",purchaseDate:{not:null}};
+    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({where:{deletedAt:null,siteId:7,descriptionKey:{contains:"hydraulic oil"}}}));
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where,skip:25,take:25,orderBy:[{purchaseDate:"desc"},{id:"desc"}]}));
     expect(count).toHaveBeenCalledWith({where});
     expect(result).toMatchObject({items:["Hydraulic Oil"],count:42,page:2,pageSize:25});

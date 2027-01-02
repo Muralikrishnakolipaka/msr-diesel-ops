@@ -6,7 +6,7 @@ import { validateInvoice } from "@/infrastructure/payment-invoice";
 import { type AccessScope } from "@/features/identity/domain/access";
 import { ALL_PERMISSIONS } from "@/features/identity/domain/permissions";
 import { indianToday } from "@/features/payments/domain/payment";
-import { createIndents, confirmIndent, editIndent, getEditableIndent, indentSuggestions, listIndents, createService, getServiceInvoice, listServices, serviceChoices } from "./records";
+import { createIndents, confirmIndent, editIndent, deleteIndent, getEditableIndent, indentSuggestions, listIndents, createService, getServiceInvoice, listServices, serviceChoices } from "./records";
 const url=process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("Indent and service records · MySQL",()=>{
   const db=url?connect(url):null as never,owner=url?connect(process.env.TEST_MIGRATE_DATABASE_URL!):null as never;
@@ -76,6 +76,30 @@ describe.skipIf(!url)("Indent and service records · MySQL",()=>{
     expect(audits).toHaveLength(2);
     expect(audits[0].before).toMatchObject({uom:"Barrel",quantity:"2.000"});
     expect(audits[1].after).toMatchObject({purchaseSupplier:"Correct supplier",reason:"Invoice correction"});
+  });
+  it("archives only authorized records, preserves purchase and audit details, and permits a replacement",async()=>{
+    const r=request();
+    const requester:AccessScope={...actor(a),permissions:new Set(["indent.view","indent.create"])};
+    const reviewer:AccessScope={...actor(a),userId:"reviewer",permissions:new Set(["indent.view","indent.confirm"])};
+    await createIndents(db,requester,[r]);
+    await confirmIndent(db,reviewer,{id:r.id,revision:0,date:on,supplier:"Actual supplier"});
+    const before=await db.indentItem.findUniqueOrThrow({where:{id:r.id}});
+    await expect(deleteIndent(db,requester,{id:r.id,revision:1})).rejects.toThrow();
+    await expect(deleteIndent(db,{...reviewer,sites:[b]},{id:r.id,revision:1})).rejects.toThrow();
+    await expect(deleteIndent(db,reviewer,{id:r.id,revision:0})).rejects.toThrow("changed");
+    await deleteIndent(db,reviewer,{id:r.id,revision:1});
+    const archived=await db.indentItem.findUniqueOrThrow({where:{id:r.id}});
+    expect(archived).toMatchObject({deletedAt:expect.any(Date),requestKey:null,revision:2,purchaseDate:before.purchaseDate,purchaseSupplier:before.purchaseSupplier,confirmedBy:before.confirmedBy,confirmedAt:before.confirmedAt});
+    expect((await listIndents(db,actor(a),{},true)).count).toBe(0);
+    expect((await indentSuggestions(db,actor(a),a,r.description)).history).toHaveLength(0);
+    await expect(getEditableIndent(db,reviewer,r.id)).rejects.toThrow();
+    await expect(confirmIndent(db,reviewer,{id:r.id,revision:2,date:on,supplier:r.supplier})).rejects.toThrow();
+    await expect(createIndents(db,requester,[r])).rejects.toThrow("was deleted");
+    const audit=await db.auditLog.findFirstOrThrow({where:{subjectId:r.id,action:"indent.deleted"}});
+    expect(audit.before).toMatchObject({purchaseSupplier:"Actual supplier",requestKey:before.requestKey});
+    await createIndents(db,requester,[{...r,id:randomUUID()}]);
+    expect(await db.indentItem.count()).toBe(2);
+    expect((await listIndents(db,actor(a),{})).count).toBe(1);
   });
   it("isolates live purchase history by selected site even for an all-sites user",async()=>{
     const global:AccessScope={...actor(a),sites:"all"};

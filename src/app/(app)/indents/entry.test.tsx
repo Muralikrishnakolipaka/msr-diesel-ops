@@ -5,7 +5,7 @@ import { IndentRecordActions } from "./record-actions";
 import { EditIndentForm } from "./[id]/edit/edit-form";
 import { ServiceEntry } from "../service/entry";
 vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn(),refresh:vi.fn()})}));
-vi.mock("./actions",()=>({saveIndents:vi.fn(),purchaseIndent:vi.fn(),correctIndent:vi.fn()}));
+vi.mock("./actions",()=>({saveIndents:vi.fn(),purchaseIndent:vi.fn(),correctIndent:vi.fn(),removeIndent:vi.fn()}));
 const sites=[{id:1,name:"Araku"}],today="2026-12-30";
 describe("record entry layouts",()=>{
   it("uses site master, date, supplier suggestions, searchable description and UOM",()=>{
@@ -46,7 +46,7 @@ describe("record entry layouts",()=>{
     expect(html).not.toContain("Purchase supplier");
     expect(html).not.toContain("Purchase date");
   });
-  it("shows Confirm purchase beside an icon-only, named edit link",()=>{
+  it("shows Confirm purchase, edit and delete icons in order",()=>{
     const row={id:"existing",revision:0,supplier:"DCM",description:"Cable",requestDate:today,purchaseDate:null,canEdit:true};
     const html=renderToStaticMarkup(<IndentRecordActions row={row} today={today} canConfirm/>);
     expect(html).toContain("Confirm purchase");
@@ -55,20 +55,28 @@ describe("record entry layouts",()=>{
     expect(html).toContain('class="button button--quiet button--small indent-edit-icon"');
     expect(html).not.toContain("> Edit</a>");
     expect(html.indexOf("Confirm purchase")).toBeLessThan(html.indexOf("indent-edit-icon"));
+    expect(html).toContain('aria-label="Delete Cable"');
+    expect(html).toContain('class="button button--quiet button--small indent-delete-icon"');
+    expect(html).not.toContain(">Delete</button>");
+    expect(html.indexOf("indent-edit-icon")).toBeLessThan(html.indexOf("indent-delete-icon"));
   });
   it("keeps edit and purchase actions restricted to their existing permissions and status",()=>{
     const row={id:"existing",revision:1,supplier:"DCM",description:"Cable",requestDate:today,purchaseDate:today,canEdit:true};
     const purchased=renderToStaticMarkup(<IndentRecordActions row={row} today={today} canConfirm/>);
     expect(purchased).toContain("indent-edit-icon");
+    expect(purchased).toContain("indent-delete-icon");
     expect(purchased).not.toContain("Confirm purchase");
     const confirmOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null,canEdit:false}} today={today} canConfirm/>);
     expect(confirmOnly).toContain("Confirm purchase");
     expect(confirmOnly).not.toContain("indent-edit-icon");
+    expect(confirmOnly).not.toContain("indent-delete-icon");
     const editOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null}} today={today} canConfirm={false}/>);
     expect(editOnly).toContain("indent-edit-icon");
+    expect(editOnly).toContain("indent-delete-icon");
     expect(editOnly).not.toContain("Confirm purchase");
     const viewOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null,canEdit:false}} today={today} canConfirm={false}/>);
     expect(viewOnly).toContain(">—</div>");
+    expect(viewOnly).not.toContain("indent-delete-icon");
   });
   it("includes site-dependent machine and vehicle search, unit and one invoice picker",()=>{
     const html=renderToStaticMarkup(<ServiceEntry sites={sites} today={today} firstId="first"/>);
