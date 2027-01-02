@@ -726,7 +726,9 @@ model IndentItem {
   uom            IndentUom
   quantity       Decimal   @db.Decimal(14, 3)
   supplier       String    @db.VarChar(120)
-  requestKey     String    @unique @db.Char(64)
+  /// Active requests keep a unique key; archived rows release it for a replacement request.
+  requestKey     String?   @unique @db.Char(64)
+  deletedAt      DateTime?
   revision       Int       @default(0)
   createdBy      String    @db.VarChar(36)
   createdByName  String    @db.VarChar(80)

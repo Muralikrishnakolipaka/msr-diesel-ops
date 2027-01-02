@@ -3,7 +3,7 @@ import { describe,expect,it,vi } from "vitest";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AccessScope } from "@/features/identity/domain/access";
 import { UOMS,uomLabel,canEditIndent } from "../domain/indent";
-import { createIndents,editIndent,getEditableIndent,confirmIndent,listIndents } from "./records";
+import { createIndents,editIndent,getEditableIndent,confirmIndent,listIndents,deleteIndent } from "./records";
 
 const requester:AccessScope={userId:"creator",userName:"Creator",sites:[1,2],permissions:new Set(["indent.view","indent.create"])};
 const reviewer:AccessScope={userId:"reviewer",userName:"Reviewer",sites:[1,2],permissions:new Set(["indent.view","indent.confirm"])};
@@ -23,7 +23,7 @@ function fixture(item:object=stored){
   const site=vi.fn().mockResolvedValue({active:true});
   const tx={indentItem:{findFirst,findUnique,create,updateMany,findMany,count:vi.fn().mockResolvedValue(1)},site:{findUnique:site},auditLog:{create:audit}};
   const transaction=vi.fn(async(fn:(value:typeof tx)=>Promise<unknown>)=>fn(tx));
-  return {db:{...tx,$transaction:transaction} as unknown as PrismaClient,findFirst,create,updateMany,audit,site,transaction};
+  return {db:{...tx,$transaction:transaction} as unknown as PrismaClient,findFirst,findUnique,findMany,create,updateMany,audit,site,transaction};
 }
 
 describe("Indent correction rules",()=>{
@@ -49,7 +49,7 @@ describe("Indent correction rules",()=>{
   it("updates the same row with a new duplicate key and an audit snapshot without rewriting attribution",async()=>{
     const {db,updateMany,audit}=fixture();
     await editIndent(db,requester,{...edit,uom:"Mtr"});
-    expect(updateMany).toHaveBeenCalledWith({where:{id,revision:0,siteId:1,purchaseDate:null},data:expect.objectContaining({uom:"Mtr",quantity:"3.000",descriptionKey:"hydraulic oil",requestKey:expect.stringMatching(/^[a-f0-9]{64}$/),revision:{increment:1}})});
+    expect(updateMany).toHaveBeenCalledWith({where:{id,revision:0,siteId:1,purchaseDate:null,deletedAt:null},data:expect.objectContaining({uom:"Mtr",quantity:"3.000",descriptionKey:"hydraulic oil",requestKey:expect.stringMatching(/^[a-f0-9]{64}$/),revision:{increment:1}})});
     const data=updateMany.mock.calls[0][0].data;
     for(const attr of ["id","createdBy","createdAt","confirmedBy","confirmedAt"])expect(data).not.toHaveProperty(attr);
     expect(audit.mock.calls[0][0].data).toMatchObject({action:"indent.corrected",actorName:"Creator",subjectId:id,before:{uom:"L",quantity:"2.000"},after:{uom:"Mtr",quantity:"3.000",reason:"Correct quantity"}});
@@ -104,5 +104,41 @@ describe("Indent correction rules",()=>{
     await expect(editIndent(db,requester,{...edit,quantity:"0"})).rejects.toThrow("greater than zero");
     await editIndent(db,requester,{...edit,quantity:"2"});
     expect(updateMany).not.toHaveBeenCalled();expect(audit).not.toHaveBeenCalled();
+  });
+});
+
+describe("Indent deletion",()=>{
+  it("archives a request and releases its duplicate key in the same transaction as its audit",async()=>{
+    const {db,updateMany,audit,findFirst,transaction}=fixture({...stored,requestKey:"key"});
+    await deleteIndent(db,requester,{id,revision:0});
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({where:{id,deletedAt:null,siteId:{in:[1,2]}}}));
+    expect(updateMany).toHaveBeenCalledWith({where:{id,revision:0,siteId:1,purchaseDate:null,deletedAt:null},data:{deletedAt:expect.any(Date),requestKey:null,revision:{increment:1}}});
+    expect(audit.mock.calls[0][0].data).toMatchObject({action:"indent.deleted",actorName:"Creator",subjectId:id,siteId:1,before:{description:"Hydraulic Oil",requestKey:"key"},after:{deletedAt:expect.any(String)}});
+  });
+  it("blocks viewers, other creators and out-of-scope reviewers, and protects confirmed purchases from requesters",async()=>{
+    const {db,updateMany,audit}=fixture();
+    for(const actor of [viewer,{...requester,userId:"other"},{...reviewer,sites:[2]}])await expect(deleteIndent(db,actor,{id,revision:0})).rejects.toThrow();
+    expect(updateMany).not.toHaveBeenCalled();expect(audit).not.toHaveBeenCalled();
+    const purchased=fixture({...stored,purchaseDate:new Date(date+"T00:00:00Z"),purchaseSupplier:"Actual supplier",requestKey:"key"});
+    await expect(deleteIndent(purchased.db,requester,{id,revision:0})).rejects.toThrow();
+    await deleteIndent(purchased.db,reviewer,{id,revision:0});
+    expect(purchased.audit.mock.calls[0][0].data.before).toMatchObject({purchaseDate:date,purchaseSupplier:"Actual supplier"});
+    expect(purchased.updateMany.mock.calls[0][0].data).not.toHaveProperty("purchaseDate");
+  });
+  it("refuses stale or concurrent deletion without writing an audit event",async()=>{
+    const {db,updateMany,audit}=fixture();
+    await expect(deleteIndent(db,reviewer,{id,revision:1})).rejects.toThrow("changed");
+    updateMany.mockResolvedValueOnce({count:0});
+    await expect(deleteIndent(db,reviewer,{id,revision:0})).rejects.toThrow("changed");
+    expect(audit).not.toHaveBeenCalled();
+  });
+  it("excludes archived records from lists and exports and rejects attempts to resave an archived row id",async()=>{
+    const {db,findUnique,findMany,create}=fixture();
+    await listIndents(db,reviewer,{});
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({deletedAt:null})}));
+    findUnique.mockResolvedValue({...stored,deletedAt:new Date()});
+    await expect(createIndents(db,requester,[row])).rejects.toThrow("was deleted");
+    expect(create).not.toHaveBeenCalled();
   });
 });
