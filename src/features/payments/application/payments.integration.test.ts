@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll,beforeEach,describe,expect,it } from "vitest";
 import { connect } from "@/infrastructure/connect";
 import { emptyTestDatabase } from "@/infrastructure/test-db";
+import { deleteUser } from "@/features/identity/application/users";
 import { loadActor } from "@/features/identity/application/actor";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import type { AccessScope } from "@/features/identity/domain/access";
@@ -43,6 +44,23 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     admin=await make("admin","Administrator",a,"+919000000004",true);
   });
   afterAll(async()=>{await db.$disconnect();await owner.$disconnect();});
+  it("preserves payments, approvals, invoices and exports after deleting their creator and director", async () => {
+    const [payment] = await submitted();
+    await decidePayment(db, director, {id:payment.id,version:payment.version,decision:"approved",remark:""});
+    const before = await exportPayments(db, admin, {});
+    const invoiceCount = await db.paymentInvoice.count();
+    const eventCount = await db.paymentEvent.count();
+    const notificationCount = await db.paymentNotification.count();
+    await deleteUser(db, admin, user.userId);
+    await deleteUser(db, admin, director.userId);
+    expect(await loadActor(db, user.userId)).toBeNull();
+    expect(await loadActor(db, director.userId)).toBeNull();
+    expect(await exportPayments(db, admin, {})).toEqual(before);
+    expect(await db.paymentInvoice.count()).toBe(invoiceCount);
+    expect(await db.paymentEvent.count()).toBe(eventCount);
+    expect(await db.paymentNotification.count()).toBe(notificationCount);
+  });
+
   it("filters subcontracts, retains removed invoice history and requires a replacement before submission",async()=>{
     const {attached}=await fixture();
     const previous=attached[0],removed=await removeInvoice(db,user,previous);

@@ -2,7 +2,7 @@
 import "dotenv/config";
 import { STARTER_CHARTS, STARTER_DASHBOARD } from "../src/features/analytics/domain/starter";
 import { REASONS, STATUSES, VEHICLE_TYPES } from "../src/features/operations/domain/lists";
-import { ADMINISTRATOR, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
+import { ADMINISTRATOR, PAYMENT_USER, SEEDED_ROLES } from "../src/features/identity/domain/permissions";
 import { connect } from "../src/infrastructure/connect";
 import { requireEnv } from "../src/infrastructure/env";
 
@@ -10,10 +10,16 @@ const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
 try {
   for (const [name, permissions] of Object.entries(SEEDED_ROLES)) {
     const existing = await db.role.findUnique({ where: { name } });
-    // Administrator always has everything; other roles keep what an administrator changed.
-    if (existing && name !== ADMINISTRATOR) continue;
+    // Administrator and Payment user are fixed; all other roles keep administrator customizations.
+    if (existing && name !== ADMINISTRATOR && name !== PAYMENT_USER) continue;
     const role = existing ?? (await db.role.create({ data: { name, isSystem: true } }));
-    await db.rolePermission.createMany({ data: permissions.map((permission) => ({ roleId: role.id, permission })), skipDuplicates: true });
+    await db.$transaction(async (tx) => {
+      if (name === PAYMENT_USER) {
+        await tx.rolePermission.deleteMany({ where: { roleId: role.id, permission: { notIn: [...permissions] } } });
+        await tx.role.update({ where: { id: role.id }, data: { isSystem: true } });
+      }
+      await tx.rolePermission.createMany({ data: permissions.map((permission) => ({ roleId: role.id, permission })), skipDuplicates: true });
+    });
   }
 
   // Offered until an administrator changes a list; never re-added once the list has entries.

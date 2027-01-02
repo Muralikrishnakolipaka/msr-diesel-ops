@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { loadActor } from "@/features/identity/application/actor";
 import { keepSignedIn } from "@/features/identity/application/sessions";
-import { twoStepRequiredNow } from "@/features/identity/domain/two-step";
 import { auth } from "@/infrastructure/auth";
 import { db } from "@/infrastructure/db";
 
@@ -16,11 +15,10 @@ export const currentUser = cache(async (countAsActivity = true) => {
   return user;
 });
 
-/** Signed in, password changed, and two-step set up or still within its grace period. Every page and action behind sign-in starts here. */
+/** Signed in with a changed password. Optional two-step sign-in is enforced by the auth provider for enrolled accounts. */
 export async function requireUser() {
   const user = await currentUser();
   if (!user) redirect("/sign-in");
   if (user.mustChangePassword) redirect("/change-password");
-  if (twoStepRequiredNow(user)) redirect("/set-up-two-step");
   return user;
 }

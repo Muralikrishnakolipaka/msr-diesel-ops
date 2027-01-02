@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isPaymentUser } from "@/features/identity/domain/permissions";
 import { dailyOverview, seesDiesel, waitingWork } from "@/features/analytics/application/overview";
 import { directorAccess, paymentRows } from "@/features/payments/application/payments";
 import { db } from "@/infrastructure/db";
@@ -16,6 +18,7 @@ export const metadata: Metadata = { title: "Home" };
 
 export default async function Overview({ searchParams }: PageProps<"/analytics">) {
   const { scope } = await requireUser();
+  if (isPaymentUser(scope.roleName)) redirect("/payments");
   const may = (p: Parameters<typeof scope.permissions.has>[0]) => scope.permissions.has(p);
   const diesel = seesDiesel(scope);
   if (!diesel && !may("dashboard.view") && !may("payment.view")) return <h1>Not available to your role</h1>;

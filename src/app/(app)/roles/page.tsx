@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/app/action-form";
 import { listRoles } from "@/features/identity/application/roles";
-import { ADMINISTRATOR, ALL_PERMISSIONS, PERMISSIONS } from "@/features/identity/domain/permissions";
+import { ADMINISTRATOR, ALL_PERMISSIONS, PERMISSIONS, isPaymentUser } from "@/features/identity/domain/permissions";
 import { db } from "@/infrastructure/db";
 import { requireUser } from "../../session";
 import { storeRole } from "../actions";
@@ -50,6 +50,8 @@ export default async function Roles() {
           </summary>
           {role.name === ADMINISTRATOR ? (
             <p>Always has every permission.</p>
+          ) : isPaymentUser(role.name) ? (
+            <p>Fixed role: enter and view payments, download Excel and PDF. No access to other modules.</p>
           ) : (
             <ActionForm action={storeRole.bind(null, role.id)} submit="Save role">
               <RoleFields name={role.name} held={role.permissions.map((p) => p.permission)} locked={role.isSystem} />

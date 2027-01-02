@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Permission } from "@/features/identity/domain/permissions";
+import { redirect } from "next/navigation";
+import { isPaymentUser, type Permission } from "@/features/identity/domain/permissions";
 import { requireUser } from "../../session";
 
 export const metadata: Metadata = { title: "How to use" };
@@ -63,7 +64,7 @@ const TOPICS: Topic[] = [
       "Open Add a user, enter the mobile number, name, role and sites, then press Add user.",
       "Give them the temporary password shown. It is shown only once.",
       "If someone forgets their password or changes phone, open their name and press Reset password or Reset two-step sign-in.",
-      "Deactivate anyone who leaves.",
+      "Deactivate someone temporarily, or Delete user to permanently remove sign-in access while retaining their historical records.",
     ],
   },
   {
@@ -89,6 +90,7 @@ const TOPICS: Topic[] = [
 
 export default async function Guide() {
   const { scope } = await requireUser();
+  if (isPaymentUser(scope.roleName)) redirect("/payments");
   const topics = TOPICS.filter((topic) => !topic.needs || scope.permissions.has(topic.needs));
   return (
     <>
@@ -99,7 +101,7 @@ export default async function Guide() {
         <ol>
           <li>Sign in with your mobile number and password. Change a temporary password when asked.</li>
           <li>On your own phone or computer, tick Keep me signed in and let the browser save your password. Leave it off on a shared one.</li>
-          <li>Set up two-step sign-in with an authenticator app. You can skip it once, for 15 days.</li>
+          <li>Two-step sign-in is optional; you can enable it in your account menu for extra security.</li>
           <li>To install the app, open the menu under your name and press Install app. On an iPhone or iPad, press Share in the browser, then Add to Home Screen.</li>
           <li>Lost a phone? Open the menu under your name on another device and press Sign out of all devices. Then change your password.</li>
           <li>The moon or sun button at the top switches between light and dark.</li>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { backupWarning } from "@/features/backup/application/runs";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
-import type { Permission } from "@/features/identity/domain/permissions";
+import { isPaymentUser, type Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { InstallApp } from "@/components/app/install-app";
@@ -39,13 +39,14 @@ const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
 ];
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { scope, roleName, twoStepEnabled, twoStepDueAt } = await requireUser();
+  const { scope, roleName, twoStepEnabled } = await requireUser();
+  const paymentOnly = isPaymentUser(roleName);
   const { companyName } = await getSettings(db());
   const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
   const home = homeOf(scope);
   // Analytics is the home page of everyone who does not enter reports, so they have no second "Home".
-  const permitted = LINKS.filter((item) => (item.href !== "/home" || home === "/home") && (item.href !== "/check" || scope.permissions.has("report.view"))).filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
+  const permitted = LINKS.filter((item) => !paymentOnly || item.href === "/payments").filter((item) => (item.href !== "/home" || home === "/home") && (item.href !== "/check" || scope.permissions.has("report.view"))).filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
   const hasDashboard=permitted.some(item=>item.href==="/analytics");
   const links=permitted.map(item=>item.href==="/home"&&hasDashboard?{...item,label:"My sites"}:item);
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
@@ -72,8 +73,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 <span><strong>{scope.userName}</strong><small>{roleName}</small></span>
               </div>
               <div className="profile-menu__links">
-                <Link href="/guide">How to use</Link>
+                {!paymentOnly && <Link href="/guide">How to use</Link>}
                 <Link href="/change-password">Change password</Link>
+                {!twoStepEnabled && <Link href="/set-up-two-step">Optional two-step sign-in</Link>}
                 {scope.permissions.has("user.manage") && <Link href="/users">Manage people</Link>}
                 <InstallApp />
               </div>
@@ -88,16 +90,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </header>
       <main id="main" className="wrap page">
-        {((!twoStepEnabled && twoStepDueAt) || warning) && (
-          <div className="notices">
-            {!twoStepEnabled && twoStepDueAt && (
-              <p className="flags">
-                <Link href="/set-up-two-step">Set up two-step sign-in</Link> by {twoStepDueAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium" })}.
-              </p>
-            )}
-            {warning && <p className="flags"><Link href="/backups">{warning}</Link></p>}
-          </div>
-        )}
+        {warning && <div className="notices"><p className="flags"><Link href="/backups">{warning}</Link></p></div>}
         {children}
       </main>
     </>

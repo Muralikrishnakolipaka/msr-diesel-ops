@@ -1,16 +1,16 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { AccessScope } from "../domain/access";
-import { isPermission } from "../domain/permissions";
+import { effectivePermissions } from "../domain/permissions";
 
 /** The scope and sign-in state of a user, or null if they may not act at all. */
 export async function loadActor(db: PrismaClient, userId: string) {
   const user = await db.user.findUnique({ where: { id: userId }, include: { role: { include: { permissions: true } }, sites: true } });
-  if (!user?.active) return null;
+  if (!user?.active || user.deletedAt) return null;
   const scope: AccessScope = {
     userId: user.id,
     userName: user.name,
     roleName: user.role.name,
-    permissions: new Set(user.role.permissions.map((p) => p.permission).filter(isPermission)),
+    permissions: new Set(effectivePermissions(user.role.name, user.role.permissions.map((p) => p.permission))),
     sites: user.allSites ? "all" : user.sites.map((s) => s.siteId),
   };
   return { scope, mobile: user.phoneNumber, roleName: user.role.name, mustChangePassword: user.mustChangePassword, twoStepEnabled: user.twoFactorEnabled, twoStepDueAt: user.twoStepDueAt };

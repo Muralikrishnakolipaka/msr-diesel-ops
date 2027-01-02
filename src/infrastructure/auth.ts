@@ -24,8 +24,8 @@ function createAuth() {
         create: {
           // A deactivated person cannot start a session by any route.
           before: async (session, ctx) => {
-            const user = await db().user.findUnique({ where: { id: session.userId }, select: { active: true } });
-            if (!user?.active) return false;
+            const user = await db().user.findUnique({ where: { id: session.userId }, select: { active: true, deletedAt: true } });
+            if (!user?.active || user.deletedAt) return false;
             // Changing a password or setting up two-step replaces the session; that must not lengthen a short one.
             const replaced = ctx?.context.session?.session;
             if (replaced && !isRemembered(replaced)) return { data: { expiresAt: replaced.expiresAt } };

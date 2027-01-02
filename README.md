@@ -50,8 +50,8 @@ starts the app at **http://localhost:3000**.
 
 It asks for your mobile number, your name and a password (typed hidden, at least 10 characters).
 
-**5. Sign in** at http://localhost:3000. Set up two-step sign-in with an authenticator app (Google Authenticator,
-Microsoft Authenticator and the like) and keep the backup codes, or press **Skip for 15 days** the first time.
+**5. Sign in** at http://localhost:3000 using your mobile number and password. Two-step sign-in is optional;
+you can enable it from the account menu and keep your backup codes. Enrolled accounts continue to use it.
 
 | To | Run |
 |---|---|
@@ -137,7 +137,7 @@ The script then prints a command that removes the practice certificate. Run it, 
 ./scripts/admin.sh --production create
 ```
 
-Sign in, set up two-step sign-in, then set up [backups](#backups).
+Sign in, optionally enable two-step sign-in, then set up [backups](#backups).
 
 The nginx settings are in [deploy/nginx/nginx.conf.template](deploy/nginx/nginx.conf.template). The domain is
 filled in from `DOMAIN`, so the file needs no editing. Updating, rolling back and certificate problems:
@@ -230,7 +230,7 @@ Sites come first, because people are given access to sites.
 | Viewer | Read and download only |
 
 Roles can be changed or added under **Roles**. From a person's entry under **Users** you can also **Reset
-password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them.
+password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them. Administrators can also **Delete user** to remove login access permanently while retaining historical attribution. Deleted mobile numbers remain reserved. Payment user is a fixed role limited to payment entry, history, and payment Excel/PDF downloads.
 
 ## Install it as an app
 

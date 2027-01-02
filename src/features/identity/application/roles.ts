@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversPermissions, Refused, requirePermission } from "../domain/access";
-import { ADMINISTRATOR, isPermission } from "../domain/permissions";
+import { ADMINISTRATOR, isPaymentUser, isPermission } from "../domain/permissions";
 
 export const roleInput = z.object({
   name: z.string().trim().min(2, "Enter a role name.").max(60),
@@ -11,7 +11,7 @@ export const roleInput = z.object({
 
 export function listRoles(db: PrismaClient, actor: AccessScope) {
   if (!actor.permissions.has("role.manage") && !actor.permissions.has("user.manage")) throw new Refused();
-  return db.role.findMany({ include: { permissions: true, _count: { select: { users: true } } }, orderBy: { id: "asc" } });
+  return db.role.findMany({ include: { permissions: true, _count: { select: { users: { where: { deletedAt: null } } } } }, orderBy: { id: "asc" } });
 }
 
 export async function saveRole(db: PrismaClient, actor: AccessScope, roleId: number | null, input: z.input<typeof roleInput>) {
@@ -21,6 +21,7 @@ export async function saveRole(db: PrismaClient, actor: AccessScope, roleId: num
 
   await db.$transaction(async (tx) => {
     const existing = roleId ? await tx.role.findUniqueOrThrow({ where: { id: roleId }, include: { permissions: true } }) : null;
+    if (isPaymentUser(existing?.name) || isPaymentUser(name)) throw new Refused("Payment user is a fixed payment-only role.");
     const held = existing?.permissions.map((p) => p.permission) ?? [];
     if (existing?.name === ADMINISTRATOR) throw new Refused("The Administrator role always has everything.");
     if (!coversPermissions(actor, held)) throw new Refused("This role has more access than you do.");

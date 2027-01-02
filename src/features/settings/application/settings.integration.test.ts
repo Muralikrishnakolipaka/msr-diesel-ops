@@ -5,7 +5,6 @@ import { listActivity } from "@/features/audit/application/log";
 import { type AccessScope, Refused } from "@/features/identity/domain/access";
 import { ALL_PERMISSIONS, SEEDED_ROLES } from "@/features/identity/domain/permissions";
 import { isLockedOut, MAX_ADDRESS_FAILURES, MAX_FAILURES, recordFailedSignIn, recordWrongPassword, tooManyWrongPasswords } from "@/features/identity/application/sign-in-limit";
-import { skipTwoStep } from "@/features/identity/application/two-step";
 import { saveReport } from "@/features/operations/application/reports";
 import { addDays, today } from "@/features/operations/domain/report";
 import { createSite } from "@/features/sites/application/sites";
@@ -79,25 +78,5 @@ describe.skipIf(!url)("settings and activity", () => {
     await recordWrongPassword(db, { userId: "g", userName: "G" });
     expect(await tooManyWrongPasswords(db, "g")).toBe(true);
     expect(await tooManyWrongPasswords(db, "h")).toBe(false);
-  });
-});
-
-describe.skipIf(!url)("skipping two-step", () => {
-  const db = url ? connect(url) : (null as never);
-  const owner = url ? connect(process.env.TEST_MIGRATE_DATABASE_URL!) : (null as never);
-  afterAll(async () => {
-    await db.$disconnect();
-    await owner.$disconnect();
-  });
-
-  it("works once, for 15 days", async () => {
-    await emptyTestDatabase(owner);
-    const role = await db.role.create({ data: { name: "R" } });
-    await db.user.create({ data: { id: "s", name: "S", phoneNumber: "+919000000008", email: "s@example.invalid", roleId: role.id } });
-    const actor = { userId: "s", userName: "S" };
-    const now = new Date("2026-01-01T00:00:00Z");
-    await skipTwoStep(db, actor, now);
-    expect((await db.user.findUniqueOrThrow({ where: { id: "s" } })).twoStepDueAt).toEqual(new Date("2026-01-16T00:00:00Z"));
-    await expect(skipTwoStep(db, actor, now)).rejects.toThrow("only once");
   });
 });

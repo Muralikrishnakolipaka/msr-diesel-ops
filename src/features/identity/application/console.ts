@@ -18,7 +18,7 @@ function checkPassword(password: string) {
 
 async function find(db: PrismaClient, mobile: string) {
   const user = await db.user.findUnique({ where: { phoneNumber: normalizeMobile(mobile) ?? "" } });
-  if (!user) throw new Refused("No account has that mobile number.");
+  if (!user || user.deletedAt) throw new Refused("No account has that mobile number.");
   return user;
 }
 
@@ -72,7 +72,7 @@ export async function removeTwoStep(db: PrismaClient, mobile: string) {
 
 /** The account that outlives a clean: the oldest administrator. */
 export async function firstAdministrator(db: PrismaClient) {
-  const user = await db.user.findFirst({ where: { role: { name: ADMINISTRATOR } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const user = await db.user.findFirst({ where: { role: { name: ADMINISTRATOR }, deletedAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   if (!user) throw new Refused("There is no administrator to keep. Create one first: admin.sh create.");
   return user;
 }

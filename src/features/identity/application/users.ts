@@ -5,7 +5,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversPermissions, coversSites, Refused, requirePermission } from "../domain/access";
 import { normalizeMobile, placeholderEmail, temporaryPassword } from "../domain/credentials";
-import { ADMINISTRATOR } from "../domain/permissions";
+import { ADMINISTRATOR, effectivePermissions } from "../domain/permissions";
 
 const assignment = z.object({
   name: z.string().trim().min(2, "Enter the person's name.").max(80),
@@ -29,25 +29,27 @@ const sitesOf = (user: UserWithAccess) => (user.allSites ? "all" : user.sites.ma
 
 /** A person can be managed only by someone who holds at least what they hold. */
 const canManage = (actor: AccessScope, user: UserWithAccess) =>
-  coversPermissions(actor, user.role.permissions.map((p) => p.permission)) && coversSites(actor, sitesOf(user));
+  coversPermissions(actor, effectivePermissions(user.role.name, user.role.permissions.map((p) => p.permission))) && coversSites(actor, sitesOf(user));
 
 export async function listUsers(db: PrismaClient, actor: AccessScope) {
   requirePermission(actor, "user.manage");
-  const users = await db.user.findMany({ include: withAccess, orderBy: { name: "asc" } });
+  const users = await db.user.findMany({ where: { deletedAt: null }, include: withAccess, orderBy: { name: "asc" } });
   return users.filter((user) => canManage(actor, user));
 }
 
-async function manageable(db: PrismaClient | Prisma.TransactionClient, actor: AccessScope, userId: string) {
+async function manageable(db: Prisma.TransactionClient, actor: AccessScope, userId: string) {
   requirePermission(actor, "user.manage");
+  // Serialize account changes so a concurrent edit cannot reactivate or restore a deleted account.
+  await db.$queryRaw`SELECT id FROM \`user\` WHERE id = ${userId} FOR UPDATE`;
   const user = await db.user.findUnique({ where: { id: userId }, include: withAccess });
-  if (!user || !canManage(actor, user)) throw new Refused();
+  if (!user || user.deletedAt || !canManage(actor, user)) throw new Refused();
   return user;
 }
 
 async function checkAssignment(tx: Prisma.TransactionClient, actor: AccessScope, input: Pick<Assignment, "allSites"> & { roleId: number; siteIds: number[] }) {
   const role = await tx.role.findUnique({ where: { id: input.roleId }, include: { permissions: true } });
   if (!role) throw new Refused("That role no longer exists.");
-  if (!coversPermissions(actor, role.permissions.map((p) => p.permission))) {
+  if (!coversPermissions(actor, effectivePermissions(role.name, role.permissions.map((p) => p.permission)))) {
     throw new Refused("You cannot give a role with more access than your own.");
   }
   if (!coversSites(actor, input.allSites ? "all" : input.siteIds)) throw new Refused("You can only give access to your own sites.");
@@ -60,8 +62,11 @@ async function keepAnAdministrator(tx: Prisma.TransactionClient, leaving: UserWi
   if (leaving.role.name !== ADMINISTRATOR || !leaving.active) return;
   // Lock the role row so two administrators cannot remove each other at the same moment.
   await tx.$queryRaw`SELECT id FROM role WHERE name = ${ADMINISTRATOR} FOR UPDATE`;
-  const others = await tx.user.count({ where: { role: { name: ADMINISTRATOR }, active: true, id: { not: leaving.id } } });
-  if (others === 0) throw new Refused("This is the only active administrator. Add another one first.");
+  const others = await tx.$queryRaw<{ id: string }[]>`
+    SELECT u.id FROM \`user\` u JOIN role r ON r.id = u.roleId
+    WHERE r.name = ${ADMINISTRATOR} AND u.active = TRUE AND u.deletedAt IS NULL AND u.id <> ${leaving.id}
+    FOR UPDATE`;
+  if (others.length === 0) throw new Refused("This is the only active administrator. Add another one first.");
 }
 
 /** Ends every session and forgets every trusted phone. */
@@ -149,5 +154,28 @@ export async function setUserActive(db: PrismaClient, actor: AccessScope, userId
     }
     await tx.user.update({ where: { id: userId }, data: { active } });
     await record(tx, { actor, action: active ? "user.activated" : "user.deactivated", subjectType: "user", subjectId: userId });
+  });
+}
+
+/** Archive the identity; never delete the referenced user row or business history. */
+export async function deleteUser(db: PrismaClient, actor: AccessScope, userId: string) {
+  requirePermission(actor, "user.manage");
+  if (actor.roleName !== ADMINISTRATOR) throw new Refused("Only administrators can delete users.");
+  if (userId === actor.userId) throw new Refused("You cannot delete your own account.");
+  await db.$transaction(async (tx) => {
+    const user = await manageable(tx, actor, userId);
+    await keepAnAdministrator(tx, user);
+    await signOutEverywhere(tx, userId);
+    await tx.account.deleteMany({ where: { userId } });
+    await tx.twoFactor.deleteMany({ where: { userId } });
+    await tx.user.update({
+      where: { id: userId },
+      data: { active: false, deletedAt: new Date(), twoFactorEnabled: false, twoStepDueAt: null },
+    });
+    await record(tx, {
+      actor, action: "user.deleted", subjectType: "user", subjectId: userId,
+      before: { name: user.name, role: user.role.name, active: user.active },
+      after: { archived: true },
+    });
   });
 }
