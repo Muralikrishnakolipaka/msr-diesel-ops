@@ -17,6 +17,7 @@ import { homeOf } from "./home/home-of";
 import "./insights.css";
 import "./compact.css";
 import "./review-notices.css";
+import "./enterprise-v2.css";
 
 const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },

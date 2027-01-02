@@ -49,3 +49,9 @@ Every chart mark carries a tooltip (`data-tip`, drawn by one `ChartTip`). Ranked
 
 ## Daily Payments
 The Daily Payments tab follows Home. Desktop has an editable sheet with local scrolling, phones have labeled individual cards, tablets use compact cards. Status colors use theme tokens; each Director decision has its own confirmation and required remarks for Hold/Clarification. On mobile where Payments is visible, Office check is available in More to keep four readable primary items.
+
+## Signed-in UI V2 (owner approved, 2 January 2027)
+
+The signed-in screen presentation uses the original enterprise refresh in `enterprise-v2.css`: neutral canvas, navy accents, white/dark surfaces, system UI typography, 8–12px corners, and compact spacing. The public landing page and printed report styling are not changed. The existing theme licence and notices remain in force; do not distribute its original source archive.
+
+Desktop now uses Manage for administration at every desktop width instead of switching to an icon dock. The existing mobile bottom navigation, More menu, account, dark mode and DPR review notifications remain. The Home overview replaces the all-machines banner with five linked fleet counts, a labelled working-share distribution, compact category cards and an action centre. All counts and destinations come from the existing authorised data; the percentage means share of machines working, not hours-based utilisation. Fleet breakdown uses a muted red, working green, idle amber and unknown slate; other existing alerts retain their orange warning convention. Keep status labels alongside colour. See [UI V2 acceptance and rollback](specs/ui-ux-v2.md).
