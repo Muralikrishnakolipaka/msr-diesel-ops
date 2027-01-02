@@ -4,6 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { phoneNumber, twoFactor } from "better-auth/plugins";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/features/identity/domain/credentials";
 import { isRemembered, LIMIT_MS, rememberedUntil, SHORT_MS } from "@/features/identity/domain/session";
+import { INSTALLED_APP_NAME } from "@/features/settings/domain/branding";
 import { db } from "./db";
 import { requireEnv } from "./env";
 
@@ -36,7 +37,7 @@ function createAuth() {
         },
       },
     },
-    plugins: [phoneNumber(), twoFactor({ issuer: "MSR Diesel Ops" }), nextCookies()],
+    plugins: [phoneNumber(), twoFactor({ issuer: INSTALLED_APP_NAME }), nextCookies()],
   });
 }
 

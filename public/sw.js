@@ -1,6 +1,6 @@
 // Shows a plain page when there is no connection. It never stores a signed-in page or any company data
 // (docs/adr/0013-installable-app-and-remembered-sign-in.md). Change VERSION when a file below changes.
-const VERSION = "offline-1";
+const VERSION = "offline-2";
 const FILES = ["/offline.html", "/offline.css", "/images/app-icon-192.png"];
 
 self.addEventListener("install", (event) => {

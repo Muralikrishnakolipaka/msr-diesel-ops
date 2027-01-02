@@ -3,12 +3,13 @@ import { record } from "@/features/audit/application/record";
 import { type AccessScope, requirePermission } from "@/features/identity/domain/access";
 import { toLogoPng } from "@/infrastructure/image";
 import { DEFAULTS, type Settings, settingsInput } from "../domain/settings";
+import { displayCompanyName } from "../domain/branding";
 
 export async function getSettings(db: PrismaClient): Promise<Settings> {
   const row = await db.appSetting.findUnique({ where: { id: 1 }, omit: { logo: true } });
   if (!row) return DEFAULTS;
   const { companyName, lockDays, warningDays, leadDays, unusualPercent, entryFrom, entryTo } = row;
-  return { companyName, lockDays, warningDays, leadDays, unusualPercent, entryFrom, entryTo };
+  return { companyName: displayCompanyName(companyName), lockDays, warningDays, leadDays, unusualPercent, entryFrom, entryTo };
 }
 
 export async function getLogo(db: PrismaClient) {

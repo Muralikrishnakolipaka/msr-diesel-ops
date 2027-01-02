@@ -38,8 +38,11 @@
 
 .lp-top { position: relative; z-index: 2; }
 .lp-top > .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
-.lp-top .brand span { display: grid; line-height: 1.25; }
-.lp-top .brand strong { letter-spacing: 0.02em; text-transform: uppercase; }
+.lp-top .brand { min-width: 0; }
+.lp-top .brand img { flex-shrink: 0; }
+.lp-top .brand span { display: grid; min-width: 0; line-height: 1.25; }
+.lp-top .brand strong { letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.lp-top .lp-pill--small { flex-shrink: 0; }
 .lp-top .brand small { color: var(--muted); font-size: 12px; font-weight: 500; }
 
 .lp-pill {
@@ -191,8 +194,11 @@
   .lp-calc { grid-template-columns: 5fr 7fr; gap: 80px; }
 }
 @media (max-width: 480px) {
-  .lp-top .brand small { display: none; }
-  .lp-top .brand strong { font-size: 14px; white-space: nowrap; }
+  .lp-top > .wrap { gap: 10px; }
+  .lp-top .brand { gap: 8px; }
+  .lp-top .brand strong { font-size: 13px; }
+  .lp-top .brand small { font-size: 11px; }
+  .lp-top .lp-pill--small { padding-inline: 12px; gap: 6px; }
   .lp-actions .lp-pill { width: 100%; }
   .lp-gauge__tube { width: 56px; height: 220px; }
   .lp-dock a { padding: 0 10px; }

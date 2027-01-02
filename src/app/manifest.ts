@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { APP_DESCRIPTION, INSTALLED_APP_NAME } from "@/features/settings/domain/branding";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "MSR Diesel Operations",
-    short_name: "MSR Diesel",
-    description: "Daily diesel and machine records for M.S.R. Projects & Minerals sites.",
+    name: INSTALLED_APP_NAME,
+    short_name: INSTALLED_APP_NAME,
+    description: APP_DESCRIPTION,
     start_url: "/home",
     scope: "/",
     display: "standalone",

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { COMPANY_NAME } from "./branding";
 
-export const DEFAULTS = { companyName: "M.S.R. Projects & Minerals", lockDays: 3, warningDays: 30, leadDays: 2, unusualPercent: 30, entryFrom: "", entryTo: "" };
+export const DEFAULTS = { companyName: COMPANY_NAME, lockDays: 3, warningDays: 30, leadDays: 2, unusualPercent: 30, entryFrom: "", entryTo: "" };
 export type Settings = typeof DEFAULTS;
 
 const whole = (label: string, min: number, max: number) =>

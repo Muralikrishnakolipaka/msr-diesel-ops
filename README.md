@@ -1,6 +1,6 @@
-# MSR Diesel Operations
+# M.S.R Projects & Minerals — Asset Management Group
 
-Daily diesel and plant records for M.S.R. Projects & Minerals: site sheets with submit and verify, stock ledger,
+Daily diesel and plant records for M.S.R Projects & Minerals: site sheets with submit and verify, stock ledger,
 machine register with document dates, analytics and charts, roles and sites, activity log, and encrypted backups.
 
 Private repository (see [docs/adr/0004-theme-and-licence.md](docs/adr/0004-theme-and-licence.md)).
@@ -233,6 +233,8 @@ Roles can be changed or added under **Roles**. From a person's entry under **Use
 password**, **Reset two-step sign-in** (lost phone) or **Deactivate** them. Administrators can also **Delete user** to remove login access permanently while retaining historical attribution. Deleted mobile numbers remain reserved. Payment user is a fixed role limited to payment entry, history, and payment Excel/PDF downloads.
 
 ## Install it as an app
+
+The installed app is named **M.S.R AMG**. Existing installed shortcuts may retain their old name until the browser refreshes their app metadata; if needed, remove and reinstall the shortcut.
 
 - **Android, Windows, Mac (Chrome or Edge):** press **Install app** on the sign-in page or in the menu under your name.
 - **iPhone, iPad:** press **Share**, then **Add to Home Screen**, and sign in once inside the app.

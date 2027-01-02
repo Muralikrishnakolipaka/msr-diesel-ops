@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Capabilities } from "@/components/landing/capabilities";
 import { Reveal } from "@/components/landing/reveal";
 import { TankDemo } from "@/components/landing/tank-demo";
+import { COMPANY_NAME, COMPANY_SUBTITLE } from "@/features/settings/domain/branding";
 import "./landing.css";
 
 /* Downloaded at build time and served by the app itself, which the content security policy requires. */
@@ -41,7 +42,7 @@ export default function Home() {
         <div className="wrap">
           <Link href="/" className="brand">
             <Image src="/images/msr-logo.png" alt="" width={36} height={36} priority />
-            <span><strong>MSR Diesel Ops</strong><small>M.S.R. Projects &amp; Minerals</small></span>
+            <span><strong>{COMPANY_NAME}</strong><small>{COMPANY_SUBTITLE}</small></span>
           </Link>
           <Link href="/sign-in" className="lp-pill lp-pill--small">Sign in <span aria-hidden="true">→</span></Link>
         </div>

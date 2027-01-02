@@ -340,6 +340,9 @@
 code {
   overflow-wrap: anywhere;
 }
+.gate .brand { min-width: 0; }
+.gate .brand img { flex-shrink: 0; }
+.gate .brand span { display: grid; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .brand small {
   display: block;
   color: var(--muted);
