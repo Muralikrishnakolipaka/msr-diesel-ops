@@ -1,7 +1,7 @@
 export const PERMISSIONS = {
   "indent.view": "See spare part requests and purchase history",
-  "indent.create": "Create spare part requests",
-  "indent.confirm": "Confirm spare part purchases",
+  "indent.create": "Create and correct own unconfirmed spare part requests",
+  "indent.confirm": "Confirm purchases and correct indent records",
   "indent.export": "Download indent records",
   "service.view": "See vehicle service records",
   "service.create": "Record vehicle service",

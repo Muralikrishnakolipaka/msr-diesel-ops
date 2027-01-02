@@ -7,7 +7,8 @@ import { indianToday, isBusinessDate, MAX_INVOICE_BYTES, SUBCONTRACTS } from "@/
 import type { ValidatedInvoice } from "@/features/payments/application/payments";
 import { assignedMachines } from "@/features/operations/application/dpr-roster";
 
-export const UOMS=["No","L","Set"] as const;
+import { UOMS, canEditIndent } from "../domain/indent";
+
 export const keyFor=(s:string)=>s.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
 const day=(s:string)=>new Date(s+"T00:00:00Z");
 const dateText=(d:Date)=>d.toISOString().slice(0,10);
@@ -16,8 +17,16 @@ const filterDate=z.string().refine(s=>!s||isBusinessDate(s),"Choose a valid date
 const decimal=z.string().trim().regex(/^\d{1,11}(\.\d{1,3})?$/,"Enter a number with up to three decimal places.").transform(s=>Number(s).toFixed(3));
 const siteId=z.coerce.number().int().positive();
 const indentRow=z.object({id:z.uuid(),date,siteId,subcontract:z.enum(SUBCONTRACTS,{error:"Select a subcontractor."}),description:z.string().trim().min(1).max(250),uom:z.enum(UOMS),quantity:decimal.refine(s=>Number(s)>0,"Quantity must be greater than zero."),supplier:z.string().trim().max(120)});
+const indentEditInput=indentRow.extend({
+  subcontract:z.enum(SUBCONTRACTS).nullable(),
+  revision:z.number().int().min(0),
+  purchaseDate:date.nullable(),
+  purchaseSupplier:z.string().trim().max(120).nullable(),
+  reason:z.string().trim().min(1,"Enter a reason for the correction.").max(500),
+});
 const serviceInput=z.object({id:z.uuid(),date,siteId,assetId:siteId,unit:z.enum(["hours","km"]),reading:decimal});
 export type IndentRow=z.input<typeof indentRow>;
+export type IndentEditInput=z.input<typeof indentEditInput>;
 export type ServiceInput=z.input<typeof serviceInput>;
 const scopeWhere=(actor:AccessScope)=>actor.sites==="all"?{}:{siteId:{in:[...actor.sites]}};
 const allowed=(actor:AccessScope,site:number)=>{if(!coversSites(actor,[site]))throw new Refused("Site outside your access.");};
@@ -29,6 +38,12 @@ function duplicate(error:unknown,message:string):never{
   if(typeof error==="object"&&error!==null&&"code" in error&&error.code==="P2002")throw new Refused(message);
   throw error;
 }
+function indentIdentity(r: Pick<z.output<typeof indentRow>,"siteId"|"date"|"description"|"uom"|"quantity"|"supplier">) {
+  const descriptionKey=keyFor(r.description);
+  if(!descriptionKey||descriptionKey.length>250)throw new Refused("Enter a valid description.");
+  const requestKey=createHash("sha256").update(JSON.stringify([r.siteId,r.date,descriptionKey,r.uom,r.quantity,keyFor(r.supplier)])).digest("hex");
+  return {descriptionKey,requestKey};
+}
 export async function createIndents(db:PrismaClient,actor:AccessScope,raw:unknown){
   requirePermission(actor,"indent.view");requirePermission(actor,"indent.create");
   const rows=z.array(indentRow).min(1).max(100).parse(raw);
@@ -36,9 +51,7 @@ export async function createIndents(db:PrismaClient,actor:AccessScope,raw:unknow
   try{return await db.$transaction(async tx=>{
     for(const r of rows){
       await activeSite(tx,actor,r.siteId);
-      const descriptionKey=keyFor(r.description);
-      if(!descriptionKey||descriptionKey.length>250)throw new Refused("Enter a valid description.");
-      const requestKey=createHash("sha256").update(JSON.stringify([r.siteId,r.date,descriptionKey,r.uom,r.quantity,keyFor(r.supplier)])).digest("hex");
+      const {descriptionKey,requestKey}=indentIdentity(r);
       const previous=await tx.indentItem.findUnique({where:{id:r.id}});
       if(previous&&previous.createdBy===actor.userId&&previous.requestKey===requestKey&&previous.subcontract===r.subcontract)continue;
       if(previous)throw new Refused("Item already saved. Refresh the records.");
@@ -50,29 +63,86 @@ export async function createIndents(db:PrismaClient,actor:AccessScope,raw:unknow
 }
 export async function confirmIndent(db:PrismaClient,actor:AccessScope,raw:unknown){
   requirePermission(actor,"indent.view");requirePermission(actor,"indent.confirm");
-  const input=z.object({id:z.uuid(),date,supplier:z.string().trim().min(1,"Enter the purchase supplier.").max(120)}).parse(raw);
+  const input=z.object({id:z.uuid(),revision:z.number().int().min(0),date,supplier:z.string().trim().min(1,"Enter the purchase supplier.").max(120)}).parse(raw);
   return db.$transaction(async tx=>{
     const item=await tx.indentItem.findFirst({where:{id:input.id,...scopeWhere(actor)}});
     if(!item)throw new Refused();
+    if(item.purchaseDate)throw new Refused("This purchase has already been confirmed.");
+    if(input.revision!==item.revision)throw new Refused("This request has changed. Refresh the records and try again.");
     if(input.date<dateText(item.requestDate))throw new Refused("Purchase cannot be before the request date.");
-    const changed=await tx.indentItem.updateMany({where:{id:item.id,purchaseDate:null},data:{purchaseDate:day(input.date),purchaseSupplier:input.supplier,confirmedAt:new Date(),confirmedBy:actor.userId,confirmedByName:actor.userName}});
-    if(changed.count!==1)throw new Refused("This purchase has already been confirmed.");
+    const changed=await tx.indentItem.updateMany({where:{id:item.id,revision:item.revision,purchaseDate:null},data:{purchaseDate:day(input.date),purchaseSupplier:input.supplier,confirmedAt:new Date(),confirmedBy:actor.userId,confirmedByName:actor.userName,revision:{increment:1}}});
+    if(changed.count!==1)throw new Refused("This request has changed. Refresh the records and try again.");
     await record(tx,{actor,action:"indent.purchased",subjectType:"indent",subjectId:item.id,siteId:item.siteId,before:{supplier:item.supplier},after:{purchaseDate:input.date,supplier:input.supplier}});
   });
+}
+const editableIndentSelect={
+  id:true,revision:true,requestDate:true,siteId:true,subcontract:true,description:true,uom:true,quantity:true,supplier:true,
+  purchaseDate:true,purchaseSupplier:true,createdBy:true,
+} satisfies Prisma.IndentItemSelect;
+type EditableIndent=Prisma.IndentItemGetPayload<{select:typeof editableIndentSelect}>;
+function editSnapshot(item:EditableIndent){
+  return {siteId:item.siteId,date:dateText(item.requestDate),subcontract:item.subcontract,description:item.description,uom:item.uom,
+    quantity:item.quantity.toFixed(3),supplier:item.supplier,purchaseDate:item.purchaseDate?dateText(item.purchaseDate):null,purchaseSupplier:item.purchaseSupplier};
+}
+export async function getEditableIndent(db:PrismaClient,actor:AccessScope,id:unknown){
+  requirePermission(actor,"indent.view");
+  const item=await db.indentItem.findFirst({where:{id:z.uuid().parse(id),...scopeWhere(actor)},select:editableIndentSelect});
+  if(!item||!canEditIndent(actor,item))throw new Refused();
+  return {id:item.id,revision:item.revision,...editSnapshot(item)};
+}
+export type EditableIndentData=Awaited<ReturnType<typeof getEditableIndent>>;
+
+export async function editIndent(db:PrismaClient,actor:AccessScope,raw:unknown){
+  requirePermission(actor,"indent.view");
+  if(!actor.permissions.has("indent.create")&&!actor.permissions.has("indent.confirm"))throw new Refused();
+  const r=indentEditInput.parse(raw);
+  try{return await db.$transaction(async tx=>{
+    const item=await tx.indentItem.findFirst({where:{id:r.id,...scopeWhere(actor)},select:editableIndentSelect});
+    if(!item||!canEditIndent(actor,item))throw new Refused();
+    if(r.revision!==item.revision)throw new Refused("This request has changed. Refresh the records and try again.");
+    allowed(actor,r.siteId);
+    if(r.siteId!==item.siteId)await activeSite(tx,actor,r.siteId);
+    if(item.subcontract!==null&&r.subcontract===null)throw new Refused("Select a subcontractor.");
+    if(item.purchaseDate){
+      if(!r.purchaseDate||!r.purchaseSupplier)throw new Refused("Enter the purchase date and supplier.");
+      if(r.purchaseDate<r.date)throw new Refused("Purchase cannot be before the request date.");
+    }else if(r.purchaseDate!==null||r.purchaseSupplier!==null){
+      throw new Refused("Use Confirm purchase to record a purchase.");
+    }
+    const before=editSnapshot(item);
+    const after={siteId:r.siteId,date:r.date,subcontract:r.subcontract,description:r.description,uom:r.uom,quantity:r.quantity,
+      supplier:r.supplier,purchaseDate:r.purchaseDate,purchaseSupplier:r.purchaseSupplier};
+    if(JSON.stringify(before)===JSON.stringify(after))return r.id;
+    const {descriptionKey,requestKey}=indentIdentity(r);
+    const changed=await tx.indentItem.updateMany({
+      where:{id:item.id,revision:r.revision,siteId:item.siteId,purchaseDate:item.purchaseDate},
+      data:{siteId:r.siteId,requestDate:day(r.date),subcontract:r.subcontract,description:r.description,descriptionKey,uom:r.uom,
+        quantity:r.quantity,supplier:r.supplier,requestKey,purchaseDate:r.purchaseDate?day(r.purchaseDate):null,
+        purchaseSupplier:r.purchaseSupplier,revision:{increment:1}},
+    });
+    if(changed.count!==1)throw new Refused("This request has changed. Refresh the records and try again.");
+    // A cross-site correction contains both sites’ data; only all-sites activity viewers can read it.
+    await record(tx,{actor,action:"indent.corrected",subjectType:"indent",subjectId:item.id,subjectName:r.description,siteId:item.siteId===r.siteId?r.siteId:undefined,before,after:{...after,reason:r.reason}});
+    return r.id;
+  });}catch(error){duplicate(error,"An identical request already exists for this site and date.");}
 }
 const filters=z.object({q:z.string().trim().max(250).default(""),site:z.coerce.number().int().min(0).default(0),from:filterDate,to:filterDate,supplier:z.string().trim().max(120).default(""),item:z.string().trim().max(250).default(""),status:z.enum(["","requested","purchased"]).default(""),machine:z.string().trim().max(60).default(""),vehicle:z.coerce.number().int().min(0).default(0),page:z.coerce.number().int().min(1).max(100000).default(1)}).refine(f=>!f.from||!f.to||f.from<=f.to,"From date must precede To date.");
 export function parseRecordFilters(raw:unknown){return filters.parse(raw);}
 export type RecordFilters=z.output<typeof filters>;
 const range=(f:RecordFilters)=>({...f.from?{gte:day(f.from)}:{},...f.to?{lte:day(f.to)}:{}});
-const indentSelect={id:true,requestDate:true,site:{select:{name:true}},subcontract:true,description:true,uom:true,quantity:true,supplier:true,purchaseSupplier:true,purchaseDate:true,createdByName:true,confirmedByName:true} satisfies Prisma.IndentItemSelect;
-const indentView=(r:Prisma.IndentItemGetPayload<{select:typeof indentSelect}>)=>({...r,site:r.site.name,requestSupplier:r.supplier,supplier:r.purchaseSupplier??r.supplier,requestDate:dateText(r.requestDate),quantity:r.quantity.toString(),purchaseDate:r.purchaseDate?dateText(r.purchaseDate):null});
+const indentSelect={id:true,revision:true,createdBy:true,siteId:true,requestDate:true,site:{select:{name:true}},subcontract:true,description:true,uom:true,quantity:true,supplier:true,purchaseSupplier:true,purchaseDate:true,createdByName:true,confirmedByName:true} satisfies Prisma.IndentItemSelect;
+const indentView=(r:Prisma.IndentItemGetPayload<{select:typeof indentSelect}>)=>({
+  id:r.id,revision:r.revision,site:r.site.name,subcontract:r.subcontract,description:r.description,uom:r.uom,quantity:r.quantity.toString(),
+  requestSupplier:r.supplier,supplier:r.purchaseSupplier??r.supplier,purchaseSupplier:r.purchaseSupplier,requestDate:dateText(r.requestDate),
+  purchaseDate:r.purchaseDate?dateText(r.purchaseDate):null,createdByName:r.createdByName,confirmedByName:r.confirmedByName,
+});
 export async function listIndents(db:PrismaClient,actor:AccessScope,raw:unknown,excel=false){
   requirePermission(actor,"indent.view");if(excel)requirePermission(actor,"indent.export");
   const f=filters.parse(raw);if(f.site)allowed(actor,f.site);
   const where:Prisma.IndentItemWhereInput={AND:[scopeWhere(actor),f.site?{siteId:f.site}:{},f.from||f.to?{requestDate:range(f)}:{},f.item?{descriptionKey:keyFor(f.item)}:{},f.supplier?{OR:[{supplier:{contains:f.supplier}},{purchaseSupplier:{contains:f.supplier}}]}:{},f.status?{purchaseDate:f.status==="purchased"?{not:null}:null}:{},f.q?{OR:[{description:{contains:f.q}},{supplier:{contains:f.q}},{purchaseSupplier:{contains:f.q}}]}:{}]};
   const [rows,count]=await Promise.all([db.indentItem.findMany({where,select:indentSelect,orderBy:[{requestDate:"desc"},{id:"desc"}],skip:excel?0:(f.page-1)*25,take:excel?5001:25}),db.indentItem.count({where})]);
   if(excel){if(rows.length>5000)throw new Refused("Narrow your filters to export at most 5,000 records.");await record(db,{actor,action:"indent.exported",subjectType:"indent",subjectId:"records",after:{count:rows.length}});}
-  return {rows:rows.map(indentView),count,filters:f};
+  return {rows:rows.map(r=>({...indentView(r),canEdit:canEditIndent(actor,r)})),count,filters:f};
 }
 export async function indentSuggestions(db:PrismaClient,actor:AccessScope,site:unknown,q:string,rawPage:unknown=1){
   requirePermission(actor,"indent.view");

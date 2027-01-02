@@ -155,6 +155,10 @@ Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits
 
 New material requests capture the same subcontractor choices as Payments; historical unknown values remain unassigned. See [Indent subcontractor](specs/indent-subcontractor.md).
 
+### Indent units and corrections (owner, 2 January 2027)
+
+Add Barrel and Mtr. and allow authorized corrections of existing and new material requests and confirmed purchases with a reason, audit history, and version checks. See [Indent units and corrections](specs/indent-units-edit.md).
+
 ### Daily Payments (v1.2 proposed addition)
 
 Daily payment authorization with independent Director decisions, invoice evidence, clarification, history, notifications and Excel export, following [the approved design spec](specs/daily-payments.md). No automatic bank transfers, accounting, payroll or stock changes. Merge accepts this scope extension.
