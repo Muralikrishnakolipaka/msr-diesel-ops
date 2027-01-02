@@ -56,12 +56,18 @@ describe("Director approval controls", () => {
     expect(render(payment, false)).not.toContain('class="pay-queue-filters"');
   });
 
-  it("renders subcontract in both layouts and includes selected filter and legacy not-set option",()=>{
+  it("renders the direct owner and corrected subcontract labels across both layouts and filters",()=>{
     const html=render(payment,true,1,{subcontract:"MSR"});
     expect(html).toContain('name="subcontract"');
     expect(html).toContain('value="unassigned"');
-    expect(html).toContain("All sites · MSR · All dates");
-    expect(html).toContain("<dt>Subcontract</dt><dd>MSR</dd>");
+    expect(html).toContain("All sites · N/A · All dates");
+    expect(html).toContain('<option value="MSR" selected="">N/A</option>');
+    expect(html).toContain('<option value="Rockteck">Rocktec</option>');
+    expect(html).toContain("<td>N/A</td>");
+    expect(html).toContain("<dt>Subcontract</dt><dd>N/A</dd>");
+    const rocktec=render({...payment,subcontract:"Rockteck"},false);
+    expect(rocktec).toContain("<td>Rocktec</td>");
+    expect(rocktec).toContain("<dt>Subcontract</dt><dd>Rocktec</dd>");
     expect(render({...payment,subcontract:null})).toContain("<dt>Subcontract</dt><dd>—</dd>");
   });
   it("displays applied filters when closed and preserves all their values and links", () => {

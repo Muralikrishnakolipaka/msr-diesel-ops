@@ -39,8 +39,16 @@ export function decisionError(status: PaymentStatus, decision: Decision, remark:
   if (decision !== "approved" && !remark.trim()) return "Enter Director remarks for Hold or Clarification.";
   return null;
 }
-export const SUBCONTRACTS = ["MSR", "SMR", "Balaji", "Rockteck"] as const;
+// Stable MySQL enum values, including the legacy spellings. MSR denotes a direct owner payment.
+export const SUBCONTRACTS = ["SMR", "Rockteck", "Balaji", "MSR"] as const;
 export type Subcontract = typeof SUBCONTRACTS[number];
+
+/** Display labels only: never rewrite historical payment values or treat unknown (null) as direct. */
+export function subcontractLabel(value: string | null | undefined, missing = "—"): string {
+  if (value === "MSR") return "N/A";
+  if (value === "Rockteck") return "Rocktec";
+  return value || missing;
+}
 export function submissionError(row: { supplier: string; amount: string | null; siteId: number | null; subcontract: Subcontract | null; purpose: string; invoice: boolean }): string | null {
   if (!row.supplier.trim()) return "Enter the supplier.";
   if (!row.amount || (toPaise(row.amount) ?? BigInt(0)) <= BigInt(0)) return "Enter an amount greater than zero (up to two decimal places).";

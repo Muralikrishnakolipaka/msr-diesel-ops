@@ -22,6 +22,7 @@ describe("payment proposal Excel export",()=>{
       expect(rows.slice(0,3).map(r=>r[0])).toEqual(["M.S.R. Projects & Minerals (P) Ltd.","HO, Hyderabad","Payment Proposal Sheet "+sheet.sheet]);
       expect(rows[3]).toEqual(["S.No.","Supplier","Amount (₹)","Site","Subcontract","Purpose","Reference"]);
       expect(rows[4].slice(0,3)).toEqual([1,expect.any(String),210200.50]);
+      expect(rows[4][4]).toBe("N/A");
       expect(rows[6][0]).toBe("Entered By: Accountant");
       expect(rows[6][4]).toBe("Approved By: Director");
       expect(JSON.stringify(rows)).not.toContain("private-payment-id");
@@ -31,6 +32,14 @@ describe("payment proposal Excel export",()=>{
     expect(parsed[2].data.at(-2)?.slice(0,3)).toEqual(["TOTAL",420401,2]);
     expect(parsed[1].data[4][1]).toBe("Supplier B");
     expect(sheets[0]).toMatchObject({stickyRowsCount:4,showGridLines:false,columns:expect.arrayContaining([{width:50}]),data:expect.arrayContaining([expect.arrayContaining([expect.objectContaining({columnSpan:7,backgroundColor:"#C4D7EB",align:"center"})])])});
+  });
+  it("exports corrected subcontract labels but retains unknown historical entries and exact totals",async()=>{
+    const values = ["MSR","SMR","Rockteck","Balaji",null] as const;
+    const payments=values.map((subcontract,i)=>({...payment("2026-10-31",`Supplier ${i}`),subcontract,amount:"10.20"}));
+    const [sheet]=await readExcelFile(Buffer.from(await writeExcelFile(paymentWorkbook(payments)).toBuffer()));
+    expect(sheet.data.slice(4,9).map(row=>row[4])).toEqual(["N/A","SMR","Rocktec","Balaji",null]);
+    expect(sheet.data.at(-2)?.slice(1,3)).toEqual(["TOTAL",51]);
+    expect(payments.map(p=>p.subcontract)).toEqual(values);
   });
   it("adds a numeric bold black formula total directly beneath Amount",async()=>{
     const sheets=paymentWorkbook(["10000.10","20000.20","15000.30","25000.40"].map((amount,i)=>({...payment("2026-10-31",`Supplier ${i}`),amount})));

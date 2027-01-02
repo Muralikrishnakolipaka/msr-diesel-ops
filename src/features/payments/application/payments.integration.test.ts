@@ -57,6 +57,30 @@ describe.skipIf(!url)("Daily Payments · MySQL isolation and approval",()=>{
     await submitPayments(db,user,{rows:[replacement],response:""});
     await expect(removeInvoice(db,user,replacement)).rejects.toThrow("editable");
   });
+  it("preserves direct owner and legacy subcontract codes across filters, approvals and totals",async()=>{
+    const entries = [
+      {...row(a,"10"),subcontract:"MSR" as const},
+      {...row(a,"20"),subcontract:"Rockteck" as const},
+      {...row(a,"30"),subcontract:"SMR" as const},
+      {...row(a,"40"),subcontract:"Balaji" as const},
+    ];
+    const saved=await saveDrafts(db,user,{batchId:randomUUID(),date,rows:entries});
+    const invoice=await validateInvoice("sample.pdf",new TextEncoder().encode("%PDF-1.7\n%%EOF"));
+    const attached=await Promise.all(saved.map(r=>attachInvoice(db,user,r,invoice)));
+    await submitPayments(db,user,{rows:attached,response:""});
+    await saveDrafts(db,user,{batchId:randomUUID(),date,rows:[{...row(a,"5"),subcontract:null}]});
+    for(const entry of entries){
+      const filtered=await listPayments(db,director,{subcontract:entry.subcontract});
+      expect(filtered.rows.map(p=>p.id)).toEqual([entry.id]);
+      expect(filtered.rows[0].subcontract).toBe(entry.subcontract);
+    }
+    expect((await listPayments(db,user,{subcontract:"unassigned"})).rows.map(p=>p.subcontract)).toEqual([null]);
+    expect((await listPayments(db,director,{})).summary.find(s=>s.status==="pending")?.amount).toBe("100.00");
+    const direct=(await listPayments(db,director,{subcontract:"MSR"})).rows[0];
+    await decidePayment(db,director,{id:direct.id,version:direct.version,decision:"approved",remark:""});
+    expect((await exportPayments(db,user,{subcontract:"MSR"})).map(p=>[p.subcontract,p.amount,p.status])).toEqual([["MSR","10.00","approved"]]);
+    expect((await db.payment.findUniqueOrThrow({where:{id:direct.id}})).subcontract).toBe("MSR");
+  });
   it("saves incomplete drafts, does not expose them to other users, and refuses incomplete submission",async()=>{
     const rows=[{...row(a),supplier:"",amount:"",purpose:""}];
     const saved=await saveDrafts(db,user,{batchId:randomUUID(),date,rows});

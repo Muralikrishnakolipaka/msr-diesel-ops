@@ -1,6 +1,6 @@
 # Subcontract, indents and service records
 
-Migration 0014 is additive. It keeps the original payment, invoice, report and asset history. Old payments have a null subcontract (shown as — and filterable as Not set); new submissions require one of MSR, SMR, Balaji or Rockteck. Invoice removal detaches the current version only, retaining immutable previous versions and approval history.
+Migration 0014 is additive. It keeps the original payment, invoice, report and asset history. Old payments have a null subcontract (shown as — and filterable as Not set); new submissions require SMR, Rocktec, Balaji or N/A (paid directly by the MSR owner). The stable database values are SMR, Rockteck, Balaji and MSR respectively. The new labels apply to the entry form, approval queue, history and both exports; null historical payments remain unknown, not N/A. No schema change or payment-data rewrite is needed. Invoice removal detaches the current version only, retaining immutable previous versions and approval history.
 
 Indent items are a request plus optional purchase confirmation. Purchase confirmation is for the full requested quantity; partial fulfilment is not introduced. Request supplier and actual purchase supplier are retained separately. Only confirmed purchases appear in the previous-purchase suggestions. Item descriptions are normalized for matching; exact same site/date/item/UOM/quantity/supplier requests are rejected. New records retain user and site attribution and are audited.
 

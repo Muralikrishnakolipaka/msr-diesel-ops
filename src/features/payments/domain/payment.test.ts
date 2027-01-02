@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidable, decisionError, editable, indianToday, isBusinessDate, money, rupees, submissionError, toPaise, totalAmounts } from "./payment";
+import { decidable, decisionError, editable, indianToday, isBusinessDate, money, rupees, submissionError, subcontractLabel, SUBCONTRACTS, toPaise, totalAmounts } from "./payment";
 
 describe("payment rules",()=>{
   it("adds money exactly in paise, even at the largest accepted amount",()=>{
@@ -23,6 +23,14 @@ describe("payment rules",()=>{
     const ready={supplier:"Sample supply",amount:"1.20",siteId:1,subcontract:"MSR" as const,purpose:"Parts",invoice:true};
     expect(submissionError(ready)).toBeNull();
     for(const row of [{supplier:" "},{amount:"0.00"},{siteId:null},{subcontract:null},{purpose:""},{invoice:false}])expect(submissionError({...ready,...row})).not.toBeNull();
+  });
+  it("uses display labels without changing stored subcontract values or treating missing as direct",()=>{
+    expect(SUBCONTRACTS.map(value=>subcontractLabel(value))).toEqual(["SMR","Rocktec","Balaji","N/A"]);
+    expect(subcontractLabel(null)).toBe("—");
+    expect(subcontractLabel(null,"")).toBe("");
+    expect(subcontractLabel("MSR")).toBe("N/A");
+    expect(subcontractLabel("Rockteck")).toBe("Rocktec");
+    for(const subcontract of SUBCONTRACTS) expect(submissionError({supplier:"Sample",amount:"1.20",siteId:1,subcontract,purpose:"Parts",invoice:true})).toBeNull();
   });
   it("permits only drafts and clarification corrections to be edited",()=>{
     expect(editable("draft")).toBe(true);expect(editable("clarification")).toBe(true);

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Plus } from "lucide-react";
 import type { PaymentVersion, PaymentView } from "@/features/payments/application/payments";
-import { MAX_BATCH_ROWS, MAX_INVOICE_BYTES, money, submissionError, totalAmounts, SUBCONTRACTS, type Subcontract } from "@/features/payments/domain/payment";
+import { MAX_BATCH_ROWS, MAX_INVOICE_BYTES, money, submissionError, totalAmounts, SUBCONTRACTS, subcontractLabel, type Subcontract } from "@/features/payments/domain/payment";
 import { discard, removePaymentInvoice, savePaymentDrafts, submitPaymentRows } from "./actions";
 
 import { InvoicePicker, InvoicePreview } from "@/components/app/invoice-picker";
@@ -100,7 +100,7 @@ export function PaymentEntry({sites,initialDate,batchId,firstId,editing}:{sites:
           <label className="pay-field pay-supplier"><span>Supplier *</span><input aria-label={`Supplier, payment ${i+1}`} maxLength={120} placeholder="Supplier name" value={r.supplier} onChange={e=>change(r.id,{supplier:e.target.value})}/></label>
           <label className="pay-field"><span>Amount (₹) *</span><input aria-label={`Amount, payment ${i+1}`} inputMode="decimal" placeholder="0.00" maxLength={20} value={r.amount} onChange={e=>change(r.id,{amount:e.target.value})}/></label>
           <label className="pay-field"><span>Site *</span><select aria-label={`Site, payment ${i+1}`} value={r.siteId??""} disabled={!!clarification||(r.version!==null&&r.siteId!==null)} onChange={e=>change(r.id,{siteId:e.target.value?Number(e.target.value):null})}><option value="">Select site</option>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-          <label className="pay-field"><span>Subcontract *</span><select aria-label={`Subcontract, payment ${i+1}`} value={r.subcontract??""} onChange={e=>change(r.id,{subcontract:(e.target.value||null) as Subcontract|null})}><option value="">Select</option>{SUBCONTRACTS.map(s=><option key={s}>{s}</option>)}</select></label>
+          <label className="pay-field"><span>Subcontract *</span><select aria-label={`Subcontract, payment ${i+1}`} value={r.subcontract??""} onChange={e=>change(r.id,{subcontract:(e.target.value||null) as Subcontract|null})}><option value="">Select</option>{SUBCONTRACTS.map(s=><option key={s} value={s}>{subcontractLabel(s)}</option>)}</select></label>
           <label className="pay-field pay-purpose"><span>Purpose *</span><input aria-label={`Purpose, payment ${i+1}`} placeholder="Payment purpose" maxLength={300} value={r.purpose} onChange={e=>change(r.id,{purpose:e.target.value})}/></label>
           <label className="pay-field pay-reference"><span>Reference</span><input aria-label={`Reference, payment ${i+1}`} maxLength={100} placeholder="Invoice / ref. no." value={r.reference} onChange={e=>change(r.id,{reference:e.target.value})}/></label>
           <div className="pay-field pay-invoice"><span>Invoice Upload *</span>
