@@ -45,6 +45,7 @@ services:
       BETTER_AUTH_URL: ${PUBLIC_URL:-https://${DOMAIN:?}}
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
       # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
@@ -65,6 +66,8 @@ services:
       DATABASE_URL: mysql://msr_app:${MYSQL_APP_PASSWORD}@mysql:3306/msr
       BACKUP_SECRET_KEY: ${BACKUP_SECRET_KEY:?}
       BACKUP_PUBLIC_KEY: ${BACKUP_PUBLIC_KEY:-}
+      BETTER_AUTH_URL: ${PUBLIC_URL:-https://${DOMAIN:?}}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
       # Telemetry stays off until an endpoint is set: docs/runbooks/observability.md
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}

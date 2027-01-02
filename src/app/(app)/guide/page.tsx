@@ -80,6 +80,15 @@ const TOPICS: Topic[] = [
     steps: ["Change the company name and logo, how many days before a report locks, and when to warn about documents, deliveries and unusual use."],
   },
   {
+    title: "Get payment alerts on your phone", needs: "payment.view", open: { href: "/payments", label: "Open Payments" },
+    steps: [
+      "On an iPhone or iPad, first add the app to the Home Screen and open it from there.",
+      "On Payments, press Notifications, then Turn on, and allow notifications when asked. Do this once on each device.",
+      "An alert comes when payments wait for your approval, or one you submitted is reviewed. Press it to open the payment.",
+      "Alerts stop when you sign out. Every notification is also in the list, whether or not an alert arrived.",
+    ],
+  },
+  {
     title: "Keep the data safe", needs: "backup.run", open: { href: "/backups", label: "Open Backups" },
     steps: [
       "Add where backups go (S3 storage or Google Drive) and set the daily time.",

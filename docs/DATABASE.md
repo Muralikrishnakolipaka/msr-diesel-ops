@@ -65,7 +65,8 @@ Prisma Migrate. A merged migration is never edited; fix forward. Unlike the old 
 | `payment` | Stable UUID, batch FK, position, site FK (nullable for drafts), supplier, amount DECIMAL(14,2), purpose, reference, independent status/version, remarks and timestamps, soft discard |
 | `payment_invoice` | Immutable per-payment revision, private MEDIUMBLOB (≤5 MiB), MIME, byte count and SHA-256; no bytes in list queries |
 | `payment_event` | Append-only decision and correction history with before/after fields, actor, timestamp, remarks and invoice revision ID |
-| `payment_notification` | Recipient, payment FK, message, unread/read timestamp |
+| `payment_notification` | Recipient, payment FK, message, unread/read timestamp, when a phone alert is due (empty once dealt with) |
+| `push_device` | Session PK and FK (deleted with it), push address and its hash UQ, browser keys. Rows are left out of backups, like sessions |
 
 Indexes cover batch date/creator, site/status, payment history and recipient notifications. The application account receives SELECT/INSERT only for invoice revisions and events. Existing encrypted DB backups include these new tables; measure capacity and prove a restore before deployment. No migration alters diesel, plant or site records. The console diesel clean refuses if payment batches exist.
 

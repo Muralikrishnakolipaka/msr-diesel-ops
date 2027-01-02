@@ -5,9 +5,11 @@ import { backupWarning } from "@/features/backup/application/runs";
 import { COMPANY_SUBTITLE } from "@/features/settings/domain/branding";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
+import { pushKeys } from "@/infrastructure/push-key";
 import { isPaymentUser, type Permission } from "@/features/identity/domain/permissions";
 import { AppNavigation, type AppLink } from "@/components/app/app-navigation";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { KeepAlerts } from "@/components/app/payment-alerts";
 import { InstallApp } from "@/components/app/install-app";
 import { signOut, signOutEverywhere } from "../(auth)/actions";
 import { requireUser } from "../session";
@@ -43,6 +45,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { scope, roleName, twoStepEnabled } = await requireUser();
   const paymentOnly = isPaymentUser(roleName);
   const { companyName } = await getSettings(db());
+  const alertKeys = scope.permissions.has("payment.view") ? pushKeys() : null;
   const looksAfterBackups = scope.permissions.has("backup.run") || scope.permissions.has("backup.manage");
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
   const home = homeOf(scope);
@@ -92,6 +95,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </header>
       <main id="main" className="wrap page">
         {warning && <div className="notices"><p className="flags"><Link href="/backups">{warning}</Link></p></div>}
+        {alertKeys && <KeepAlerts publicKey={alertKeys.publicKey} userId={scope.userId} />}
         {children}
       </main>
     </>

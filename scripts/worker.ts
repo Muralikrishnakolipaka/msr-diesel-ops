@@ -1,17 +1,21 @@
-// Runs scheduled and requested backups, one at a time.
+// Runs scheduled and requested backups, one at a time, and sends payment alerts.
 import "dotenv/config";
 import { context, trace } from "@opentelemetry/api";
 import { suppressTracing } from "@opentelemetry/core";
+import { deliverDue } from "../src/features/alerts/application/deliver";
 import { openDestinations } from "../src/features/backup/application/destinations";
 import { performNext, queueIfDue } from "../src/features/backup/application/runs";
 import { connect } from "../src/infrastructure/connect";
 import { encryptedDump } from "../src/infrastructure/dump";
 import { requireEnv } from "../src/infrastructure/env";
+import { pushKeys } from "../src/infrastructure/push-key";
+import { pushSender } from "../src/infrastructure/push-send";
 import { log } from "../src/infrastructure/telemetry/log";
 import { count, seconds } from "../src/infrastructure/telemetry/metrics";
 import { startTelemetry } from "../src/infrastructure/telemetry/start";
 
 const EVERY_MS = 30_000;
+const ALERTS_EVERY_MS = 5_000;
 const telemetry = process.env.OTEL_EXPORTER_OTLP_ENDPOINT ? startTelemetry("msr-worker") : undefined;
 const databaseUrl = requireEnv("DATABASE_URL");
 const db = connect(databaseUrl);
@@ -44,6 +48,22 @@ function report({ done, startedAt }: NonNullable<Awaited<ReturnType<typeof tick>
 
 process.on("SIGTERM", () => void (telemetry?.shutdown() ?? Promise.resolve()).finally(() => process.exit(0)));
 log("info", "Backup worker started.");
+
+/** Its own loop: a backup can take minutes, and an approval should not wait for it. */
+async function sendAlerts() {
+  const keys = pushKeys();
+  if (!keys) return log("info", "Payment alerts are off: PUSH_PRIVATE_KEY is missing or not valid.");
+  const send = pushSender(keys);
+  log("info", "Payment alerts are on.");
+  for (;;) {
+    await context
+      .with(suppressTracing(context.active()), () => deliverDue(db, send))
+      .then((outcomes) => outcomes.forEach((result) => count("msr.alerts", { result })))
+      .catch((error) => log("error", `Alerts: ${error.message ?? error}`));
+    await new Promise((resolve) => setTimeout(resolve, ALERTS_EVERY_MS));
+  }
+}
+sendAlerts().catch((error) => log("error", String(error.message ?? error)));
 for (;;) {
   await context
     .with(suppressTracing(context.active()), tick)

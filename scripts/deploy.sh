@@ -16,6 +16,9 @@ fi
 # MySQL then creates no database users.
 chmod -R a+rX db deploy
 
+# Settings files written before payment alerts existed lack their key.
+grep -q '^PUSH_PRIVATE_KEY=' .env.production || echo "PUSH_PRIVATE_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" >> .env.production
+
 if [ "${BEHIND_PROXY:-}" = yes ] && ! grep -q '^BEHIND_PROXY=' .env.production; then
   echo "BEHIND_PROXY=yes" >> .env.production
 fi

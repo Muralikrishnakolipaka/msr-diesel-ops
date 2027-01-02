@@ -245,6 +245,12 @@ It needs a connection, and a server with a trusted certificate (step 5): browser
 On your own device tick **Keep me signed in** and let the browser save the password. You stay signed in until 7 days
 without use, 90 days at most. For a lost phone, use **Sign out of all devices** in the menu under your name.
 
+## Payment alerts
+
+Directors can be alerted on their phone when payments wait for approval, and the submitter when one is reviewed.
+Each person opens **Payments**, **Notifications** and presses **Turn on**, once per device. On an iPhone, install the
+app first. Server set-up and problems: [docs/runbooks/alerts.md](docs/runbooks/alerts.md).
+
 ## Load your Excel register
 
 This loads **plant and machinery**: machines, their sites, serial and registration numbers, document expiry

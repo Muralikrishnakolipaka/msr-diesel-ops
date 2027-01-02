@@ -7,6 +7,7 @@ import { listSites } from "@/features/sites/application/sites";
 import { directorAccess, getPayment, listPayments, notifications } from "@/features/payments/application/payments";
 import { indianToday } from "@/features/payments/domain/payment";
 import { db } from "@/infrastructure/db";
+import { pushKeys } from "@/infrastructure/push-key";
 import { requireUser } from "@/app/session";
 import { PaymentEntry } from "./entry";
 import { PaymentList } from "./ui";
@@ -22,7 +23,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<Reco
   const requested=one(params.tab);
   const tab=requested==="history"?"history":requested==="director"&&director?"director":requested==="entry"&&canCreate?"entry":director?"director":canCreate?"entry":"history";
   const [sites,notice]=await Promise.all([listSites(db(),scope),notifications(db(),scope)]);
-  const today=indianToday();
+  const today=indianToday(),keys=pushKeys();
   let data: { editing: Awaited<ReturnType<typeof getPayment>>["payment"] | null } | { list: Awaited<ReturnType<typeof listPayments>> } | { error: string | undefined };
   try{
     if(tab==="entry"){
@@ -39,7 +40,7 @@ export default async function Payments({searchParams}:{searchParams:Promise<Reco
     data={error:error instanceof z.ZodError?error.issues[0]?.message:error.message};
   }
   return <section className="pay-module">
-    <header className="pay-page-head"><div><h1>{tab==="director"?"Director Approval":tab==="history"?"Payment History":"Payments"}</h1></div><PaymentNotifications {...notice}/></header>
+    <header className="pay-page-head"><div><h1>{tab==="director"?"Director Approval":tab==="history"?"Payment History":"Payments"}</h1></div><PaymentNotifications {...notice} alerts={keys&&{publicKey:keys.publicKey,userId:scope.userId}}/></header>
     <nav className="pay-tabs" aria-label="Payments">{canCreate&&<Link href="/payments?tab=entry" aria-current={tab==="entry"?"page":undefined}>Payment Entry</Link>}{director&&<Link href="/payments?tab=director" aria-current={tab==="director"?"page":undefined}>Director Approval</Link>}<Link href="/payments?tab=history" aria-current={tab==="history"?"page":undefined}>Payment History</Link></nav>
     { "error" in data ? <div className="card"><p role="alert" className="form__error">{data.error}</p><Link href={`/payments?tab=${tab}`} className="button button--quiet">Reset view</Link></div> : "editing" in data ? <PaymentEntry key={data.editing?.id??"new"} sites={sites.filter(s=>s.active).map(({id,name})=>({id,name}))} initialDate={data.editing?.date??today} batchId={data.editing?.batchId??randomUUID()} firstId={randomUUID()} editing={data.editing}/> : <PaymentList list={data.list} sites={sites.map(({id,name})=>({id,name}))} queue={tab==="director"} canExport={scope.permissions.has("payment.export")}/>}
   </section>;

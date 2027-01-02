@@ -3,7 +3,7 @@ import "dotenv/config";
 import { connect } from "../src/infrastructure/connect";
 
 const APP = "'msr_app'@'%'";
-const MAY_DELETE = new Set(["session", "account", "verification", "two_factor", "user_site", "role_permission", "dashboard_chart", "dashboard_role"]);
+const MAY_DELETE = new Set(["session", "push_device", "account", "verification", "two_factor", "user_site", "role_permission", "dashboard_chart", "dashboard_role"]);
 
 export async function grant(migrateUrl: string) {
   const db = connect(migrateUrl);
