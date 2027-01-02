@@ -2,6 +2,7 @@ import { ChartTip } from "@/components/charts/chart-tip";
 import Image from "next/image";
 import Link from "next/link";
 import { backupWarning } from "@/features/backup/application/runs";
+import { COMPANY_SUBTITLE } from "@/features/settings/domain/branding";
 import { getSettings } from "@/features/settings/application/settings";
 import { db } from "@/infrastructure/db";
 import { isPaymentUser, type Permission } from "@/features/identity/domain/permissions";
@@ -55,7 +56,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <header className="app-header wrap">
         <Link href={home} className="app-brand">
           <Image src="/logo" alt="" width={36} height={36} loading="eager" unoptimized />
-          <span className="app-brand__copy"><strong>{companyName}</strong><small>Asset Management Group</small></span>
+          <span className="app-brand__copy"><strong>{companyName}</strong><small>{COMPANY_SUBTITLE}</small></span>
         </Link>
         <ChartTip />
         <AppNavigation links={links} />

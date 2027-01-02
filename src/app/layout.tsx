@@ -2,19 +2,21 @@ import type { Metadata, Viewport } from "next";
 import { Urbanist } from "next/font/google";
 import { cookies } from "next/headers";
 import { RegisterWorker } from "@/components/app/install-app";
+import { APP_DESCRIPTION, COMPANY_NAME, INSTALLED_APP_NAME } from "@/features/settings/domain/branding";
 import "./globals.css";
 
 const appFont = Urbanist({ variable: "--font-app", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "MSR Diesel Operations", template: "%s | MSR Diesel Operations" },
-  description: "Daily diesel and machine records for M.S.R. Projects & Minerals sites.",
+  title: { default: COMPANY_NAME, template: `%s | ${COMPANY_NAME}` },
+  description: APP_DESCRIPTION,
+  applicationName: INSTALLED_APP_NAME,
   icons: {
     icon: [{ url: "/images/msr-logo.png", type: "image/png", sizes: "any" }],
     shortcut: "/images/msr-logo.png",
     apple: "/images/app-icon-180.png",
   },
-  appleWebApp: { capable: true, title: "MSR Diesel", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: INSTALLED_APP_NAME, statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 
