@@ -15,8 +15,14 @@ describe("shared Excel and PDF report format",()=>{
     const payments=[fixture("2026-12-30","210200.50","Araku"),fixture("2026-12-30","26400.25","తెలుగు हिंदी")];
     const sheets=paymentWorkbook(payments,"2026-12-30","2026-12-30");
     const definition=pdfDefinition(sheets);
-    expect(definition.pageSize).toBe("A3");
+    expect(definition.pageSize).toBe("A4");
     expect(definition.content).toMatchObject([{table:{headerRows:4,body:expect.any(Array)}}]);
+    const document = JSON.stringify(definition.content);
+    expect(document).toContain("Amount (₹)");
+    expect(document).toContain("Entered By: Murali");
+    expect(document).toContain("Approved By: Director");
+    expect(document).toContain("2,36,600.75");
+    expect(document).not.toContain("Director remarks");
     const bytes=await renderReportPdf(sheets);
     expect(bytes.subarray(0,5).toString()).toBe("%PDF-");
     expect(bytes.toString("latin1")).toContain("%%EOF");

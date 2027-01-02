@@ -22,16 +22,17 @@ export async function waitingForCheck(db: PrismaClient, actor: AccessScope) {
   requirePermission(actor, "report.verify");
   const reports = await db.dailyReport.findMany({
     where: { status: "submitted", deletedAt: null, site: scoped(actor) },
-    orderBy: { reportDate: "asc" },
-    take: 200,
-    include: { site: true },
+    orderBy: [{ reportDate: "asc" }, { id: "asc" }],
+    select: { id: true, siteId: true, reportDate: true, used: true, submittedBy: true, submittedAt: true, site: { select: { name: true } } },
   });
   return reports.map((r) => ({
+    id: r.id,
     siteId: r.siteId,
     site: r.site.name,
     date: r.reportDate.toISOString().slice(0, 10),
     used: Number(r.used),
     submittedBy: r.submittedBy,
+    submittedAt: r.submittedAt?.toISOString() ?? null,
   }));
 }
 

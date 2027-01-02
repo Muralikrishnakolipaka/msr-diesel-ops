@@ -74,7 +74,7 @@ export function FleetCards({ rows, all, siteId, download }: { rows: FleetRow[]; 
         {download && <ReportDownloads href={`/analytics/reports/excel?show=fleet${siteId ? `&site=${siteId}` : ""}`} compact/>}
       </div>
       <div className="fleet__cards">{card(all)}{rows.map((r) => card(r, r.category))}</div>
-      <p className="hint">Select a count to see its vehicles. Working, breakdown and idle use the latest submitted or verified daily entry in the last {RECENT_DAYS} days, otherwise the status in Machines.</p>
+      <p className="hint">Select a count to see its vehicles. Working, breakdown and idle use the latest submitted or verified daily entry in the last {RECENT_DAYS} days, otherwise the status in Asset.</p>
     </section>
   );
 }

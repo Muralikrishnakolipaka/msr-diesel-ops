@@ -13,7 +13,7 @@ import { PaymentList } from "./ui";
 import { PaymentNotifications } from "./notifications";
 import "./payments.css";
 
-export const metadata:Metadata={title:"Daily Payments"};
+export const metadata:Metadata={title:"Payments"};
 const one=(v:string|string[]|undefined)=>typeof v==="string"?v:undefined;
 export default async function Payments({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   const {scope}=await requireUser();
@@ -39,8 +39,8 @@ export default async function Payments({searchParams}:{searchParams:Promise<Reco
     data={error:error instanceof z.ZodError?error.issues[0]?.message:error.message};
   }
   return <section className="pay-module">
-    <header className="pay-page-head"><div><h1>{tab==="director"?"Director Approval":tab==="history"?"Payment History":"Daily Payments"}</h1></div><PaymentNotifications {...notice}/></header>
-    <nav className="pay-tabs" aria-label="Daily Payments">{canCreate&&<Link href="/payments?tab=entry" aria-current={tab==="entry"?"page":undefined}>Payment Entry</Link>}{director&&<Link href="/payments?tab=director" aria-current={tab==="director"?"page":undefined}>Director Approval</Link>}<Link href="/payments?tab=history" aria-current={tab==="history"?"page":undefined}>Payment History</Link></nav>
+    <header className="pay-page-head"><div><h1>{tab==="director"?"Director Approval":tab==="history"?"Payment History":"Payments"}</h1></div><PaymentNotifications {...notice}/></header>
+    <nav className="pay-tabs" aria-label="Payments">{canCreate&&<Link href="/payments?tab=entry" aria-current={tab==="entry"?"page":undefined}>Payment Entry</Link>}{director&&<Link href="/payments?tab=director" aria-current={tab==="director"?"page":undefined}>Director Approval</Link>}<Link href="/payments?tab=history" aria-current={tab==="history"?"page":undefined}>Payment History</Link></nav>
     { "error" in data ? <div className="card"><p role="alert" className="form__error">{data.error}</p><Link href={`/payments?tab=${tab}`} className="button button--quiet">Reset view</Link></div> : "editing" in data ? <PaymentEntry key={data.editing?.id??"new"} sites={sites.filter(s=>s.active).map(({id,name})=>({id,name}))} initialDate={data.editing?.date??today} batchId={data.editing?.batchId??randomUUID()} firstId={randomUUID()} editing={data.editing}/> : <PaymentList list={data.list} sites={sites.map(({id,name})=>({id,name}))} queue={tab==="director"} canExport={scope.permissions.has("payment.export")}/>}
   </section>;
 }

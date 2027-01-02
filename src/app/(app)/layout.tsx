@@ -13,17 +13,18 @@ import { requireUser } from "../session";
 import { homeOf } from "./home/home-of";
 import "./insights.css";
 import "./compact.css";
+import "./review-notices.css";
 
 const LINKS: (AppLink & { needs?: Permission; or?: Permission })[] = [
   { href: "/home", label: "Home", icon: "home" },
   { href: "/analytics", label: "Home", icon: "analytics", needs: "dashboard.view", or: "payment.view" },
-  { href: "/payments", label: "Daily Payments", icon: "payments", needs: "payment.view" },
+  { href: "/payments", label: "Payments", icon: "payments", needs: "payment.view" },
   { href: "/dpr", label: "DPR", icon: "dpr", needs: "report.view" },
   { href: "/indents", label: "Indent", icon: "indents", needs: "indent.view" },
   { href: "/service", label: "Service", icon: "service", needs: "service.view" },
-  { href: "/check", label: "Office check", icon: "check", needs: "report.verify" },
+  { href: "/check", label: "DPR Review", icon: "check", needs: "report.verify" },
   { href: "/ledger", label: "Ledger", icon: "ledger", needs: "report.view" },
-  { href: "/assets", label: "Machines", icon: "machines", needs: "asset.view" },
+  { href: "/assets", label: "Asset", icon: "machines", needs: "asset.view" },
   { href: "/expiry", label: "Documents", icon: "documents", needs: "asset.view" },
   { href: "/charts", label: "Charts", icon: "charts", needs: "chart.manage" },
   { href: "/users", label: "Users", icon: "users", needs: "user.manage" },
@@ -44,7 +45,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const warning = looksAfterBackups ? await backupWarning(db()) : null;
   const home = homeOf(scope);
   // Analytics is the home page of everyone who does not enter reports, so they have no second "Home".
-  const permitted = LINKS.filter((item) => item.href !== "/home" || home === "/home").filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
+  const permitted = LINKS.filter((item) => (item.href !== "/home" || home === "/home") && (item.href !== "/check" || scope.permissions.has("report.view"))).filter((item) => !item.needs || scope.permissions.has(item.needs) || (item.or && scope.permissions.has(item.or)));
   const hasDashboard=permitted.some(item=>item.href==="/analytics");
   const links=permitted.map(item=>item.href==="/home"&&hasDashboard?{...item,label:"My sites"}:item);
   const initials = scope.userName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase()).join("");
@@ -56,7 +57,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <span className="app-brand__copy"><strong>{companyName}</strong><small>Asset Management Group</small></span>
         </Link>
         <ChartTip />
-      <AppNavigation links={links} />
+        <AppNavigation links={links} />
         <div className="app-header__right">
           <ThemeToggle />
           <details className="profile-menu" data-menu>

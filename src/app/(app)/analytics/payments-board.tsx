@@ -24,7 +24,7 @@ export async function PaymentsBoard({ scope, chosen }: { scope: AccessScope; cho
   const total = (rows: { value: number }[]) => rows.reduce((t, r) => t + r.value, 0);
   return (
     <section className="payboard" aria-labelledby="payboard-title">
-      <div className="payboard__head"><h2 id="payboard-title">Payments</h2><span className="hint">{period.from === from ? "Without drafts" : `From ${period.from}: payments cover 92 days at most`}</span><Link href="/payments">Open Daily Payments</Link></div>
+      <div className="payboard__head"><h2 id="payboard-title">Payments</h2><span className="hint">{period.from === from ? "Without drafts" : `From ${period.from}: payments cover 92 days at most`}</span><Link href="/payments">Open Payments</Link></div>
       <div className="kpis">
         <KpiCard tone="ink" icon="rupee" label="Raised" value={rupeesShort(raised.value)} spark={raised.spark} href={`/analytics/reports${keep(chosen, { show: "suppliers" })}`}
           change={raised.change === null ? null : { amount: raised.change, unit: "%", against: "on last week" }}
