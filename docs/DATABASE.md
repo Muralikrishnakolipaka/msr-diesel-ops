@@ -30,7 +30,7 @@ Auto-increment integer keys (`user` and the sign-in tables use the text ids Bett
 | `audit_log` | at; actor_id; actor_name; action; subject_type; subject_id; subject_name NULL (as it was called then); site_id NULL; address NULL; device NULL; before JSON; after JSON |
 | `audit_seal` | seq (place in the chain); audit_id UNIQUE; previous_hash; hash; sealed_at. One per audit entry, written by the worker. INSERT and SELECT only, like `audit_log`. No foreign key: a link must outlive a deleted entry |
 
-The Indent table has a nullable `subcontract` column (migration 0018), using the same enum and display mapping as Payments. New requests must select a value. Existing records remain NULL; the original immutable request identity, uniqueness, and purchase confirmation fields are unchanged.
+The Indent table has a nullable `subcontract` column (migration 0018), using the same enum and display mapping as Payments. New requests must select a value. Existing records remain NULL; the original request ID, uniqueness, and purchase confirmation fields are retained. Migration 0019 appends Barrel and Mtr (displayed as Mtr.) to the UOM enum and adds an integer revision defaulting to zero. Corrections update the existing row and duplicate key, preserve creator and confirmation attribution, increment revision, and append a before/after audit event atomically. Confirmation also increments revision.
 
 ## Stock integrity
 - `CHECK (received >= 0 AND used >= 0 AND closing >= 0 AND opening >= 0)` and `CHECK (closing = opening + received + adjustment - used)`.

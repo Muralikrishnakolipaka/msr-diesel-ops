@@ -710,6 +710,8 @@ enum IndentUom {
   No
   L
   Set
+  Barrel
+  Mtr
 }
 
 model IndentItem {
@@ -725,6 +727,7 @@ model IndentItem {
   quantity       Decimal   @db.Decimal(14, 3)
   supplier       String    @db.VarChar(120)
   requestKey     String    @unique @db.Char(64)
+  revision       Int       @default(0)
   createdBy      String    @db.VarChar(36)
   createdByName  String    @db.VarChar(80)
   createdAt      DateTime  @default(now())
