@@ -3,7 +3,7 @@ import { record } from "@/features/audit/application/record";
 import { type AccessScope, coversSites, Refused, requirePermission } from "@/features/identity/domain/access";
 import { DIRECTOR } from "@/features/identity/domain/permissions";
 import { type InsightRow, paymentPeriod } from "../domain/insights";
-import { decisionError, editable, indianToday, MAX_INVOICE_BYTES, PAYMENT_STATUSES, rupees, submissionError, toPaise } from "../domain/payment";
+import { decisionError, editable, indianToday, reopenable, MAX_INVOICE_BYTES, PAYMENT_STATUSES, rupees, submissionError, toPaise } from "../domain/payment";
 import { decisionInput, filterInput, idInput, rowVersionInput, saveInput, submitInput, type DecisionInput, type FilterInput, type SaveInput, type SubmitInput } from "./input";
 
 const invoiceMetadata = { id: true, revision: true, filename: true, contentType: true, size: true, sha256: true, createdAt: true } satisfies Prisma.PaymentInvoiceSelect;
@@ -67,9 +67,9 @@ async function advance(tx: Tx, p: Loaded, data: Prisma.PaymentUpdateManyMutation
 function snapshot(p: Loaded): Prisma.InputJsonValue {
   return { supplier: p.supplier, amount: p.amount?.toFixed(2) ?? null, siteId: p.siteId, subcontract: p.subcontract, purpose: p.purpose, reference: p.reference, invoiceId: p.invoiceRemoved ? null : p.invoices[0]?.id ?? null, status: p.status, version: p.version, directorRemarks: p.directorRemarks };
 }
-async function append(tx: Tx, actor: AccessScope, before: Loaded | null, after: Loaded, action: string, remark = "") {
+async function append(tx: Tx, actor: { userId: string | null; userName: string }, before: Loaded | null, after: Loaded, action: string, remark = "") {
   await tx.paymentEvent.create({ data: {
-    paymentId: after.id, actorId: actor.userId, actorName: actor.userName, action,
+    paymentId: after.id, actorId: actor.userId ?? "", actorName: actor.userName, action,
     fromStatus: before?.status, toStatus: after.status, remark, before: before ? snapshot(before) : undefined, after: snapshot(after),
   } });
   await record(tx, { actor, action: `payment.${action}`, subjectType: "payment", subjectId: after.id, siteId: after.siteId ?? undefined, before: before ? snapshot(before) : undefined, after: snapshot(after) });
@@ -83,6 +83,7 @@ function view(p: Loaded, actor: AccessScope) {
     site: p.site?.name ?? "", subcontract: p.subcontract, supplier: p.supplier, amount: p.amount?.toFixed(2) ?? "", purpose: p.purpose, reference: p.reference,
     status: p.status, directorRemarks: p.directorRemarks, creator: p.batch.createdByName, submittedAt: p.submittedAt?.toISOString() ?? null,
     decidedAt: p.decidedAt?.toISOString() ?? null, decidedBy: p.decidedAt ? p.events[0]?.actorName ?? "" : "", canEdit: canEdit(actor, p), canDecide: directorAccess(actor) && actor.userId !== p.batch.createdById && (p.status === "pending" || p.status === "held"),
+    canReopen: directorAccess(actor) && actor.userId !== p.batch.createdById && reopenable(p.status),
   };
 }
 export type PaymentView = ReturnType<typeof view>;
@@ -115,7 +116,7 @@ export async function saveDrafts(db: PrismaClient, actor: AccessScope, raw: Save
         expectVersion(existing, row.version);
         if (existing.siteId !== null && existing.siteId !== row.siteId) throw new Refused("A saved payment cannot change sites. Discard a draft and start a new row if needed.");
         if (existing.status === "clarification") {
-          const issue=submissionError({...data,invoice:true});
+          const issue=submissionError(data);
           if(issue)throw new Refused(issue);
         }
         const changed = await advance(tx,existing,data);
@@ -184,7 +185,7 @@ export async function submitPayments(db: PrismaClient, actor: AccessScope, raw: 
       if (!canEdit(actor,p)) throw new Refused("Only your drafts or clarification requests can be submitted.");
       expectVersion(p,input.rows[i].version);
       await checkSite(tx,actor,p.siteId);
-      const issue = submissionError({ supplier:p.supplier, amount:p.amount?.toFixed(2) ?? null, siteId:p.siteId, subcontract:p.subcontract, purpose:p.purpose, invoice: !p.invoiceRemoved && p.invoices.length > 0 });
+      const issue = submissionError({ supplier:p.supplier, amount:p.amount?.toFixed(2) ?? null, siteId:p.siteId, subcontract:p.subcontract, purpose:p.purpose });
       if (issue) throw new Refused(`Payment ${i+1}: ${issue}`);
       if (p.status === "clarification" && !input.response) throw new Refused("Enter your response to the Director's clarification.");
     }
@@ -209,7 +210,7 @@ export async function decidePayment(db: PrismaClient, actor: AccessScope, raw: D
     if (issue) throw new Refused(issue);
     const updated = await advance(tx,p,{status:input.decision,directorRemarks:input.remark,decidedAt:new Date()});
     await append(tx,actor,p,updated,input.decision,input.remark);
-    await tx.paymentNotification.create({data:{recipientId:p.batch.createdById,paymentId:p.id,message:`${p.supplier}: ${input.decision === "held" ? "on hold" : input.decision}.${input.remark ? " " + input.remark : ""}`.slice(0,1100)}});
+    await tx.paymentNotification.create({data:{recipientId:p.batch.createdById,paymentId:p.id,message:`${p.supplier}: ${reopenable(p.status) ? "approval withdrawn, " : ""}${input.decision === "held" ? "on hold" : input.decision}.${input.remark ? " " + input.remark : ""}`.slice(0,1100)}});
   });
 }
 
@@ -223,6 +224,28 @@ export async function discardDraft(db: PrismaClient, actor: AccessScope, raw: { 
     expectVersion(p,input.version);
     const updated=await advance(tx,p,{deletedAt:new Date()});
     await append(tx,actor,p,updated,"draft_discarded");
+  });
+}
+
+// For an entry made by mistake or as a test: scripts/admin.ts, by someone with access to the server. Not reachable from the web.
+const CONSOLE = { userId: null, userName: "Server console" };
+export async function findByCode(db: PrismaClient | Tx, code: string) {
+  const start = /^(?:PAY-)?([0-9a-f]{8})$/i.exec(code.trim())?.[1].toLowerCase();
+  if (!start) throw new Refused("Enter the payment code as shown in Payment History, for example PAY-1A2B3C4D.");
+  const found = await db.payment.findMany({ where: { id: { startsWith: start }, deletedAt: null }, include: summaryInclude, take: 2 });
+  if (found.length !== 1) throw new Refused(found.length ? "More than one payment has that code. Nothing was removed." : "No payment has that code.");
+  const [p] = found;
+  return { id: p.id, version: p.version, supplier: p.supplier, amount: p.amount?.toFixed(2) ?? null, site: p.site?.name ?? "No site", date: p.batch.paymentDate.toISOString().slice(0,10), status: p.status, creator: p.batch.createdByName };
+}
+/** Takes one payment off every screen, total and export. Its row and history stay in the database as evidence. */
+export async function removePayment(db: PrismaClient, raw: { id: string; version: number }) {
+  const input = rowVersionInput.parse(raw);
+  await db.$transaction(async tx => {
+    await lock(tx,input.id);
+    const p = await tx.payment.findFirst({ where: { id: input.id, deletedAt: null }, include: summaryInclude });
+    if (!p) throw new Refused("No payment has that code.");
+    expectVersion(p,input.version);
+    await append(tx,CONSOLE,p,await advance(tx,p,{deletedAt:new Date()}),"removed");
   });
 }
 

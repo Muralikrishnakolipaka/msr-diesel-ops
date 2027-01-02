@@ -171,10 +171,14 @@ Run these on the machine where the app is installed. On a server, add `--product
 | Create a super administrator | `./scripts/admin.sh create` |
 | Change a password (forgotten, or locked out) | `./scripts/admin.sh password` |
 | Remove two-step sign-in (lost or new phone) | `./scripts/admin.sh two-step` |
+| Remove one payment, such as a test entry | `./scripts/admin.sh remove-payment` |
 
-Each asks for the mobile number. Changing a password or two-step sign-in signs that person out, and both work for
+The first three ask for the mobile number. Changing a password or two-step sign-in signs that person out, and both work for
 any account. A super administrator has the **Administrator** role: every permission and every site. Create a
 second one, so that one lost phone does not lock everyone out.
+
+`remove-payment` asks for the code shown in Payment History (`PAY-...`), shows the payment and asks you to type
+`REMOVE`. The payment leaves every screen, total and export; its record and history stay in the database.
 
 ### Start again with an empty database
 

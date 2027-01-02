@@ -12,7 +12,7 @@ const payment: PaymentView = {
   site: "Test site", subcontract: "MSR", supplier: "Sample supplier", amount: "210200.00", purpose: "Parts",
   reference: "Invoice 100", status: "pending", directorRemarks: "", creator: "Test creator",
   submittedAt: "2026-12-29T00:00:00.000Z", decidedAt: null, decidedBy: "",
-  canEdit: false, canDecide: true,
+  canEdit: false, canDecide: true, canReopen: false,
   invoice: { id: 1, revision: 1, filename: "bill.pdf", contentType: "application/pdf", size: 99, sha256: "test", createdAt: "2026-12-29T00:00:00.000Z" },
 };
 const summary: ComponentProps<typeof PaymentList>["list"]["summary"] = [
@@ -126,5 +126,13 @@ describe("Director approval controls", () => {
     expect(html).toContain("Payment / Date");
     expect(html).toContain("2026-12-29");
     expect(html).toContain("Test creator");
+  });
+
+  it("offers to change an approval only to those who may, and says when there is no invoice", () => {
+    const approved = { ...payment, status: "approved", canDecide: false, invoice: null } as const;
+    expect(render({ ...approved, canReopen: true }, false)).toContain('href="/payments/test-payment-01#change"');
+    const html = render(approved, false);
+    expect(html).not.toContain("Change approval");
+    expect(html).toContain("No invoice");
   });
 });

@@ -81,6 +81,7 @@
 .pay-pdf p { margin:0; }
 .pay-decision { display:grid; gap:10px; border-top:1px solid var(--line-2); padding-top:12px; }
 .pay-decision-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.pay-decision-buttons--two { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .pay-decision-button { border:1px solid currentColor; padding:10px 6px; border-radius:10px; min-height:44px; font-weight:700; font-size:13px; cursor:pointer; }
 .pay-decision-button[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:1px; }
 .pay-response { display:grid; gap:5px; }

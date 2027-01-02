@@ -16,13 +16,13 @@ describe("payment rules",()=>{
     expect(toPaise(" 9,99,99,99,99,999.99 ")).toBe(BigInt("99999999999999"));
     expect(totalAmounts(["2,10,200","26,400"])).toBe("236600.00");
     expect(money(totalAmounts(["2,10,200","26,400"]))).toBe("₹2,36,600.00");
-    expect(submissionError({supplier:"Sample",amount:"2,10,200",siteId:1,subcontract:"MSR" as const,purpose:"Parts",invoice:true})).toBeNull();
+    expect(submissionError({supplier:"Sample",amount:"2,10,200",siteId:1,subcontract:"MSR" as const,purpose:"Parts"})).toBeNull();
   });
   it.each(["","-1","1.234","1e3","Infinity","2,1,200","12,34","1,234,56","1,,000","01,000","1,000.123","1,000,000,000,000","1000000000000","₹1,000","foo"])("rejects invalid amounts: %s",v=>expect(toPaise(v)).toBeNull());
-  it("requires nonzero amount, assigned site, supplier, purpose and invoice on submission",()=>{
-    const ready={supplier:"Sample supply",amount:"1.20",siteId:1,subcontract:"MSR" as const,purpose:"Parts",invoice:true};
+  it("requires nonzero amount, assigned site, supplier, and purpose on submission, but no invoice",()=>{
+    const ready={supplier:"Sample supply",amount:"1.20",siteId:1,subcontract:"MSR" as const,purpose:"Parts"};
     expect(submissionError(ready)).toBeNull();
-    for(const row of [{supplier:" "},{amount:"0.00"},{siteId:null},{subcontract:null},{purpose:""},{invoice:false}])expect(submissionError({...ready,...row})).not.toBeNull();
+    for(const row of [{supplier:" "},{amount:"0.00"},{siteId:null},{subcontract:null},{purpose:""}])expect(submissionError({...ready,...row})).not.toBeNull();
   });
   it("uses display labels without changing stored subcontract values or treating missing as direct",()=>{
     expect(SUBCONTRACTS.map(value=>subcontractLabel(value))).toEqual(["SMR","Rocktec","Balaji","N/A"]);
@@ -30,19 +30,23 @@ describe("payment rules",()=>{
     expect(subcontractLabel(null,"")).toBe("");
     expect(subcontractLabel("MSR")).toBe("N/A");
     expect(subcontractLabel("Rockteck")).toBe("Rocktec");
-    for(const subcontract of SUBCONTRACTS) expect(submissionError({supplier:"Sample",amount:"1.20",siteId:1,subcontract,purpose:"Parts",invoice:true})).toBeNull();
+    for(const subcontract of SUBCONTRACTS) expect(submissionError({supplier:"Sample",amount:"1.20",siteId:1,subcontract,purpose:"Parts"})).toBeNull();
   });
   it("permits only drafts and clarification corrections to be edited",()=>{
     expect(editable("draft")).toBe(true);expect(editable("clarification")).toBe(true);
     expect(editable("approved")).toBe(false);expect(editable("pending")).toBe(false);expect(editable("held")).toBe(false);
   });
-  it("requires Hold and Clarification remarks and refuses decisions on approved records",()=>{
+  it("requires Hold and Clarification remarks, also to withdraw an approval",()=>{
     expect(decidable("held")).toBe(true);
     expect(decisionError("pending","approved","")).toBeNull();
     expect(decisionError("pending","held"," ")).toContain("remarks");
     expect(decisionError("pending","clarification","")).toContain("remarks");
     expect(decisionError("held","clarification","Check document")).toBeNull();
-    expect(decisionError("approved","held","Note")).not.toBeNull();
+    expect(decisionError("approved","held","Wrong bill")).toBeNull();
+    expect(decisionError("approved","clarification"," ")).toContain("remarks");
+    expect(decisionError("approved","approved","")).toContain("already");
+    expect(decisionError("draft","held","Note")).not.toBeNull();
+    expect(decisionError("clarification","approved","")).not.toBeNull();
   });
   it("validates dates and produces an IST date",()=>{
     expect(isBusinessDate("2026-02-30")).toBe(false);

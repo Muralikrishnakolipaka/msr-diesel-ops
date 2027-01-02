@@ -34,8 +34,13 @@ export function editable(status: PaymentStatus): boolean {
 export function decidable(status: PaymentStatus): boolean {
   return status === "pending" || status === "held";
 }
+/** An approval given by mistake can be withdrawn, to Hold or Clarification. */
+export function reopenable(status: PaymentStatus): boolean {
+  return status === "approved";
+}
 export function decisionError(status: PaymentStatus, decision: Decision, remark: string): string | null {
-  if (!decidable(status)) return "Only pending or held payments can be decided.";
+  if (status === "approved" && decision === "approved") return "This payment is already approved.";
+  if (!decidable(status) && !reopenable(status)) return "Only pending, held or approved payments can be decided.";
   if (decision !== "approved" && !remark.trim()) return "Enter Director remarks for Hold or Clarification.";
   return null;
 }
@@ -49,13 +54,12 @@ export function subcontractLabel(value: string | null | undefined, missing = "â€
   if (value === "Rockteck") return "Rocktec";
   return value || missing;
 }
-export function submissionError(row: { supplier: string; amount: string | null; siteId: number | null; subcontract: Subcontract | null; purpose: string; invoice: boolean }): string | null {
+export function submissionError(row: { supplier: string; amount: string | null; siteId: number | null; subcontract: Subcontract | null; purpose: string }): string | null {
   if (!row.supplier.trim()) return "Enter the supplier.";
   if (!row.amount || (toPaise(row.amount) ?? BigInt(0)) <= BigInt(0)) return "Enter an amount greater than zero (up to two decimal places).";
   if (!row.siteId) return "Select a site.";
   if (!row.subcontract || !SUBCONTRACTS.includes(row.subcontract)) return "Select a subcontract.";
   if (!row.purpose.trim()) return "Enter the purpose.";
-  if (!row.invoice) return "Attach an invoice.";
   return null;
 }
 export function isBusinessDate(value: string): boolean {

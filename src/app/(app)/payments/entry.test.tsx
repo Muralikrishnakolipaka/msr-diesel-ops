@@ -23,7 +23,7 @@ describe("payment entry", () => {
     expect(html).toContain("Submit for Approval");
   });
   it("preselects the same stored value with the new label when editing an existing payment", () => {
-    const payment:PaymentView={id:"payment",version:1,batchId:"batch",date:"2026-12-29",siteId:1,site:"Test site",subcontract:"MSR",supplier:"Test supplier",amount:"20.00",purpose:"Parts",reference:"",invoice:null,status:"draft",creator:"Test",submittedAt:null,decidedAt:null,decidedBy:"",directorRemarks:"",canEdit:true,canDecide:false};
+    const payment:PaymentView={id:"payment",version:1,batchId:"batch",date:"2026-12-29",siteId:1,site:"Test site",subcontract:"MSR",supplier:"Test supplier",amount:"20.00",purpose:"Parts",reference:"",invoice:null,status:"draft",creator:"Test",submittedAt:null,decidedAt:null,decidedBy:"",directorRemarks:"",canEdit:true,canDecide:false,canReopen:false};
     for(const [subcontract,label] of [["MSR","N/A"],["Rockteck","Rocktec"]] as const){
       const html=renderToStaticMarkup(<PaymentEntry sites={[{id:1,name:"Test site"}]} initialDate={payment.date} batchId={payment.batchId} firstId={payment.id} editing={{...payment,subcontract}} />);
       expect(html).toContain(`<option value="${subcontract}" selected="">${label}</option>`);

@@ -3,10 +3,12 @@ import "dotenv/config";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { cleanData, createAdministrator, firstAdministrator, removeTwoStep, setPassword } from "../src/features/identity/application/console";
+import { findByCode, removePayment } from "../src/features/payments/application/payments";
+import { money, STATUS_LABEL } from "../src/features/payments/domain/payment";
 import { connect } from "../src/infrastructure/connect";
 import { requireEnv } from "../src/infrastructure/env";
 
-const USAGE = "Usage: admin.sh [--production] create | password | two-step | clean";
+const USAGE = "Usage: admin.sh [--production] create | password | two-step | remove-payment | clean";
 
 // Muted while a password is typed, so it is not shown. Passwords are never taken from the command line.
 let muted = false;
@@ -36,7 +38,7 @@ async function newPassword() {
 }
 
 async function main(command: string | undefined) {
-  if (command !== "create" && command !== "password" && command !== "two-step" && command !== "clean") throw new Error(USAGE);
+  if (command !== "create" && command !== "password" && command !== "two-step" && command !== "remove-payment" && command !== "clean") throw new Error(USAGE);
   const db = connect(requireEnv("MIGRATE_DATABASE_URL"));
   try {
     if (command === "clean") {
@@ -44,6 +46,15 @@ async function main(command: string | undefined) {
       console.log(`This deletes all sites, machines, reports, history, settings and every account except ${name}.`);
       if ((await ask("Type DELETE to continue: ")) !== "DELETE") throw new Error("Cancelled. Nothing was deleted.");
       console.log(`Cleaned. ${await cleanData(db)} signs in with the same password.`);
+      return;
+    }
+    if (command === "remove-payment") {
+      const payment = await findByCode(db, await ask("Payment code (PAY-...): "));
+      console.log(`${payment.supplier || "Untitled"}, ${money(payment.amount)}, ${payment.site}, ${payment.date}, ${STATUS_LABEL[payment.status]}, entered by ${payment.creator}.`);
+      console.log("This takes it off every screen, total and export. It cannot be put back from the app.");
+      if ((await ask("Type REMOVE to continue: ")) !== "REMOVE") throw new Error("Cancelled. Nothing was removed.");
+      await removePayment(db, payment);
+      console.log("Removed.");
       return;
     }
     const mobile = await ask("Mobile number (10 digits): ");

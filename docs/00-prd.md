@@ -155,6 +155,8 @@ Traces, metrics and logs through OpenTelemetry, for Grafana. Request rate limits
 
 Daily payment authorization with independent Director decisions, invoice evidence, clarification, history, notifications and Excel export, following [the approved design spec](specs/daily-payments.md). No automatic bank transfers, accounting, payroll or stock changes. Merge accepts this scope extension.
 
+**Corrections** (owner, 2 January 2027; ADR-0015): invoices are optional, and a Director can withdraw an approval given by mistake.
+
 **Alerts to phones** (owner, 2 January 2027; ADR-0014): a Director is alerted when payments wait for approval and the submitter when one is reviewed, on each device where they turn it on, even with the app closed. Alerts carry no names or amounts.
 
 ## 6. Not in v1
