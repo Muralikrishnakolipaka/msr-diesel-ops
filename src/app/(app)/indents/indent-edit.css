@@ -1,6 +1,10 @@
 /* Material request corrections: a dedicated, responsive form. */
-.indent-record-actions { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; }
-.indent-record-actions .button { display:inline-flex; align-items:center; gap:5px; min-height:40px; white-space:normal; }
+.indent-record-actions { display:flex; flex-wrap:nowrap; align-items:center; gap:6px; }
+.indent-record-actions:not(:has(> .record-confirm)) { min-width:max-content; }
+.page .indent-record-actions > .button { flex:none; display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding-inline:10px; white-space:nowrap; font-size:12px; }
+.page .indent-record-actions > .indent-edit-icon { width:40px; padding:0; }
+.indent-record-actions:has(> .record-confirm) { flex-wrap:wrap; }
+.indent-record-actions > .record-confirm { flex:1 0 100%; order:1; min-width:0; }
 .indent-edit-fields { grid-template-columns:repeat(3,minmax(0,1fr)); padding:16px; border:0; }
 .indent-edit-wide { grid-column:span 2; }
 .indent-edit-reason { grid-column:1/-1; }
@@ -10,5 +14,6 @@
   .indent-edit-fields { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; }
   .indent-edit-mobile-wide { grid-column:1/-1; }
   .indent-edit-fields input,.indent-edit-fields select,.indent-edit-fields textarea { font-size:16px; min-height:44px; }
-  .indent-record-actions .button { min-height:44px; }
+  .page .indent-record-actions > .button { min-height:44px; }
+  .page .indent-record-actions > .indent-edit-icon { width:44px; }
 }

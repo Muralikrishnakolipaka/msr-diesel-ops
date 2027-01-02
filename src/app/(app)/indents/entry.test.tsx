@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe,it,expect,vi } from "vitest";
 import { IndentEntry, IndentEntryRow } from "./entry";
+import { IndentRecordActions } from "./record-actions";
 import { EditIndentForm } from "./[id]/edit/edit-form";
 import { ServiceEntry } from "../service/entry";
 vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn(),refresh:vi.fn()})}));
@@ -44,6 +45,30 @@ describe("record entry layouts",()=>{
     expect(html).toContain('value="Mtr" selected=""');
     expect(html).not.toContain("Purchase supplier");
     expect(html).not.toContain("Purchase date");
+  });
+  it("shows Confirm purchase beside an icon-only, named edit link",()=>{
+    const row={id:"existing",revision:0,supplier:"DCM",description:"Cable",requestDate:today,purchaseDate:null,canEdit:true};
+    const html=renderToStaticMarkup(<IndentRecordActions row={row} today={today} canConfirm/>);
+    expect(html).toContain("Confirm purchase");
+    expect(html).toContain('href="/indents/existing/edit"');
+    expect(html).toContain('aria-label="Edit Cable"');
+    expect(html).toContain('class="button button--quiet button--small indent-edit-icon"');
+    expect(html).not.toContain("> Edit</a>");
+    expect(html.indexOf("Confirm purchase")).toBeLessThan(html.indexOf("indent-edit-icon"));
+  });
+  it("keeps edit and purchase actions restricted to their existing permissions and status",()=>{
+    const row={id:"existing",revision:1,supplier:"DCM",description:"Cable",requestDate:today,purchaseDate:today,canEdit:true};
+    const purchased=renderToStaticMarkup(<IndentRecordActions row={row} today={today} canConfirm/>);
+    expect(purchased).toContain("indent-edit-icon");
+    expect(purchased).not.toContain("Confirm purchase");
+    const confirmOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null,canEdit:false}} today={today} canConfirm/>);
+    expect(confirmOnly).toContain("Confirm purchase");
+    expect(confirmOnly).not.toContain("indent-edit-icon");
+    const editOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null}} today={today} canConfirm={false}/>);
+    expect(editOnly).toContain("indent-edit-icon");
+    expect(editOnly).not.toContain("Confirm purchase");
+    const viewOnly=renderToStaticMarkup(<IndentRecordActions row={{...row,purchaseDate:null,canEdit:false}} today={today} canConfirm={false}/>);
+    expect(viewOnly).toContain(">—</div>");
   });
   it("includes site-dependent machine and vehicle search, unit and one invoice picker",()=>{
     const html=renderToStaticMarkup(<ServiceEntry sites={sites} today={today} firstId="first"/>);
