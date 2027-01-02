@@ -282,6 +282,16 @@ export async function notifications(db: PrismaClient, actor: AccessScope) {
   const [items,unread]=await Promise.all([db.paymentNotification.findMany({where,orderBy:{id:"desc"},take:50,select:{id:true,paymentId:true,message:true,readAt:true,createdAt:true}}),db.paymentNotification.count({where:{...where,readAt:null}})]);
   return {unread,items:items.map(n=>({...n,id:String(n.id),createdAt:n.createdAt.toISOString(),readAt:n.readAt?.toISOString()??null}))};
 }
+/** Figures for an alert about these notifications: everything now waiting for this Director, and the decisions among them. */
+export async function alertTallies(db: PrismaClient, actor: AccessScope, ids: bigint[]) {
+  requirePermission(actor,"payment.view");
+  const unread=await db.paymentNotification.findMany({where:{id:{in:ids},recipientId:actor.userId,readAt:null,payment:visible(actor)},select:{paymentId:true,payment:{select:{status:true,batch:{select:{createdById:true}}}}}});
+  const own=new Set(unread.filter(n=>n.payment.batch.createdById===actor.userId&&n.payment.status!=="pending").map(n=>n.paymentId));
+  const asked=new Set(unread.filter(n=>n.payment.batch.createdById!==actor.userId&&n.payment.status==="pending").map(n=>n.paymentId));
+  const waiting=asked.size&&directorAccess(actor)?await db.payment.count({where:{AND:[visible(actor),{status:"pending",batch:{createdById:{not:actor.userId}}}]}}):0;
+  const only=(set:Set<string>,count:number)=>count===1?[...set][0]:null;
+  return {waiting:{count:waiting,only:only(asked,waiting)},reviewed:{count:own.size,only:only(own,own.size)}};
+}
 export async function readNotifications(db: PrismaClient, actor: AccessScope) {
   requirePermission(actor,"payment.view");
   await db.paymentNotification.updateMany({where:{recipientId:actor.userId,readAt:null,payment:visible(actor)},data:{readAt:new Date()}});

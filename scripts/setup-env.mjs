@@ -19,6 +19,8 @@ writeFileSync(
     `BACKUP_SECRET_KEY=${randomBytes(32).toString("base64")}`,
     "# Backups are encrypted to this key (age1...). Make it on another machine: docs/runbooks/backups.md",
     "BACKUP_PUBLIC_KEY=",
+    "# Signs payment alerts to phones. Changing it turns them off until each person opens the app again.",
+    `PUSH_PRIVATE_KEY=${secret(32)}`,
     ...(production ? ["# The name people type, for example diesel.example.com", `DOMAIN=${process.env.DOMAIN ?? ""}`, "# Where Let's Encrypt sends certificate warnings.", `LETSENCRYPT_EMAIL=${process.env.LETSENCRYPT_EMAIL ?? ""}`] : []),
     "",
   ].join("\n"),

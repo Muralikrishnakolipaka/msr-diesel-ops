@@ -49,9 +49,23 @@ model Session {
   userAgent String?  @db.Text
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  pushDevice PushDevice?
 
   @@index([userId])
   @@map("session")
+}
+
+/// Where a signed-in browser receives alerts. Goes with its session, however that ends.
+model PushDevice {
+  sessionId    String   @id @db.VarChar(64)
+  session      Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  endpointHash String   @unique @db.Char(64)
+  endpoint     String   @db.Text
+  p256dh       String   @db.VarChar(120)
+  auth         String   @db.VarChar(40)
+  createdAt    DateTime @default(now())
+
+  @@map("push_device")
 }
 
 model Account {
@@ -667,9 +681,12 @@ model PaymentNotification {
   message     String   @db.VarChar(1100)
   readAt      DateTime?
   createdAt   DateTime @default(now())
+  /// When the worker should send a phone alert for it; empty once dealt with.
+  alertDueAt  DateTime? @default(now())
 
   @@index([recipientId, readAt, createdAt])
   @@index([paymentId])
+  @@index([alertDueAt])
   @@map("payment_notification")
 }
 

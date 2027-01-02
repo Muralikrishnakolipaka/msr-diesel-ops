@@ -15,6 +15,13 @@ export const currentUser = cache(async (countAsActivity = true) => {
   return user;
 });
 
+/** Only for what belongs to one sign-in, such as the device its alerts go to. */
+export async function currentSessionId() {
+  const session = await auth().api.getSession({ headers: await headers() });
+  if (!session) redirect("/sign-in");
+  return session.session.id;
+}
+
 /** Signed in with a changed password. Optional two-step sign-in is enforced by the auth provider for enrolled accounts. */
 export async function requireUser() {
   const user = await currentUser();

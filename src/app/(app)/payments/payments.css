@@ -97,6 +97,9 @@
 .page .pay-notification-list { position:absolute; right:0; top:calc(100% + 6px); width:min(360px,calc(100vw - 32px)); z-index:8; padding:0; background:var(--surface); max-height:420px; overflow:auto; }
 .pay-notification-list > a { display:block; color:var(--text); font-size:13px; padding:10px 13px; border-top:1px solid var(--line-2); text-decoration:none; overflow-wrap:anywhere; }
 .pay-unread { background:color-mix(in srgb,var(--iris) 9%,var(--surface)); }
+.pay-alerts { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; padding:8px 13px; border-top:1px solid var(--line-2); font-size:13px; }
+.pay-alerts p { margin:0; flex-basis:100%; }
+.pay-notifications .pay-alerts .button { font-size:13px; min-height:40px; }
 .pay-notification-list > p { padding:12px; }
 @media(max-width:1023px){
   .pay-sheet { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }

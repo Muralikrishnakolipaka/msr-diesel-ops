@@ -11,6 +11,7 @@ export SERVER_IP="${SERVER_IP:-localhost}"
 [ -f .env ] || docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app -w /app node:24-slim node scripts/setup-env.mjs
 # Settings files written before backups existed lack their key.
 grep -q '^BACKUP_SECRET_KEY=' .env || echo "BACKUP_SECRET_KEY=$(head -c 32 /dev/urandom | base64)" >> .env
+grep -q '^PUSH_PRIVATE_KEY=' .env || echo "PUSH_PRIVATE_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" >> .env
 
 # Linux keeps file ownership inside containers, so run them as the owner of this folder. Kept in .env so
 # that other docker compose commands, and admin.sh, use it too.

@@ -4,8 +4,8 @@ import { PassThrough } from "node:stream";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 
-/** Signing people back in after a restore is safer than reviving old sessions and codes. */
-const WITHOUT_ROWS = ["session", "verification"];
+/** Signing people back in after a restore is safer than reviving old sessions and codes. Devices need their session. */
+const WITHOUT_ROWS = ["session", "push_device", "verification"];
 
 function finished(child: ReturnType<typeof spawn>, name: string) {
   let complaint = "";
